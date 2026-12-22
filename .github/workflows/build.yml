@@ -36,7 +36,10 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy_again.outputs.page_url }}
+    env:
+      # Its own name for every attempt: "Re-run failed jobs" would otherwise find two uploads and stop.
+      UPLOAD: github-pages-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@v7
       - run: tools/set_build_number.sh "$GITHUB_RUN_NUMBER"
@@ -44,10 +47,24 @@ jobs:
       - run: tools/build_web.sh
       - uses: actions/upload-pages-artifact@v5
         with:
+          name: ${{ env.UPLOAD }}
           path: builds/web
       - name: Put it online
         id: deploy
+        continue-on-error: true
         uses: actions/deploy-pages@v5
+        with:
+          artifact_name: ${{ env.UPLOAD }}
+      # GitHub sometimes doesn't list an upload right away.
+      - name: Wait a moment
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 20
+      - name: Put it online, second try
+        id: deploy_again
+        if: steps.deploy.outcome == 'failure'
+        uses: actions/deploy-pages@v5
+        with:
+          artifact_name: ${{ env.UPLOAD }}
 
   android:
     name: Android app
