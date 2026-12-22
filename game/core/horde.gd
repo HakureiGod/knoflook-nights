@@ -135,6 +135,15 @@ func hurt_round(hero: Vector2, weapon: WeaponKind) -> void:
 		_hurt_one(i, Vector2(away_x, away_z), hero, weapon)
 
 
+## Hurts everyone round this place at once, for things that land or explode there.
+func hurt_at(place: Vector2, weapon: WeaponKind, hero: Vector2) -> void:
+	for i: int in range(count - 1, -1, -1):
+		var away := Vector2(x[i], z[i]) - place
+		if away.length() < weapon.splash + _kinds[kind[i]].radius:
+			_hurt_one(i, Vector2(x[i], z[i]) - hero, hero, weapon)
+
+
+## away: from the hero, who it is pushed away from.
 func _hurt_one(i: int, away: Vector2, hero: Vector2, weapon: WeaponKind) -> void:
 	var damage := weapon.damage + _luck.randi_range(-weapon.damage_spread, weapon.damage_spread)
 	hurt.emit(hero + away, damage)

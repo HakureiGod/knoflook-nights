@@ -1,0 +1,36 @@
+class_name Arsenal
+extends Node3D
+## All weapons the hero carries. A weapon in data/weapons.json names its attack; here you see which script
+## that is. A new weapon with an attack that exists needs only data and a picture.
+
+static var attacks: Dictionary = {&"cloud": GarlicCloud, &"thrown": ThrownWeapon}
+
+signal landed(place: Vector2)
+
+var _weapons: Dictionary = {}  # id to Weapon
+
+
+## Takes up new weapons, puts away old ones, and gives them all their newest numbers.
+func use(kinds: Array[WeaponKind]) -> void:
+	var wanted: Array = kinds.map(func(kind: WeaponKind) -> StringName: return kind.id)
+	for id: StringName in _weapons.keys():
+		if id not in wanted:
+			_weapons[id].free()
+			_weapons.erase(id)
+	for kind: WeaponKind in kinds:
+		if not _weapons.has(kind.id):
+			var weapon: Weapon = attacks[kind.attack].new()
+			weapon.landed.connect(landed.emit)
+			_weapons[kind.id] = weapon
+			add_child(weapon)
+		_weapons[kind.id].use(kind)
+
+
+func tick(horde: Horde, hero: Vector2) -> void:
+	for weapon: Weapon in _weapons.values():
+		weapon.tick(horde, hero)
+
+
+func show_weapons(foot: Vector3, between: float) -> void:
+	for weapon: Weapon in _weapons.values():
+		weapon.show_weapon(foot, between)

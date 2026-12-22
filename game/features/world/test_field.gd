@@ -41,7 +41,7 @@ var _sounds := Sounds.new()
 var _level_up: LevelUp
 var _cloves := Cloves.new()
 var _clove_view := CloveView.new(_cloves)
-var _cloud := GarlicCloud.new(WeaponKind.load_all()[0])
+var _arsenal := Arsenal.new()
 var _killed: int = 0
 var _tick_time: float = 0.0
 var _last_frame_usec: int = 0
@@ -96,7 +96,8 @@ func _build_world() -> void:
 	_horde_view = HordeView.new(_horde, kinds, HordeMeasure.SIZES.max())
 	world.add_child(_horde_view)
 	world.add_child(_clove_view)
-	world.add_child(_cloud)
+	world.add_child(_arsenal)
+	_arsenal.landed.connect(func(_place: Vector2) -> void: _sounds.play(&"land", randf_range(0.9, 1.1)))
 	_level_up.add_to_world(world, _hero, _horde)
 	world.add_child(_camera)
 	var bursts := Bursts.new(kinds)
@@ -124,12 +125,13 @@ func _move_horde(delta: float) -> void:
 		if _waves != null:
 			_waves.tick(_horde, _hero.place, _hero.heading)
 		_horde.tick(_hero.place, _hero.heading)
-		_cloud.tick(_horde, _hero.place)
+		_arsenal.tick(_horde, _hero.place)
 		_gather(_cloves.tick(_hero.place, _level_up.build.boost(&"pickup")))
 	var moved := Time.get_ticks_usec()
 	_clock.text = _waves.clock_text() if _waves != null else ""
 	_horde_view.show_horde(_tick_time / Horde.TICK)
 	_clove_view.show_cloves(_tick_time / Horde.TICK)
+	_arsenal.show_weapons(_hero.foot(), _tick_time / Horde.TICK)
 	var shown := Time.get_ticks_usec()
 	_add_part(&"move", (moved - started) / 1000.0)
 	_add_part(&"place", (shown - moved) / 1000.0)
@@ -141,7 +143,7 @@ func _gather(worth: int) -> void:
 
 
 func _use_build() -> void:
-	_cloud.use(_level_up.build.weapon(Build.START_WEAPON))
+	_arsenal.use(_level_up.build.weapons())
 	_hero.speed = Hero.SPEED * _level_up.build.boost(&"walking")
 
 
@@ -228,7 +230,6 @@ func _set_horde_size(wanted: int) -> void:
 func _follow_hero() -> void:
 	RenderingServer.global_shader_parameter_set("hero_position", _hero.foot())
 	_camera.follow(_hero.foot())
-	_cloud.follow(_hero.foot())
 
 
 func _switch_light() -> void:

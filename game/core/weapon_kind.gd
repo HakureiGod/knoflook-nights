@@ -7,10 +7,13 @@ const FILE := "res://data/weapons.json"
 var id: StringName
 var name: String
 var text: String  ## what it does, for its card
+var attack: StringName  ## how it attacks; Arsenal knows which script that is
 var damage: int = 1
 var damage_spread: int = 0  ## the damage is up to this much lower or higher
 var seconds: float = 1.0  ## from one hit to the next
 var reach: float = 1.0  ## metres
+var splash: float = 0.0  ## metres round the place where something thrown lands
+var count: int = 1  ## how many are thrown at once
 var knockback: float = 0.0  ## metres
 var levels: Array = []  ## what level 2, 3 and so on add, each with a text for its card
 
@@ -23,10 +26,13 @@ static func load_all() -> Array[WeaponKind]:
 		weapon.id = StringName(entry.id)
 		weapon.name = entry.name
 		weapon.text = entry.text
+		weapon.attack = StringName(entry.attack)
 		weapon.damage = int(entry.damage)
 		weapon.damage_spread = int(entry.damage_spread)
 		weapon.seconds = entry.seconds
 		weapon.reach = entry.reach
+		weapon.splash = entry.get("splash", 0.0)
+		weapon.count = int(entry.get("count", 1))
 		weapon.knockback = entry.knockback
 		weapon.levels = entry.levels
 		weapons.append(weapon)
@@ -44,6 +50,9 @@ func at_level(level: int, damage_part: float = 1.0, reach_part: float = 1.0, pac
 	better.name = name
 	better.text = text
 	better.levels = levels
+	better.attack = attack
+	better.splash = splash
+	better.count = count
 	better.damage_spread = damage_spread
 	better.knockback = knockback
 	var full_damage := float(damage)
@@ -52,8 +61,11 @@ func at_level(level: int, damage_part: float = 1.0, reach_part: float = 1.0, pac
 	for added: Dictionary in levels.slice(0, level - 1):
 		full_damage += added.get("damage", 0.0)
 		better.reach += added.get("reach", 0.0)
+		better.splash += added.get("splash", 0.0)
+		better.count += int(added.get("count", 0))
 		better.seconds += added.get("seconds", 0.0)
 	better.damage = roundi(full_damage * damage_part)
 	better.reach *= reach_part
+	better.splash *= reach_part
 	better.seconds /= pace_part
 	return better

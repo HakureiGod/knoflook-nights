@@ -94,5 +94,10 @@ def main():
     tone(power, 0.02, 0.45, note(24), 0.18, shape="bell")
     save("power", power, 0.6)
 
+    land = silence(0.1)  # a pickaxe in the ground
+    tone(land, 0, 0.09, note(-8), 1.0, to_pitch=note(-20), attack=0.001)
+    hiss(land, 0, 0.05, 0.8, 0.4, 0.9)
+    save("land", land, 0.3)
+
 
 main()

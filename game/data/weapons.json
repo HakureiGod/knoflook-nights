@@ -5,6 +5,7 @@
       "id": "garlic_cloud",
       "name": "Garlic Cloud",
       "text": "Hurts everything close to you",
+      "attack": "cloud",
       "damage": 6,
       "damage_spread": 1,
       "seconds": 0.5,
@@ -16,6 +17,26 @@
         { "text": "Hits faster", "seconds": -0.08 },
         { "text": "4 more damage", "damage": 4 },
         { "text": "Wider, and 4 more damage", "reach": 0.4, "damage": 4 }
+      ]
+    },
+    {
+      "id": "pickaxe",
+      "name": "Pickaxe",
+      "text": "Thrown at the nearest enemy",
+      "attack": "thrown",
+      "damage": 14,
+      "damage_spread": 2,
+      "seconds": 1.3,
+      "reach": 7.5,
+      "splash": 0.7,
+      "count": 1,
+      "knockback": 0.6,
+      "levels": [
+        { "text": "One more pickaxe", "count": 1 },
+        { "text": "6 more damage", "damage": 6 },
+        { "text": "One more pickaxe", "count": 1 },
+        { "text": "Throws faster", "seconds": -0.3 },
+        { "text": "One more, and 8 more damage", "count": 1, "damage": 8 }
       ]
     }
   ]

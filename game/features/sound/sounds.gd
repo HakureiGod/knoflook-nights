@@ -3,7 +3,7 @@ extends Node
 ## Plays the game's sounds and the small vibrations. Also while the game stands still.
 
 const FOLDER := "res://assets/audio/"
-const NAMES: Array[StringName] = [&"clove", &"level_up", &"card", &"choose", &"power"]
+const NAMES: Array[StringName] = [&"clove", &"level_up", &"card", &"choose", &"power", &"land"]
 const VOICES := 8  # sounds at the same time
 const CLOVE_WAIT := 45  # milliseconds; many cloves at once are one sound
 ## Cloves climb this ladder of half steps while the level bar fills. These five notes always sound good

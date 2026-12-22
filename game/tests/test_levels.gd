@@ -66,6 +66,7 @@ func test_cards_are_different_and_have_pictures() -> void:
 	for id: StringName in [&"whetstone", &"olive_oil", &"hot_coals", &"lucky_lure", &"herb_pouch", &"lamp_wick"]:
 		charms += 1 if build.level_of(id) > 0 else 0
 		check(build.level_of(id) <= Build.MOST_CHARM_LEVEL, "%s has at most 3 levels" % id)
+	check(build.weapons().size() <= Build.WEAPON_SLOTS, "no more than four weapons")
 	check_equal(charms, Build.CHARM_SLOTS, "four charms and no more")
 
 

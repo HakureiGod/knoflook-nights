@@ -7,6 +7,7 @@ extends RefCounted
 
 const CHARM_FILE := "res://data/charms.json"
 const CARDS := 3
+const WEAPON_SLOTS := 4
 const CHARM_SLOTS := 4
 const MOST_CHARM_LEVEL := 3
 ## Cloves needed for the next level: a few at first, then more and more, because the horde grows too.
@@ -73,6 +74,15 @@ func weapon(id: StringName) -> WeaponKind:
 	return null
 
 
+## Everything the hero fights with, at its level and with every boost.
+func weapons() -> Array[WeaponKind]:
+	var owned: Array[WeaponKind] = []
+	for one: WeaponKind in _weapons:
+		if level_of(one.id) > 0:
+			owned.append(weapon(one.id))
+	return owned
+
+
 ## Up to three different cards. When there's little left to improve, the extra card fills in.
 func offer() -> Array[Card]:
 	var cards := _possible()
@@ -97,10 +107,12 @@ func choose(id: StringName) -> void:
 
 func _possible() -> Array[Card]:
 	var cards: Array[Card] = []
+	var armed := weapons().size()
 	for one: WeaponKind in _weapons:
 		var next := level_of(one.id) + 1
-		if next > 1 and next <= one.most_levels():
-			cards.append(_card({"id": one.id, "name": one.name, "text": one.levels[next - 2].text}, next, next == one.most_levels()))
+		if next <= one.most_levels() and (next > 1 or armed < WEAPON_SLOTS):
+			var text: String = one.text if next == 1 else one.levels[next - 2].text
+			cards.append(_card({"id": one.id, "name": one.name, "text": text}, next, next == one.most_levels()))
 	var owned := _charms.filter(func(charm: Dictionary) -> bool: return level_of(charm.id) > 0).size()
 	for charm: Dictionary in _charms:
 		var next := level_of(charm.id) + 1
