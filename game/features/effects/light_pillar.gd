@@ -23,6 +23,19 @@ func _init() -> void:
 	visible = false
 
 
+## Drawn once, completely see-through, when the game starts: the graphics chip prepares it then, and not
+## with a hiccup in the middle of the first level-up. It has to be in sight for that.
+func warm_up(foot: Vector3) -> void:
+	position = foot
+	_look.set_shader_parameter("part", 1.0)
+	set_process(false)
+	visible = true
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	visible = _age < SECONDS
+	set_process(true)
+
+
 func start(foot: Vector3) -> void:
 	position = foot + Vector3(0.0, SIZE.y / 2.0, -BEHIND)
 	_age = 0.0

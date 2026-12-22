@@ -61,6 +61,8 @@ func add_to_world(world: Node3D, hero: Hero, horde: Horde) -> void:
 	world.add_child(_pillar)
 	world.add_child(_ring)
 	world.add_child(_sparks)
+	_pillar.warm_up(hero.foot())
+	_ring.warm_up(hero.foot())
 
 
 ## Another scene must never start slowed down or standing still.
