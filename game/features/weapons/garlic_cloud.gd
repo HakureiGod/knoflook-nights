@@ -6,18 +6,24 @@ const CLOUD_SHADER := preload("res://assets/shaders/cloud.gdshader")
 const ABOVE_GROUND := 0.02
 const ROOM := 1.3  # the mesh is larger than the cloud, for its uneven edge
 
-var _kind := WeaponKind.load_one(&"garlic_cloud")
+var _kind: WeaponKind
 var _look := ShaderMaterial.new()
 
 
-func _init() -> void:
+func _init(kind: WeaponKind) -> void:
 	var plane := PlaneMesh.new()
-	plane.size = Vector2.ONE * _kind.reach * 2.0 * ROOM
 	_look.shader = CLOUD_SHADER
-	_look.set_shader_parameter("reach", _kind.reach)
 	plane.material = _look
 	mesh = plane
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	use(kind)
+
+
+## The weapon's numbers, after every level.
+func use(kind: WeaponKind) -> void:
+	_kind = kind
+	(mesh as PlaneMesh).size = Vector2.ONE * kind.reach * 2.0 * ROOM
+	_look.set_shader_parameter("reach", kind.reach)
 
 
 ## Call once every horde tick.

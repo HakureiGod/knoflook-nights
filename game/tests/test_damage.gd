@@ -72,7 +72,7 @@ func test_garlic_cloud_hits_on_time() -> void:
 	horde.health[0] = 1000
 	var hits: Array[int] = []
 	horde.hurt.connect(func(_place: Vector2, damage: int) -> void: hits.append(damage))
-	var cloud := GarlicCloud.new()
+	var cloud := GarlicCloud.new(WeaponKind.load_all()[0])
 	for tick: int in 61:
 		horde.tick(HERO, Vector2.ZERO)
 		horde.x[0] = HERO.x + 1.5

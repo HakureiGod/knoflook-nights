@@ -1,0 +1,117 @@
+class_name Build
+extends RefCounted
+## What the hero has become this night: the level, the weapons and the charms.
+##
+## Every level offers three cards. Weapons and charms each have a number of slots; once those are full,
+## only cards for what you already have come up.
+
+const CHARM_FILE := "res://data/charms.json"
+const CARDS := 3
+const CHARM_SLOTS := 4
+const MOST_CHARM_LEVEL := 3
+## Cloves needed for the next level: a few at first, then more and more, because the horde grows too.
+## A robot player that walks round and picks at random gets a level about every 25 seconds with these.
+const FIRST_LEVEL := 6.0
+const MORE_PER_LEVEL := 3.0
+const EVER_MORE := 0.5
+const START_WEAPON := &"garlic_cloud"
+
+class Card:
+	var id: StringName
+	var name: String
+	var text: String
+	var level: int  ## the level it would get; 0 for the extra card, which has none
+
+var level: int = 1
+var gathered: float = 0.0  ## cloves since the last level
+
+var _levels: Dictionary = {START_WEAPON: 1}  # id to level, for weapons and charms
+var _weapons: Array[WeaponKind] = WeaponKind.load_all()
+var _charms: Array = []
+var _extra: Dictionary = {}
+var _boosts: Dictionary = {}
+var _luck := RandomNumberGenerator.new()
+
+
+func _init(luck_seed: int = 1) -> void:
+	_luck.seed = luck_seed
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(CHARM_FILE))
+	_charms = data.charms
+	_extra = data.extra
+
+
+## Adds cloves. Returns how many levels that gave.
+func gather(worth: float) -> int:
+	gathered += worth * boost(&"cloves")
+	var gained := 0
+	while gathered >= needed():
+		gathered -= needed()
+		level += 1
+		gained += 1
+	return gained
+
+
+func needed() -> float:
+	var before := level - 1
+	return FIRST_LEVEL + MORE_PER_LEVEL * before + EVER_MORE * before * before
+
+
+func level_of(id: StringName) -> int:
+	return _levels.get(id, 0)
+
+
+## 1 is normal, 1.3 is 30% more.
+func boost(what: StringName) -> float:
+	return 1.0 + _boosts.get(what, 0.0)
+
+
+func weapon(id: StringName) -> WeaponKind:
+	for one: WeaponKind in _weapons:
+		if one.id == id:
+			return one.at_level(level_of(id), boost(&"damage"), boost(&"reach"), boost(&"pace"))
+	return null
+
+
+## Up to three different cards. When there's little left to improve, the extra card fills in.
+func offer() -> Array[Card]:
+	var cards := _possible()
+	for i: int in range(cards.size() - 1, 0, -1):  # shuffled with our own luck, so a seed repeats a night
+		var other := _luck.randi() % (i + 1)
+		var kept := cards[i]
+		cards[i] = cards[other]
+		cards[other] = kept
+	if cards.size() < CARDS:
+		cards.append(_card(_extra, 0))
+	return cards.slice(0, CARDS)
+
+
+func choose(id: StringName) -> void:
+	for charm: Dictionary in _charms + [_extra]:
+		if StringName(charm.id) == id:
+			var what := StringName(charm.boosts)
+			_boosts[what] = _boosts.get(what, 0.0) + charm.part
+	if id != StringName(_extra.id):
+		_levels[id] = level_of(id) + 1
+
+
+func _possible() -> Array[Card]:
+	var cards: Array[Card] = []
+	for one: WeaponKind in _weapons:
+		var next := level_of(one.id) + 1
+		if next > 1 and next <= one.most_levels():
+			cards.append(_card({"id": one.id, "name": one.name, "text": one.levels[next - 2].text}, next))
+	var owned := _charms.filter(func(charm: Dictionary) -> bool: return level_of(charm.id) > 0).size()
+	for charm: Dictionary in _charms:
+		var next := level_of(charm.id) + 1
+		if next <= MOST_CHARM_LEVEL and (next > 1 or owned < CHARM_SLOTS):
+			cards.append(_card(charm, next))
+	return cards
+
+
+func _card(from: Dictionary, card_level: int) -> Card:
+	var card := Card.new()
+	card.id = StringName(from.id)
+	card.name = from.name
+	card.text = from.text
+	card.level = card_level
+	return card

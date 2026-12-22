@@ -33,6 +33,12 @@ func bring_forward(metres: float) -> void:
 	look.set_shader_parameter("forward", metres)
 
 
+## Lets these pictures keep part of their own colour in the dark: 0 is none, 1 is all of it.
+func let_glow(part: float) -> void:
+	var look := (multimesh.mesh as QuadMesh).material as ShaderMaterial
+	look.set_shader_parameter("glow", part)
+
+
 ## Adds a picture and returns its number, for move() and show_picture().
 func add(picture: StringName, foot: Vector3) -> int:
 	var number := multimesh.visible_instance_count

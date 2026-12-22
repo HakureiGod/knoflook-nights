@@ -14,12 +14,6 @@ const TICK := 1.0 / TICKS_PER_SECOND
 const ROOM_STEP := 100
 const GROUND_PART := 0.35  # the part of a hop spent on the ground
 
-## Where enemies appear, in metres from the hero: beside or below the screen, never in sight.
-const SPAWN_ABOVE := 22.0
-const SPAWN_DEPTH := 3.0
-const TALLEST := 2.0  # metres an enemy just below the screen could still stick up into it
-const LEFT_BEHIND := 9.0  # metres beyond where they appear
-
 const HERO_RADIUS := 0.45
 ## How much of an overlap is solved at once. Each pair is looked at every second tick, to spread the work.
 const PUSH := 0.5
@@ -46,9 +40,7 @@ var flash := PackedFloat32Array()  ## seconds left of being white after a hit
 var _kinds: Array[EnemyKind]
 var _map: GroundMap
 var _luck := RandomNumberGenerator.new()
-var _half_view: float = 7.0
-var _view_widens: float = 0.0
-var _spawn_below: float = 15.0
+var _sight := Sight.new()
 var _wet := PackedByteArray()
 var _first := PackedInt32Array()  # the first enemy in each square, or -1
 var _next := PackedInt32Array()  # the next enemy in the same square, or -1
@@ -74,9 +66,9 @@ func _init(kinds: Array[EnemyKind], map: GroundMap, luck_seed: int) -> void:
 ## What the camera can see, in metres: half the width at the hero, how much of that is added per metre
 ## further away, and how far below the hero the ground is in sight.
 func set_view(half_view: float, view_widens: float, sight_below: float) -> void:
-	_half_view = half_view
-	_view_widens = view_widens
-	_spawn_below = sight_below + TALLEST
+	_sight.half_view = half_view
+	_sight.view_widens = view_widens
+	_sight.spawn_below = sight_below + Sight.TALLEST
 
 
 ## A test crowd of exactly this many. The dead are replaced, so it keeps its size.
@@ -161,6 +153,16 @@ func _hurt_one(i: int, away: Vector2, hero: Vector2, weapon: WeaponKind) -> void
 	_push_z[i] += push.y
 
 
+## Pushes everyone near this place away from it.
+func push_back(from: Vector2, reach: float, metres: float) -> void:
+	for i: int in count:
+		var away := Vector2(x[i], z[i]) - from
+		if away.length() < reach:
+			var push := away.normalized() * metres * (1.0 - PUSH_KEPT)
+			_push_x[i] += push.x
+			_push_z[i] += push.y
+
+
 func _begin(i: int, new_kind: int, new_health: int, hero: Vector2, hero_direction: Vector2) -> void:
 	kind[i] = new_kind
 	health[i] = new_health
@@ -239,7 +241,7 @@ func _move(hero: Vector2, hero_direction: Vector2) -> void:
 			flash[i] -= TICK
 		var to_x := hero.x - from_x
 		var to_z := hero.y - from_z
-		if _is_left_behind(to_x, to_z):
+		if _sight.is_left_behind(to_x, to_z):
 			_appear(i, hero, hero_direction)
 			continue
 		var now := phase[i] + TICK / my_kind.step_seconds
@@ -287,42 +289,22 @@ func _wet_at(at_x: float, at_z: float) -> bool:
 	return _wet[row * _map.columns + column] == 1
 
 
-## to_x, to_z: the way to the hero.
-func _is_left_behind(to_x: float, to_z: float) -> bool:
-	return (absf(to_x) > _side_at(-to_z) + SPAWN_DEPTH + LEFT_BEHIND
-		or -to_z > _spawn_below + SPAWN_DEPTH + LEFT_BEHIND or to_z > SPAWN_ABOVE + LEFT_BEHIND)
-
-
-## How far to the side is out of sight, for a point this many metres below the hero (above: negative).
-func _side_at(below: float) -> float:
-	return _half_view * maxf(0.6, 1.0 - below * _view_widens) + 1.0
-
-
 ## Puts an enemy just out of sight, ahead of the hero when they're walking.
 func _appear(i: int, hero: Vector2, hero_direction: Vector2) -> void:
 	var best := Vector2.ZERO
 	var best_ahead := -INF
 	for attempt: int in 4:
-		var spot := _hidden_spot()
+		var spot := _sight.hidden_spot(_luck)
 		var ahead := spot.normalized().dot(hero_direction)
 		if ahead > best_ahead and not _wet_at(hero.x + spot.x, hero.y + spot.y):
 			best = spot
 			best_ahead = ahead
 	if best == Vector2.ZERO:  # only water found: below the screen, where the next tick sorts it out
-		best = Vector2(0.0, _spawn_below)
+		best = Vector2(0.0, _sight.spawn_below)
 	x[i] = hero.x + best.x
 	z[i] = hero.y + best.y
 	old_x[i] = x[i]
 	old_z[i] = z[i]
-
-
-func _hidden_spot() -> Vector2:
-	var deeper := _luck.randf() * SPAWN_DEPTH
-	if _luck.randf() < 0.25:
-		var wide := _side_at(_spawn_below)
-		return Vector2(_luck.randf_range(-wide, wide), _spawn_below + deeper)
-	var below := _luck.randf_range(-SPAWN_ABOVE, _spawn_below)
-	return Vector2((_side_at(below) + deeper) * (1.0 if _luck.randf() < 0.5 else -1.0), below)
 
 
 func _pick_kind() -> int:

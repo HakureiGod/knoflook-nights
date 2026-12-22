@@ -3,11 +3,20 @@
   "weapons": [
     {
       "id": "garlic_cloud",
+      "name": "Garlic Cloud",
+      "text": "Hurts everything close to you",
       "damage": 6,
       "damage_spread": 1,
       "seconds": 0.5,
       "reach": 2.6,
-      "knockback": 0.35
+      "knockback": 0.35,
+      "levels": [
+        { "text": "2 more damage", "damage": 2 },
+        { "text": "A wider cloud", "reach": 0.4 },
+        { "text": "Hits faster", "seconds": -0.08 },
+        { "text": "4 more damage", "damage": 4 },
+        { "text": "Wider, and 4 more damage", "reach": 0.4, "damage": 4 }
+      ]
     }
   ]
 }

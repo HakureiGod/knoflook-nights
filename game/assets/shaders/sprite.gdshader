@@ -12,6 +12,8 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 uniform sampler2D sheet : filter_nearest, repeat_disable;
 uniform float forward = 0.0;  // drawn as if this many metres nearer: keeps the hero visible in a crowd
 
+uniform float glow : hint_range(0.0, 1.0) = 0.0;  // how much of its own colour stays in the dark
+
 const float PIXELS_PER_METRE = 16.0;
 const float FLASH = 1024.0;
 const float TALL = 24.0;  // only pictures this high can hide the hero
@@ -53,5 +55,5 @@ void fragment() {
 		discard;
 	}
 	float is_outline = 1.0 - step(0.3, max(color.r, max(color.g, color.b)));
-	ALBEDO = mix(lit(color.rgb, foot), vec3(1.0), is_white * (1.0 - is_outline));
+	ALBEDO = mix(mix(lit(color.rgb, foot), color.rgb, glow), vec3(1.0), is_white * (1.0 - is_outline));
 }

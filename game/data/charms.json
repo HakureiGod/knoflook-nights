@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "charms": [
+    { "id": "whetstone", "name": "Whetstone", "text": "15% more damage", "boosts": "damage", "part": 0.15 },
+    { "id": "olive_oil", "name": "Olive Oil", "text": "12% more reach", "boosts": "reach", "part": 0.12 },
+    { "id": "hot_coals", "name": "Hot Coals", "text": "Hits 12% faster", "boosts": "pace", "part": 0.12 },
+    { "id": "lucky_lure", "name": "Lucky Lure", "text": "Pulls in cloves from 40% further away", "boosts": "pickup", "part": 0.4 },
+    { "id": "herb_pouch", "name": "Herb Pouch", "text": "Cloves count for 12% more", "boosts": "cloves", "part": 0.12 },
+    { "id": "lamp_wick", "name": "Lamp Wick", "text": "Walk 8% faster", "boosts": "walking", "part": 0.08 }
+  ],
+  "extra": { "id": "garlic_power", "name": "Garlic Power", "text": "5% more damage", "boosts": "damage", "part": 0.05 }
+}

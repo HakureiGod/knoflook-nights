@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://features/world/test_field.gd" id="1"]
 [ext_resource type="PackedScene" path="res://features/screen/retro_screen.tscn" id="2"]
 [ext_resource type="Script" path="res://features/input/steering.gd" id="3"]
+[ext_resource type="PackedScene" path="res://features/levels/level_cards.tscn" id="4"]
 
 [node name="TestField" type="Control"]
 layout_mode = 3
@@ -42,23 +43,47 @@ size_flags_vertical = 0
 mouse_filter = 2
 theme_override_constants/separation = 0
 
-[node name="Version" type="Label" parent="Margin/Top"]
+[node name="LevelBar" type="ProgressBar" parent="Margin/Top"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+mouse_filter = 2
+max_value = 1.0
+step = 0.0
+show_percentage = false
+
+[node name="Level" type="Label" parent="Margin/Top/LevelBar"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_override_font_sizes/font_size = 28
+text = "Level 1"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Row" type="HBoxContainer" parent="Margin/Top"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Version" type="Label" parent="Margin/Top/Row"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 32
 text = "v?"
+
+[node name="Clock" type="Label" parent="Margin/Top/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 48
 
 [node name="Stats" type="Label" parent="Margin/Top"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 32
-
-[node name="Clock" type="Label" parent="Margin"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 8
-size_flags_vertical = 0
-theme_override_font_sizes/font_size = 48
+clip_text = true
 
 [node name="Bottom" type="VBoxContainer" parent="Margin"]
 layout_mode = 2
@@ -75,13 +100,19 @@ theme_override_constants/separation = 16
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-text = "New night"
+text = "New"
 
 [node name="MinuteButton" type="Button" parent="Margin/Bottom/NightButtons"]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
 text = "+1 min"
+
+[node name="LevelButton" type="Button" parent="Margin/Bottom/NightButtons"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+text = "+1 level"
 
 [node name="SizeButtons" type="HBoxContainer" parent="Margin/Bottom"]
 unique_name_in_owner = true
@@ -111,6 +142,10 @@ unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
 text = "Measure"
+
+[node name="LevelCards" parent="." instance=ExtResource("4")]
+unique_name_in_owner = true
+layout_mode = 1
 
 [node name="ReportPanel" type="ColorRect" parent="."]
 unique_name_in_owner = true

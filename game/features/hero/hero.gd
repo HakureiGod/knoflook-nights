@@ -14,6 +14,9 @@ var place := Vector2.ZERO
 ## Which way the hero is going, 0 to 1 long.
 var heading := Vector2.ZERO
 
+## Metres per second.
+var speed: float = SPEED
+
 var _map: GroundMap
 var _picture := &"garlic_blue_left"
 var _walked: float = 0.0
@@ -39,8 +42,8 @@ func foot() -> Vector3:
 
 ## wanted: which way to walk, 0 to 1 long.
 func walk(wanted: Vector2, delta: float) -> void:
-	heading = heading.move_toward(wanted, QUICKNESS / SPEED * delta)
-	place = _map.walk(place, heading * SPEED * delta)
+	heading = heading.move_toward(wanted, QUICKNESS / speed * delta)
+	place = _map.walk(place, heading * speed * delta)
 	if wanted.is_zero_approx():
 		_walked = 0.0
 	else:

@@ -38,6 +38,34 @@ corner_radius_bottom_left = 10
 corner_detail = 1
 anti_aliasing = false
 
+[sub_resource type="StyleBoxFlat" id="bar"]
+bg_color = Color(0.133, 0.137, 0.169, 1)
+border_width_left = 5
+border_width_top = 5
+border_width_right = 5
+border_width_bottom = 5
+border_color = Color(1, 1, 1, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+corner_detail = 1
+anti_aliasing = false
+
+[sub_resource type="StyleBoxFlat" id="bar_fill"]
+bg_color = Color(0.45, 0.72, 0.32, 1)
+border_width_left = 5
+border_width_top = 5
+border_width_right = 5
+border_width_bottom = 5
+border_color = Color(1, 1, 1, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+corner_detail = 1
+anti_aliasing = false
+
 [resource]
 default_font = ExtResource("1")
 default_font_size = 40
@@ -46,3 +74,5 @@ Button/styles/normal = SubResource("button")
 Button/styles/pressed = SubResource("pressed")
 Label/colors/font_outline_color = Color(0.055, 0.106, 0.11, 1)
 Label/constants/outline_size = 10
+ProgressBar/styles/background = SubResource("bar")
+ProgressBar/styles/fill = SubResource("bar_fill")
