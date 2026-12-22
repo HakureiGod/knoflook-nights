@@ -80,3 +80,10 @@ func test_every_enemy_can_be_killed() -> void:
 		check(kind.health > 0, "%s has health" % kind.id)
 		var image := (load(HordeView.ART + kind.pictures[0] + ".png") as Texture2D).get_image()
 		check(Bursts.main_colours(image).size() >= 2, "%s bursts in its own colours" % kind.id)
+
+
+func test_numbers_fade_in_and_out() -> void:
+	check_near(DamageNumbers.strength(0.0), 0.0, 0.001, "invisible at first")
+	check_near(DamageNumbers.strength(DamageNumbers.SECONDS * 0.4), 1.0, 0.001, "clear in the middle")
+	check(DamageNumbers.strength(DamageNumbers.SECONDS - 0.1) < 0.5, "fading at the end")
+	check_near(DamageNumbers.strength(DamageNumbers.SECONDS), 0.0, 0.001, "gone")
