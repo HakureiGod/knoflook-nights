@@ -18,14 +18,34 @@ func _nearest_and_average(horde: Horde, hero: Vector2) -> Vector2:
 	return Vector2(nearest, total / horde.count)
 
 
+## Asks the real camera, in both styles and on a short and a tall screen, where each enemy is.
 func test_enemies_appear_out_of_sight() -> void:
-	var horde := _horde()
-	horde.set_view(6.75)
-	horde.set_count(300, HERO)
-	check_equal(horde.count, 300, "all there")
-	for i: int in horde.count:
-		var away := Vector2(horde.x[i], horde.z[i]) - HERO
-		check(absf(away.x) > 6.75 * 0.6 or away.y >= Horde.SPAWN_BELOW, "enemy %d isn't in sight (%s)" % [i, away])
+	for style: FieldCamera.Style in [FieldCamera.Style.DEEP, FieldCamera.Style.FLAT]:
+		for pixels: Vector2i in [Vector2i(210, 374), Vector2i(216, 480)]:
+			var camera := FieldCamera.new()
+			camera.fit(pixels)
+			camera.use_style(style)
+			camera.follow(Vector3(HERO.x, 0.0, HERO.y))
+			var horde := _horde()
+			horde.set_view(camera.half_width(), camera.widening(), camera.sight_below())
+			horde.set_count(300, HERO)
+			check_equal(horde.count, 300, "all there")
+			var seen := 0
+			for i: int in horde.count:
+				if _is_seen(camera, pixels, Vector3(horde.x[i], 0.0, horde.z[i])):
+					seen += 1
+			check_equal(seen, 0, "nobody appears in sight (style %d, %s)" % [style, pixels])
+			camera.free()
+
+
+func _is_seen(camera: FieldCamera, pixels: Vector2i, foot: Vector3) -> bool:
+	var view := camera.transform.affine_inverse() * foot
+	var metre := FieldCamera.PIXELS_PER_METRE
+	if camera.style == FieldCamera.Style.DEEP:
+		metre *= FieldCamera.DISTANCE / -view.z
+	var at := Vector2(view.x, view.y) * metre
+	var half := Vector2(pixels) / 2.0
+	return absf(at.x) < half.x and at.y < half.y and at.y + 21.0 > -half.y
 
 
 func test_the_horde_arrives_and_keeps_apart() -> void:

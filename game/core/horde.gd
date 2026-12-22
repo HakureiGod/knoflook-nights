@@ -11,10 +11,8 @@ const GROUND_PART := 0.35  # the part of a hop spent on the ground
 
 ## Where enemies appear, in metres from the hero: beside or below the screen, never in sight.
 const SPAWN_ABOVE := 22.0
-const SPAWN_BELOW := 14.5
 const SPAWN_DEPTH := 3.0
-## The view gets wider with distance; this much per metre further away.
-const VIEW_WIDENS := 0.026
+const TALLEST := 2.0  # metres an enemy just below the screen could still stick up into it
 const LEFT_BEHIND := 9.0  # metres beyond where they appear
 
 const HERO_RADIUS := 0.45
@@ -37,7 +35,9 @@ var phase := PackedFloat32Array()  ## 0 to 1 through a hop, or a round of pictur
 var _kinds: Array[EnemyKind]
 var _map: GroundMap
 var _luck := RandomNumberGenerator.new()
-var _half_view: float = 8.0
+var _half_view: float = 7.0
+var _view_widens: float = 0.0
+var _spawn_below: float = 15.0
 var _wet := PackedByteArray()
 var _first := PackedInt32Array()  # the first enemy in each square, or -1
 var _next := PackedInt32Array()  # the next enemy in the same square, or -1
@@ -57,9 +57,12 @@ func _init(kinds: Array[EnemyKind], map: GroundMap, luck_seed: int) -> void:
 			_wet.append(1 if map.ground_at(column, row) == GroundMap.WATER else 0)
 
 
-## half_view: half the width you can see at the hero, in metres.
-func set_view(half_view: float) -> void:
+## What the camera can see, in metres: half the width at the hero, how much of that is added per metre
+## further away, and how far below the hero the ground is in sight.
+func set_view(half_view: float, view_widens: float, sight_below: float) -> void:
 	_half_view = half_view
+	_view_widens = view_widens
+	_spawn_below = sight_below + TALLEST
 
 
 ## Changes how many enemies there are. New ones appear out of sight round the hero.
@@ -201,12 +204,12 @@ func _wet_at(at_x: float, at_z: float) -> bool:
 ## to_x, to_z: the way to the hero.
 func _is_left_behind(to_x: float, to_z: float) -> bool:
 	return (absf(to_x) > _side_at(-to_z) + SPAWN_DEPTH + LEFT_BEHIND
-		or -to_z > SPAWN_BELOW + SPAWN_DEPTH + LEFT_BEHIND or to_z > SPAWN_ABOVE + LEFT_BEHIND)
+		or -to_z > _spawn_below + SPAWN_DEPTH + LEFT_BEHIND or to_z > SPAWN_ABOVE + LEFT_BEHIND)
 
 
 ## How far to the side is out of sight, for a point this many metres below the hero (above: negative).
 func _side_at(below: float) -> float:
-	return _half_view * maxf(0.6, 1.0 - below * VIEW_WIDENS) + 1.0
+	return _half_view * maxf(0.6, 1.0 - below * _view_widens) + 1.0
 
 
 ## Puts an enemy just out of sight, ahead of the hero when they're walking.
@@ -220,7 +223,7 @@ func _appear(i: int, hero: Vector2, hero_direction: Vector2) -> void:
 			best = spot
 			best_ahead = ahead
 	if best == Vector2.ZERO:  # only water found: below the screen, where the next tick sorts it out
-		best = Vector2(0.0, SPAWN_BELOW)
+		best = Vector2(0.0, _spawn_below)
 	x[i] = hero.x + best.x
 	z[i] = hero.y + best.y
 	old_x[i] = x[i]
@@ -230,9 +233,9 @@ func _appear(i: int, hero: Vector2, hero_direction: Vector2) -> void:
 func _hidden_spot() -> Vector2:
 	var deeper := _luck.randf() * SPAWN_DEPTH
 	if _luck.randf() < 0.25:
-		var wide := _side_at(SPAWN_BELOW)
-		return Vector2(_luck.randf_range(-wide, wide), SPAWN_BELOW + deeper)
-	var below := _luck.randf_range(-SPAWN_ABOVE, SPAWN_BELOW)
+		var wide := _side_at(_spawn_below)
+		return Vector2(_luck.randf_range(-wide, wide), _spawn_below + deeper)
+	var below := _luck.randf_range(-SPAWN_ABOVE, _spawn_below)
 	return Vector2((_side_at(below) + deeper) * (1.0 if _luck.randf() < 0.5 else -1.0), below)
 
 

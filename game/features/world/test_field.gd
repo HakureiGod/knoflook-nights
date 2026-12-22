@@ -20,6 +20,7 @@ const STATS_SECONDS := 0.5
 @onready var _screen: RetroScreen = %RetroScreen
 @onready var _version: Label = %Version
 @onready var _light_button: Button = %LightButton
+@onready var _camera_button: Button = %CameraButton
 @onready var _back_button: Button = %BackButton
 @onready var _stats_label: Label = %Stats
 @onready var _size_buttons: HBoxContainer = %SizeButtons
@@ -56,6 +57,8 @@ func _ready() -> void:
 	_hero = Vector2(_map.start) + Vector2(0.5, 0.5)
 	_version.text = BootScreen.version_text()
 	_light_button.pressed.connect(_switch_light)
+	_camera_button.pressed.connect(_switch_camera)
+	_measure.camera_name = _camera_name()
 	_back_button.pressed.connect(func() -> void: get_tree().change_scene_to_file(BOOT_SCENE))
 	_screen.resized_world.connect(_fit)
 	_fit(_screen.world_size())
@@ -128,7 +131,24 @@ func _build_world() -> void:
 
 func _fit(pixels: Vector2i) -> void:
 	_camera.fit(pixels)
-	_horde.set_view(pixels.x / 2.0 / FieldCamera.PIXELS_PER_METRE)
+	_show_view_to_horde()
+
+
+func _show_view_to_horde() -> void:
+	_horde.set_view(_camera.half_width(), _camera.widening(), _camera.sight_below())
+
+
+## The button says what you'll get, the text at the top what you have.
+func _switch_camera() -> void:
+	var is_deep := _camera.style == FieldCamera.Style.DEEP
+	_camera.use_style(FieldCamera.Style.FLAT if is_deep else FieldCamera.Style.DEEP)
+	_camera_button.text = "Deep" if is_deep else "Flat"
+	_measure.camera_name = _camera_name()
+	_show_view_to_horde()
+
+
+func _camera_name() -> String:
+	return "deep" if _camera.style == FieldCamera.Style.DEEP else "flat"
 
 
 func _move_horde(delta: float, direction: Vector2) -> void:
@@ -158,8 +178,8 @@ func _count_frame() -> void:
 		_measure.stats.add_frame(frame_seconds)
 		_measure.frame(frame_seconds)
 	if _stats.seconds >= STATS_SECONDS:
-		_stats_label.text = "%.0f fps · %d slimes\nslowest %.0f ms\n%s" % [
-			_stats.fps(), _horde.count, _stats.slowest_ms, _stats.parts_text()]
+		_stats_label.text = "%.0f fps · %d slimes · %s\nslowest %.0f ms\n%s" % [
+			_stats.fps(), _horde.count, _camera_name(), _stats.slowest_ms, _stats.parts_text()]
 		if _measure.is_running():
 			_stats_label.text += "\n" + _measure.progress()
 		_stats.clear()
@@ -180,6 +200,7 @@ func _set_up_horde_buttons() -> void:
 			_measure.stop()
 			_set_horde_size(wanted))
 		_size_buttons.add_child(button)
+	_size_buttons.move_child(_camera_button, -1)
 	add_child(_measure)
 	_measure.size_wanted.connect(_set_horde_size)
 	_measure.finished.connect(func(report: String) -> void:
@@ -200,7 +221,7 @@ func _set_horde_size(wanted: int) -> void:
 
 
 func _place_hero() -> void:
-	var foot := Vector3(_hero.x, 0.0, _hero.y)
+	var foot := _camera.on_pixels(Vector3(_hero.x, 0.0, _hero.y))
 	var hop := absf(sin(_walked * HOPS_PER_SECOND * PI)) * HOP_HEIGHT
 	_heroes.move(0, foot + Vector3(0.0, hop, 0.0))
 	_heroes.show_picture(0, _hero_picture)
