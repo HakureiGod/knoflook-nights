@@ -5,6 +5,10 @@ extends RefCounted
 ## Moves in fixed ticks. The view draws them between their last two places, so it looks smooth at any
 ## frame rate. Enemies walk at the hero, keep apart, go round water, and come back when left behind.
 
+## Someone was hit, at this place.
+signal hurt(place: Vector2, damage: int)
+signal died(place: Vector2, kind: int)
+
 const TICKS_PER_SECOND := 30.0
 const TICK := 1.0 / TICKS_PER_SECOND
 const GROUND_PART := 0.35  # the part of a hop spent on the ground
@@ -19,6 +23,7 @@ const HERO_RADIUS := 0.45
 ## How much of an overlap is solved at once. Each pair is looked at every second tick, to spread the work.
 const PUSH := 0.5
 const PUSH_KEPT := 0.5  # the part of a push that goes on in the next tick
+const FLASH_SECONDS := 0.1
 const BLOCKED_PUSH := 0.012  # metres per tick
 ## The field round the hero in squares, to find neighbours fast.
 const GRID := 48
@@ -31,6 +36,8 @@ var old_x := PackedFloat32Array()
 var old_z := PackedFloat32Array()
 var kind := PackedInt32Array()
 var phase := PackedFloat32Array()  ## 0 to 1 through a hop, or a round of pictures
+var health := PackedInt32Array()
+var flash := PackedFloat32Array()  ## seconds left of being white after a hit
 
 var _kinds: Array[EnemyKind]
 var _map: GroundMap
@@ -45,6 +52,9 @@ var _square := PackedInt32Array()
 var _push_x := PackedFloat32Array()
 var _push_z := PackedFloat32Array()
 var _odd_turn: int = 0
+var _ticks: int = 0
+var _hurt_again := PackedInt32Array()  # the tick from which the cloud can hurt it again
+var _hero_direction := Vector2.ZERO
 
 
 func _init(kinds: Array[EnemyKind], map: GroundMap, luck_seed: int) -> void:
@@ -69,23 +79,65 @@ func set_view(half_view: float, view_widens: float, sight_below: float) -> void:
 func set_count(wanted: int, hero: Vector2) -> void:
 	var before := count
 	count = wanted
-	for list: PackedFloat32Array in [x, z, old_x, old_z, phase, _push_x, _push_z]:
+	for list: PackedFloat32Array in [x, z, old_x, old_z, phase, flash, _push_x, _push_z]:
 		list.resize(wanted)
 	kind.resize(wanted)
+	health.resize(wanted)
+	_hurt_again.resize(wanted)
 	_next.resize(wanted)
 	_square.resize(wanted)
 	for i: int in range(before, wanted):
-		kind[i] = _pick_kind()
-		phase[i] = _luck.randf()
-		_push_x[i] = 0.0
-		_push_z[i] = 0.0
-		_appear(i, hero, Vector2.ZERO)
+		_begin(i, hero, Vector2.ZERO)
 
 
 func tick(hero: Vector2, hero_direction: Vector2) -> void:
+	_hero_direction = hero_direction
+	_ticks += 1
 	_sort_into_squares(hero)
 	_keep_apart()
 	_move(hero, hero_direction)
+
+
+## Hurts everyone in this weapon's reach, each at its own moment: right away, then again about
+## every weapon.seconds, never all in step: a whole crowd flashing together hurts the eyes. Call it every tick. For now the dead are replaced by new enemies.
+func hurt_round(hero: Vector2, weapon: WeaponKind) -> void:
+	var widest := weapon.reach + SQUARE * 0.5
+	for i: int in count:
+		var away_x := x[i] - hero.x
+		var away_z := z[i] - hero.y
+		if absf(away_x) > widest or absf(away_z) > widest or _ticks < _hurt_again[i]:
+			continue
+		var reach := weapon.reach + _kinds[kind[i]].radius
+		if away_x * away_x + away_z * away_z > reach * reach:
+			continue
+		_hurt_again[i] = _ticks + roundi(weapon.seconds * TICKS_PER_SECOND) + _luck.randi_range(-2, 2)
+		_hurt_one(i, Vector2(away_x, away_z), hero, weapon)
+
+
+func _hurt_one(i: int, away: Vector2, hero: Vector2, weapon: WeaponKind) -> void:
+	var damage := weapon.damage + _luck.randi_range(-weapon.damage_spread, weapon.damage_spread)
+	hurt.emit(hero + away, damage)
+	health[i] -= damage
+	if health[i] <= 0:
+		died.emit(hero + away, kind[i])
+		_begin(i, hero, _hero_direction)
+		return
+	flash[i] = FLASH_SECONDS
+	var push := away.normalized() * weapon.knockback * (1.0 - PUSH_KEPT)
+	_push_x[i] += push.x
+	_push_z[i] += push.y
+
+
+## A new enemy, out of sight.
+func _begin(i: int, hero: Vector2, hero_direction: Vector2) -> void:
+	kind[i] = _pick_kind()
+	health[i] = _kinds[kind[i]].health
+	phase[i] = _luck.randf()
+	flash[i] = 0.0
+	_hurt_again[i] = 0
+	_push_x[i] = 0.0
+	_push_z[i] = 0.0
+	_appear(i, hero, hero_direction)
 
 
 func _sort_into_squares(hero: Vector2) -> void:
@@ -151,6 +203,8 @@ func _move(hero: Vector2, hero_direction: Vector2) -> void:
 		var from_z := z[i]
 		old_x[i] = from_x
 		old_z[i] = from_z
+		if flash[i] > 0.0:
+			flash[i] -= TICK
 		var to_x := hero.x - from_x
 		var to_z := hero.y - from_z
 		if _is_left_behind(to_x, to_z):

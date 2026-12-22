@@ -4,6 +4,7 @@
     {
       "id": "slime_blue",
       "share": 3,
+      "health": 10,
       "speed": 1.9,
       "radius": 0.55,
       "hops": true,
@@ -13,6 +14,7 @@
     {
       "id": "slime_green",
       "share": 1,
+      "health": 24,
       "speed": 1.1,
       "radius": 0.8,
       "hops": false,

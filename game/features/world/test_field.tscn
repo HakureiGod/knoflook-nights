@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://features/world/test_field.gd" id="1"]
 [ext_resource type="PackedScene" path="res://features/screen/retro_screen.tscn" id="2"]
-[ext_resource type="Script" path="res://features/input/touch_stick.gd" id="3"]
+[ext_resource type="Script" path="res://features/input/steering.gd" id="3"]
 
 [node name="TestField" type="Control"]
 layout_mode = 3
@@ -16,7 +16,7 @@ script = ExtResource("1")
 unique_name_in_owner = true
 layout_mode = 0
 
-[node name="TouchStick" type="Control" parent="."]
+[node name="Steering" type="Control" parent="."]
 unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = 15

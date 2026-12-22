@@ -49,3 +49,10 @@ func move(number: int, foot: Vector3) -> void:
 
 func show_picture(number: int, picture: StringName) -> void:
 	multimesh.set_instance_custom_data(number, _sheet.shader_place(picture))
+
+
+## The same picture, but white inside its outline.
+func show_flash(number: int, picture: StringName) -> void:
+	var place := _sheet.shader_place(picture)
+	place.b += SpriteSheet.FLASH
+	multimesh.set_instance_custom_data(number, place)

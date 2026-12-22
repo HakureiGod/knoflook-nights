@@ -5,6 +5,7 @@ extends RefCounted
 
 const WIDTH := 256
 const GAP := 1
+const FLASH := 1024  # added to the width: the shader then draws the picture white
 
 var texture: ImageTexture
 

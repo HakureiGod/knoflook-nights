@@ -1,7 +1,7 @@
 class_name TestField
 extends Control
-## Milestone 0's test field: a patch of Greenwood to walk round in, with a horde of slimes
-## to see how many the phone can handle.
+## The test field: a patch of Greenwood to walk round in, with a horde of slimes to fight and to see
+## how many the phone can handle.
 
 const PLACE := "res://data/places/greenwood.json"
 const BOOT_SCENE := "res://features/menus/boot.tscn"
@@ -12,7 +12,7 @@ const MOST_TICKS := 3  # in one frame; after a hiccup the horde skips the rest i
 const STATS_SECONDS := 0.5
 
 @onready var _screen: RetroScreen = %RetroScreen
-@onready var _stick: TouchStick = %TouchStick
+@onready var _steering: Steering = %Steering
 @onready var _version: Label = %Version
 @onready var _light_button: Button = %LightButton
 @onready var _back_button: Button = %BackButton
@@ -31,6 +31,8 @@ var _darkness: float = 1.0
 var _wanted_darkness: float = 1.0
 var _horde: Horde
 var _horde_view: HordeView
+var _cloud := GarlicCloud.new()
+var _killed: int = 0
 var _tick_time: float = 0.0
 var _last_frame_usec: int = 0
 var _stats := FrameStats.new()
@@ -58,7 +60,7 @@ func _process(delta: float) -> void:
 	if _darkness != _wanted_darkness:
 		_darkness = move_toward(_darkness, _wanted_darkness, delta / NIGHTFALL_SECONDS)
 		NightLight.apply(_darkness)
-	_hero.walk(_stick.direction(), delta)
+	_hero.walk(_steering.direction(), delta)
 	_follow_hero()
 	_move_horde(delta)
 
@@ -77,14 +79,21 @@ func _build_world() -> void:
 	_horde = Horde.new(kinds, _map, LUCK_SEED)
 	_horde_view = HordeView.new(_horde, kinds, HordeMeasure.SIZES.max())
 	world.add_child(_horde_view)
+	world.add_child(_cloud)
 	world.add_child(_camera)
+	var bursts := Bursts.new(kinds)
+	var numbers := DamageNumbers.new(_camera)
+	world.add_child(bursts)
+	world.add_child(numbers)
+	_horde.hurt.connect(numbers.add)
+	_horde.died.connect(func(place: Vector2, kind: int) -> void:
+		_killed += 1
+		bursts.add_dead(place, kind))
 	_screen.add_world(world)
 
 
 func _fit(pixels: Vector2i) -> void:
 	_camera.fit(pixels)
-	_stick.pixel = _screen.size.x / pixels.x
-	_stick.hero_at = _screen.size / 2.0  # the camera always looks at the hero's middle
 	_horde.set_view(_camera.half_width(), _camera.widening(), _camera.sight_below())
 
 
@@ -94,6 +103,7 @@ func _move_horde(delta: float) -> void:
 	while _tick_time >= Horde.TICK:
 		_tick_time -= Horde.TICK
 		_horde.tick(_hero.place, _hero.heading)
+		_cloud.tick(_horde, _hero.place)
 	var moved := Time.get_ticks_usec()
 	_horde_view.show_horde(_tick_time / Horde.TICK)
 	var shown := Time.get_ticks_usec()
@@ -115,8 +125,8 @@ func _count_frame() -> void:
 		_measure.stats.add_frame(frame_seconds)
 		_measure.frame(frame_seconds)
 	if _stats.seconds >= STATS_SECONDS:
-		_stats_label.text = "%.0f fps · %d slimes\nslowest %.0f ms\n%s" % [
-			_stats.fps(), _horde.count, _stats.slowest_ms, _stats.parts_text()]
+		_stats_label.text = "%.0f fps · %d slimes · %d killed\nslowest %.0f ms\n%s" % [
+			_stats.fps(), _horde.count, _killed, _stats.slowest_ms, _stats.parts_text()]
 		if _measure.is_running():
 			_stats_label.text += "\n" + _measure.progress()
 		_stats.clear()
@@ -152,6 +162,7 @@ func _set_up_horde_buttons() -> void:
 
 ## Starts the horde again from out of sight, so every size begins the same way.
 func _set_horde_size(wanted: int) -> void:
+	_killed = 0
 	_horde.set_count(0, _hero.place)
 	_horde.set_count(wanted, _hero.place)
 
@@ -159,6 +170,7 @@ func _set_horde_size(wanted: int) -> void:
 func _follow_hero() -> void:
 	RenderingServer.global_shader_parameter_set("hero_position", _hero.foot())
 	_camera.follow(_hero.foot())
+	_cloud.follow(_hero.foot())
 
 
 func _switch_light() -> void:

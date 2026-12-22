@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "weapons": [
+    {
+      "id": "garlic_cloud",
+      "damage": 6,
+      "damage_spread": 1,
+      "seconds": 0.5,
+      "reach": 2.6,
+      "knockback": 0.35
+    }
+  ]
+}

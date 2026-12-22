@@ -4,7 +4,8 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 //
 // Each one is placed on whole game pixels, so its own pixels stay square. The whole picture has the
 // distance of its foot: whoever stands further back is drawn behind, without sorting.
-// INSTANCE_CUSTOM: where the picture is in the sheet, in pixels (x, y, width, height).
+// INSTANCE_CUSTOM: where the picture is in the sheet, in pixels (x, y, width, height). With FLASH added
+// to the width it is drawn white, except for its outline, for enemies that are hit.
 
 #include "res://assets/shaders/night.gdshaderinc"
 
@@ -12,16 +13,20 @@ uniform sampler2D sheet : filter_nearest, repeat_disable;
 uniform float forward = 0.0;  // drawn as if this many metres nearer: keeps the hero visible in a crowd
 
 const float PIXELS_PER_METRE = 16.0;
+const float FLASH = 1024.0;
 const float TALL = 24.0;  // only pictures this high can hide the hero
 const float HERO_MIDDLE = 10.0;  // pixels above the hero's feet
 const float SEE_THROUGH = 21.0;  // round hole in front of the hero, in pixels
 
 varying flat vec3 foot;
 varying flat float hides_hero;
+varying flat float is_white;
 varying vec2 from_hero;
 
 void vertex() {
 	vec2 size = INSTANCE_CUSTOM.zw;
+	is_white = step(FLASH, size.x);
+	size.x -= is_white * FLASH;
 	foot = MODEL_MATRIX[3].xyz;
 	vec4 clip = PROJECTION_MATRIX * VIEW_MATRIX * vec4(foot, 1.0);
 	vec4 hero_clip = PROJECTION_MATRIX * VIEW_MATRIX * vec4(hero_position, 1.0);
@@ -47,5 +52,6 @@ void fragment() {
 	if (color.a < 0.5 || (hides_hero > 0.5 && checker && length(from_hero) < SEE_THROUGH)) {
 		discard;
 	}
-	ALBEDO = lit(color.rgb, foot);
+	float is_outline = 1.0 - step(0.3, max(color.r, max(color.g, color.b)));
+	ALBEDO = mix(lit(color.rgb, foot), vec3(1.0), is_white * (1.0 - is_outline));
 }

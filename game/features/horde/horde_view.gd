@@ -42,6 +42,7 @@ func show_horde(between: float) -> void:
 	var old_z := _horde.old_z
 	var kinds := _horde.kind
 	var phases := _horde.phase
+	var flashes := _horde.flash
 	var at := 0
 	for i: int in _horde.count:
 		var kind := kinds[i]
@@ -60,7 +61,7 @@ func show_horde(between: float) -> void:
 		_numbers[at + 11] = old_z[i] + (z[i] - old_z[i]) * between
 		_numbers[at + 12] = place.r
 		_numbers[at + 13] = place.g
-		_numbers[at + 14] = place.b
+		_numbers[at + 14] = place.b if flashes[i] <= 0.0 else place.b + SpriteSheet.FLASH
 		_numbers[at + 15] = place.a
 		at += FLOATS
 	multimesh.visible_instance_count = _horde.count
