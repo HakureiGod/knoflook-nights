@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "enemies": [
+    {
+      "id": "slime_blue",
+      "share": 3,
+      "speed": 1.9,
+      "radius": 0.55,
+      "hops": true,
+      "step_seconds": 0.7,
+      "pictures": ["slime_blue_ground", "slime_blue_jump", "slime_blue_fall"]
+    },
+    {
+      "id": "slime_green",
+      "share": 1,
+      "speed": 1.1,
+      "radius": 0.8,
+      "hops": false,
+      "step_seconds": 0.8,
+      "pictures": ["slime_green_a", "slime_green_b"]
+    }
+  ]
+}

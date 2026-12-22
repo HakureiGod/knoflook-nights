@@ -3,7 +3,7 @@
 Garlic folk against the monsters of the night. A survivors-style game for Android, upright and played
 with one thumb, made with Godot 4.8.
 
-Status: **Milestone 0 (crowd and look)**, step 3 of 5.
+Status: **Milestone 0 (crowd and look)**, step 4 of 5.
 
 ## Testing on a phone
 

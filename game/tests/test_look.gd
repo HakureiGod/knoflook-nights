@@ -26,3 +26,13 @@ func test_light() -> void:
 	check_equal(NightLight.color(0.0), Color.WHITE, "daylight leaves colours as drawn")
 	check(NightLight.color(1.0).is_equal_approx(NightLight.NIGHT), "the night is Knoflook Idle's blue")
 	check(NightLight.color(0.4).r > NightLight.color(0.4).b, "dusk is warm")
+
+
+func test_outline_goes_round_the_picture() -> void:
+	var dot := Image.create_empty(1, 1, false, Image.FORMAT_RGBA8)
+	dot.set_pixel(0, 0, Color.BLUE)
+	var image := Outline.around(ImageTexture.create_from_image(dot), Color.WHITE).get_image()
+	check_equal(image.get_size(), Vector2i(3, 3), "one pixel wider on every side")
+	check_equal(image.get_pixel(1, 1), Color.BLUE, "the picture itself is unchanged")
+	check_equal(image.get_pixel(1, 0), Color.WHITE, "outline above")
+	check_equal(image.get_pixel(0, 0).a, 0.0, "no corners")

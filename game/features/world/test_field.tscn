@@ -26,26 +26,95 @@ theme_override_constants/margin_top = 56
 theme_override_constants/margin_right = 28
 theme_override_constants/margin_bottom = 56
 
-[node name="Version" type="Label" parent="Margin"]
-unique_name_in_owner = true
+[node name="Top" type="VBoxContainer" parent="Margin"]
 layout_mode = 2
 size_flags_vertical = 0
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="Version" type="Label" parent="Margin/Top"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 32
 text = "v?"
 
-[node name="Buttons" type="HBoxContainer" parent="Margin"]
+[node name="Stats" type="Label" parent="Margin/Top"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 32
+
+[node name="Bottom" type="VBoxContainer" parent="Margin"]
 layout_mode = 2
 size_flags_vertical = 8
 mouse_filter = 2
 theme_override_constants/separation = 20
 
-[node name="BackButton" type="Button" parent="Margin/Buttons"]
+[node name="SizeButtons" type="HBoxContainer" parent="Margin/Bottom"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 16
+
+[node name="Buttons" type="HBoxContainer" parent="Margin/Bottom"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 16
+
+[node name="BackButton" type="Button" parent="Margin/Bottom/Buttons"]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
 text = "Back"
 
-[node name="LightButton" type="Button" parent="Margin/Buttons"]
+[node name="LightButton" type="Button" parent="Margin/Bottom/Buttons"]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-text = "To day"
+text = "Day"
+
+[node name="MeasureButton" type="Button" parent="Margin/Bottom/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+text = "Measure"
+
+[node name="ReportPanel" type="ColorRect" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.055, 0.106, 0.11, 0.92)
+
+[node name="Lines" type="VBoxContainer" parent="ReportPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 28.0
+offset_right = -28.0
+theme_override_constants/separation = 32
+alignment = 1
+
+[node name="Report" type="Label" parent="ReportPanel/Lines"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+autowrap_mode = 3
+
+[node name="Buttons" type="HBoxContainer" parent="ReportPanel/Lines"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="CopyButton" type="Button" parent="ReportPanel/Lines/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+text = "Copy"
+
+[node name="CloseButton" type="Button" parent="ReportPanel/Lines/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+text = "Close"

@@ -1,0 +1,68 @@
+class_name HordeView
+extends SpriteBatch
+## Draws the horde: writes every enemy's place and picture into one list and hands it over in one go.
+
+const ART := "res://assets/art/enemies/"
+const FLOATS := 16  # per enemy: 12 for its place, 4 for its picture
+const HOP_HEIGHT := 0.9
+
+var _horde: Horde
+var _numbers := PackedFloat32Array()
+var _hops: Array[bool] = []
+var _first_picture := PackedInt32Array()  # per kind: its first picture in _pictures
+var _picture_count := PackedInt32Array()
+var _pictures: Array[Color] = []
+
+
+func _init(horde: Horde, kinds: Array[EnemyKind], room: int) -> void:
+	var textures: Dictionary = {}
+	for kind: EnemyKind in kinds:
+		for picture: StringName in kind.pictures:
+			textures[picture] = load(ART + picture + ".png")
+	super(SpriteSheet.new(textures), room)
+	_horde = horde
+	for kind: EnemyKind in kinds:
+		_hops.append(kind.hops)
+		_first_picture.append(_pictures.size())
+		_picture_count.append(kind.pictures.size())
+		for picture: StringName in kind.pictures:
+			_pictures.append(_sheet.shader_place(picture))
+	_numbers.resize(room * FLOATS)
+	for i: int in room:  # no turning or scaling; that never changes
+		_numbers[i * FLOATS] = 1.0
+		_numbers[i * FLOATS + 5] = 1.0
+		_numbers[i * FLOATS + 10] = 1.0
+
+
+## between: how far we are from the last tick (0) to the next (1).
+func show_horde(between: float) -> void:
+	var x := _horde.x
+	var z := _horde.z
+	var old_x := _horde.old_x
+	var old_z := _horde.old_z
+	var kinds := _horde.kind
+	var phases := _horde.phase
+	var at := 0
+	for i: int in _horde.count:
+		var kind := kinds[i]
+		var phase := phases[i]
+		var height := 0.0
+		var picture := 0
+		if not _hops[kind]:
+			picture = int(phase * _picture_count[kind])
+		elif phase > Horde.GROUND_PART:
+			var air := (phase - Horde.GROUND_PART) / (1.0 - Horde.GROUND_PART)
+			height = 4.0 * air * (1.0 - air) * HOP_HEIGHT
+			picture = 1 if air < 0.55 else 2
+		var place := _pictures[_first_picture[kind] + picture]
+		_numbers[at + 3] = old_x[i] + (x[i] - old_x[i]) * between
+		_numbers[at + 7] = height
+		_numbers[at + 11] = old_z[i] + (z[i] - old_z[i]) * between
+		_numbers[at + 12] = place.r
+		_numbers[at + 13] = place.g
+		_numbers[at + 14] = place.b
+		_numbers[at + 15] = place.a
+		at += FLOATS
+	multimesh.visible_instance_count = _horde.count
+	if _horde.count > 0:
+		multimesh.buffer = _numbers

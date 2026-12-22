@@ -1,0 +1,248 @@
+class_name Horde
+extends RefCounted
+## Every enemy on the field as lists of numbers: number i in each list belongs to enemy i.
+##
+## Moves in fixed ticks. The view draws them between their last two places, so it looks smooth at any
+## frame rate. Enemies walk at the hero, keep apart, go round water, and come back when left behind.
+
+const TICKS_PER_SECOND := 30.0
+const TICK := 1.0 / TICKS_PER_SECOND
+const GROUND_PART := 0.35  # the part of a hop spent on the ground
+
+## Where enemies appear, in metres from the hero: beside or below the screen, never in sight.
+const SPAWN_ABOVE := 22.0
+const SPAWN_BELOW := 14.5
+const SPAWN_DEPTH := 3.0
+## The view gets wider with distance; this much per metre further away.
+const VIEW_WIDENS := 0.026
+const LEFT_BEHIND := 9.0  # metres beyond where they appear
+
+const HERO_RADIUS := 0.45
+## How much of an overlap is solved at once. Each pair is looked at every second tick, to spread the work.
+const PUSH := 0.5
+const PUSH_KEPT := 0.5  # the part of a push that goes on in the next tick
+const BLOCKED_PUSH := 0.012  # metres per tick
+## The field round the hero in squares, to find neighbours fast.
+const GRID := 48
+const SQUARE := 1.6  # at least twice the largest radius
+
+var count: int = 0
+var x := PackedFloat32Array()
+var z := PackedFloat32Array()
+var old_x := PackedFloat32Array()
+var old_z := PackedFloat32Array()
+var kind := PackedInt32Array()
+var phase := PackedFloat32Array()  ## 0 to 1 through a hop, or a round of pictures
+
+var _kinds: Array[EnemyKind]
+var _map: GroundMap
+var _luck := RandomNumberGenerator.new()
+var _half_view: float = 8.0
+var _wet := PackedByteArray()
+var _first := PackedInt32Array()  # the first enemy in each square, or -1
+var _next := PackedInt32Array()  # the next enemy in the same square, or -1
+var _square := PackedInt32Array()
+var _push_x := PackedFloat32Array()
+var _push_z := PackedFloat32Array()
+var _odd_turn: int = 0
+
+
+func _init(kinds: Array[EnemyKind], map: GroundMap, luck_seed: int) -> void:
+	_kinds = kinds
+	_map = map
+	_luck.seed = luck_seed
+	_first.resize(GRID * GRID)
+	for row: int in map.rows:
+		for column: int in map.columns:
+			_wet.append(1 if map.ground_at(column, row) == GroundMap.WATER else 0)
+
+
+## half_view: half the width you can see at the hero, in metres.
+func set_view(half_view: float) -> void:
+	_half_view = half_view
+
+
+## Changes how many enemies there are. New ones appear out of sight round the hero.
+func set_count(wanted: int, hero: Vector2) -> void:
+	var before := count
+	count = wanted
+	for list: PackedFloat32Array in [x, z, old_x, old_z, phase, _push_x, _push_z]:
+		list.resize(wanted)
+	kind.resize(wanted)
+	_next.resize(wanted)
+	_square.resize(wanted)
+	for i: int in range(before, wanted):
+		kind[i] = _pick_kind()
+		phase[i] = _luck.randf()
+		_push_x[i] = 0.0
+		_push_z[i] = 0.0
+		_appear(i, hero, Vector2.ZERO)
+
+
+func tick(hero: Vector2, hero_direction: Vector2) -> void:
+	_sort_into_squares(hero)
+	_keep_apart()
+	_move(hero, hero_direction)
+
+
+func _sort_into_squares(hero: Vector2) -> void:
+	_first.fill(-1)
+	var left := hero.x - GRID * SQUARE * 0.5
+	var back := hero.y - GRID * SQUARE * 0.5
+	for i: int in count:
+		var column := int((x[i] - left) / SQUARE)
+		var row := int((z[i] - back) / SQUARE)
+		# The outer squares stay empty, so looking at neighbours never leaves the grid.
+		if column < 1 or row < 1 or column >= GRID - 1 or row >= GRID - 1:
+			_square[i] = -1
+			continue
+		var square := row * GRID + column
+		_square[i] = square
+		_next[i] = _first[square]
+		_first[square] = i
+
+
+func _keep_apart() -> void:
+	var radius := PackedFloat32Array()
+	for one: EnemyKind in _kinds:
+		radius.append(one.radius)
+	# Every pair once: the rest of its own square, and the squares to the right and below.
+	var beside: Array[int] = [1, GRID - 1, GRID, GRID + 1]
+	_odd_turn = 1 - _odd_turn
+	for i: int in range(_odd_turn, count, 2):
+		var square := _square[i]
+		if square < 0:
+			continue
+		var my_x := x[i]
+		var my_z := z[i]
+		var my_radius := radius[kind[i]]
+		var other := _next[i]
+		var side := 0
+		while true:
+			while other >= 0:
+				var away_x := my_x - x[other]
+				var away_z := my_z - z[other]
+				var room := my_radius + radius[kind[other]]
+				var squared := away_x * away_x + away_z * away_z
+				if squared < room * room:
+					var distance := sqrt(squared)
+					if distance < 0.01:  # exactly on top of each other
+						away_x = 0.01 if i & 1 else -0.01
+						distance = 0.01
+					var push := (room - distance) / distance * PUSH * 0.5
+					_push_x[i] += away_x * push
+					_push_z[i] += away_z * push
+					_push_x[other] -= away_x * push
+					_push_z[other] -= away_z * push
+				other = _next[other]
+			if side == 4:
+				break
+			other = _first[square + beside[side]]
+			side += 1
+
+
+func _move(hero: Vector2, hero_direction: Vector2) -> void:
+	for i: int in count:
+		var my_kind := _kinds[kind[i]]
+		var from_x := x[i]
+		var from_z := z[i]
+		old_x[i] = from_x
+		old_z[i] = from_z
+		var to_x := hero.x - from_x
+		var to_z := hero.y - from_z
+		if _is_left_behind(to_x, to_z):
+			_appear(i, hero, hero_direction)
+			continue
+		var now := phase[i] + TICK / my_kind.step_seconds
+		if now >= 1.0:
+			now -= 1.0
+		phase[i] = now
+
+		var speed := my_kind.speed
+		if my_kind.hops:
+			speed = 0.0 if now < GROUND_PART else speed / (1.0 - GROUND_PART)
+		var step_x := _push_x[i]
+		var step_z := _push_z[i]
+		var distance := sqrt(to_x * to_x + to_z * to_z)
+		_push_x[i] = step_x * PUSH_KEPT
+		_push_z[i] = step_z * PUSH_KEPT
+		# Pushed back by those in front: wait, instead of squeezing the crowd together.
+		var is_blocked := step_x * to_x + step_z * to_z < -BLOCKED_PUSH * distance
+		if distance > HERO_RADIUS + my_kind.radius and not is_blocked:
+			step_x += to_x / distance * speed * TICK
+			step_z += to_z / distance * speed * TICK
+		if _wet_at(from_x + step_x, from_z + step_z):
+			# Round the water: slide along the shore, always to its own side when it's straight ahead.
+			var along := speed * TICK * (1.0 if i & 1 else -1.0)
+			if not _wet_at(from_x + step_x, from_z):
+				step_z = 0.0
+				step_x = along if absf(step_x) < 0.01 else step_x
+			elif not _wet_at(from_x, from_z + step_z):
+				step_x = 0.0
+				step_z = along if absf(step_z) < 0.01 else step_z
+			else:
+				step_x = 0.0
+				step_z = 0.0
+		x[i] = from_x + step_x
+		z[i] = from_z + step_z
+		if _wet_at(x[i], z[i]):  # asked of the stored numbers: they are rounded a little
+			x[i] = from_x
+			z[i] = from_z
+
+
+func _wet_at(at_x: float, at_z: float) -> bool:
+	var column := floori(at_x)
+	var row := floori(at_z)
+	if column < 0 or row < 0 or column >= _map.columns or row >= _map.rows:
+		return false
+	return _wet[row * _map.columns + column] == 1
+
+
+## to_x, to_z: the way to the hero.
+func _is_left_behind(to_x: float, to_z: float) -> bool:
+	return (absf(to_x) > _side_at(-to_z) + SPAWN_DEPTH + LEFT_BEHIND
+		or -to_z > SPAWN_BELOW + SPAWN_DEPTH + LEFT_BEHIND or to_z > SPAWN_ABOVE + LEFT_BEHIND)
+
+
+## How far to the side is out of sight, for a point this many metres below the hero (above: negative).
+func _side_at(below: float) -> float:
+	return _half_view * maxf(0.6, 1.0 - below * VIEW_WIDENS) + 1.0
+
+
+## Puts an enemy just out of sight, ahead of the hero when they're walking.
+func _appear(i: int, hero: Vector2, hero_direction: Vector2) -> void:
+	var best := Vector2.ZERO
+	var best_ahead := -INF
+	for attempt: int in 4:
+		var spot := _hidden_spot()
+		var ahead := spot.normalized().dot(hero_direction)
+		if ahead > best_ahead and not _wet_at(hero.x + spot.x, hero.y + spot.y):
+			best = spot
+			best_ahead = ahead
+	if best == Vector2.ZERO:  # only water found: below the screen, where the next tick sorts it out
+		best = Vector2(0.0, SPAWN_BELOW)
+	x[i] = hero.x + best.x
+	z[i] = hero.y + best.y
+	old_x[i] = x[i]
+	old_z[i] = z[i]
+
+
+func _hidden_spot() -> Vector2:
+	var deeper := _luck.randf() * SPAWN_DEPTH
+	if _luck.randf() < 0.25:
+		var wide := _side_at(SPAWN_BELOW)
+		return Vector2(_luck.randf_range(-wide, wide), SPAWN_BELOW + deeper)
+	var below := _luck.randf_range(-SPAWN_ABOVE, SPAWN_BELOW)
+	return Vector2((_side_at(below) + deeper) * (1.0 if _luck.randf() < 0.5 else -1.0), below)
+
+
+func _pick_kind() -> int:
+	var total := 0
+	for one: EnemyKind in _kinds:
+		total += one.share
+	var pick := _luck.randi() % total
+	for index: int in _kinds.size():
+		pick -= _kinds[index].share
+		if pick < 0:
+			return index
+	return 0

@@ -9,6 +9,7 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 #include "res://assets/shaders/night.gdshaderinc"
 
 uniform sampler2D sheet : filter_nearest, repeat_disable;
+uniform float forward = 0.0;  // drawn as if this many metres nearer: keeps the hero visible in a crowd
 
 const float PIXELS_PER_METRE = 16.0;
 const float TALL = 24.0;  // only pictures this high can hide the hero
@@ -34,7 +35,8 @@ void vertex() {
 	vec2 at = corner + vec2(UV.x, 1.0 - UV.y) * pixels * up;
 	from_hero = at - hero_clip.xy / hero_clip.w * 0.5 * VIEWPORT_SIZE - vec2(0.0, HERO_MIDDLE) * up;
 	hides_hero = (size.y >= TALL && foot.z > hero_position.z + 0.3) ? 1.0 : 0.0;
-	POSITION = vec4(at / (0.5 * VIEWPORT_SIZE) * clip.w, clip.zw);
+	vec4 nearer = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(foot, 1.0) + vec4(0.0, 0.0, forward, 0.0));
+	POSITION = vec4(at / (0.5 * VIEWPORT_SIZE), nearer.z / nearer.w, 1.0);
 
 	UV = (INSTANCE_CUSTOM.xy + UV * size) / vec2(textureSize(sheet, 0));
 }

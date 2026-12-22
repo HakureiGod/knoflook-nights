@@ -17,6 +17,7 @@ signal resized_world(pixels: Vector2i)
 
 func _ready() -> void:
 	texture = _viewport.get_texture()
+	RenderingServer.viewport_set_measure_render_time(_viewport.get_viewport_rid(), true)
 	get_tree().root.size_changed.connect(_fit)
 	_fit()
 
@@ -28,6 +29,11 @@ func add_world(world: Node) -> void:
 
 func world_size() -> Vector2i:
 	return _viewport.size
+
+
+## How long the processor worked on drawing the last picture of the world, in milliseconds.
+func draw_ms() -> float:
+	return RenderingServer.viewport_get_measured_render_time_cpu(_viewport.get_viewport_rid())
 
 
 ## How many screen pixels one game pixel covers.
