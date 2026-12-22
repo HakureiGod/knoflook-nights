@@ -9,7 +9,6 @@ const SIZES: Array[int] = [100, 300, 600]
 const SETTLE_SECONDS := 4.0  # the horde first has to arrive; not counted
 const COUNT_SECONDS := 8.0
 
-var camera_name := ""  ## for the report
 var stats := FrameStats.new()
 
 var _step: int = -1
@@ -62,7 +61,7 @@ func _begin(step: int) -> void:
 func _report() -> String:
 	var screen := DisplayServer.window_get_size()
 	var rate := DisplayServer.screen_get_refresh_rate()
-	return "Knoflook Nights %s (%s, %s camera)\n%s, %s\n%d x %d, %s\n%s" % [
-		BootScreen.version_text(), "web page" if OS.has_feature("web") else "app", camera_name,
+	return "Knoflook Nights %s (%s)\n%s, %s\n%d x %d, %s\n%s" % [
+		BootScreen.version_text(), "web page" if OS.has_feature("web") else "app",
 		OS.get_model_name(), RenderingServer.get_video_adapter_name(),
 		screen.x, screen.y, "%.0f Hz" % rate if rate > 0.0 else "? Hz", "\n".join(_lines)]
