@@ -5,7 +5,7 @@ extends RefCounted
 const FILE := "res://data/enemies.json"
 
 var id: StringName
-var share: int = 1  ## how many of these for every one of the others
+var share: int = 1  ## how many of these in a test crowd; the waves have their own mix
 var health: int = 1
 var speed: float = 1.0  ## metres per second, on average
 var radius: float = 0.5  ## metres; enemies keep this far apart

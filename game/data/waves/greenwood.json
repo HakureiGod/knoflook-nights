@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "ceiling": 300,
+  "endless": { "from_minute": 15, "health": 0.2, "speed": 0.03, "most_speed": 1.6 },
+  "waves": [
+    {"minute": 0, "crowd": 8, "per_second": 0.8, "health": 1, "enemies": {"slime_blue": 3}},
+    {"minute": 1, "crowd": 15, "per_second": 1.2, "health": 1, "enemies": {"slime_blue": 3}},
+    {"minute": 2, "crowd": 25, "per_second": 1.6, "health": 1, "enemies": {"slime_blue": 5, "slime_green": 1}},
+    {"minute": 3, "crowd": 30, "per_second": 2, "health": 1, "enemies": {"slime_blue": 4, "slime_green": 1}},
+    {"minute": 4, "crowd": 40, "per_second": 2.4, "health": 1.2, "enemies": {"slime_blue": 3, "slime_green": 1}},
+    {"minute": 5, "crowd": 70, "per_second": 4, "health": 1.2, "enemies": {"slime_blue": 1}},
+    {"minute": 6, "crowd": 60, "per_second": 3, "health": 1.4, "enemies": {"slime_blue": 3, "slime_green": 1}},
+    {"minute": 7, "crowd": 60, "per_second": 3, "health": 1.5, "enemies": {"slime_blue": 1, "slime_green": 2}},
+    {"minute": 8, "crowd": 90, "per_second": 4, "health": 1.6, "enemies": {"slime_blue": 3, "slime_green": 1}},
+    {"minute": 9, "crowd": 110, "per_second": 4.5, "health": 1.8, "enemies": {"slime_blue": 3, "slime_green": 1}},
+    {"minute": 10, "crowd": 160, "per_second": 6, "health": 1.8, "enemies": {"slime_blue": 1}},
+    {"minute": 11, "crowd": 140, "per_second": 5, "health": 2.1, "enemies": {"slime_blue": 2, "slime_green": 1}},
+    {"minute": 12, "crowd": 170, "per_second": 5.5, "health": 2.4, "enemies": {"slime_blue": 2, "slime_green": 1}},
+    {"minute": 13, "crowd": 200, "per_second": 6.5, "health": 2.7, "enemies": {"slime_blue": 1, "slime_green": 1}},
+    {"minute": 14, "crowd": 260, "per_second": 8, "health": 3, "enemies": {"slime_blue": 3, "slime_green": 1}}
+  ]
+}

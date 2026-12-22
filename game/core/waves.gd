@@ -1,0 +1,120 @@
+class_name Waves
+extends RefCounted
+## Sends the enemies of one night, minute by minute, from a file in data/waves.
+##
+## The number on the field has a ceiling, to keep the phone fast. Enemies that don't fit wait outside and
+## give their health to the next ones that do: it gets harder, not slower. After the last wave the night
+## goes on without end and gets tougher every minute.
+
+const CATCH_UP := 3.0  # how much faster they come while there are fewer than the wave wants
+
+class Wave:
+	var minute: int
+	var crowd: int  ## at least this many should be around
+	var per_second: float  ## new ones, also when the crowd is complete
+	var health: float  ## times the enemy's own health
+	var enemies := PackedInt32Array()  ## per kind: how many of these for every one of the others
+
+var seconds: float = 0.0
+var ceiling: int = 0
+var waiting: int = 0  ## how many didn't fit
+var waves: Array[Wave] = []
+var errors: PackedStringArray = []
+
+var _kinds: Array[EnemyKind]
+var _luck := RandomNumberGenerator.new()
+var _due: float = 0.0
+var _endless_from: float = 0.0
+var _endless_health: float = 0.0
+var _endless_speed: float = 0.0
+var _most_speed: float = 1.0
+
+
+static func from_file(path: String, kinds: Array[EnemyKind], luck_seed: int = 1) -> Waves:
+	return Waves.new(JSON.parse_string(FileAccess.get_file_as_string(path)), kinds, luck_seed)
+
+
+func _init(data: Dictionary, kinds: Array[EnemyKind], luck_seed: int = 1) -> void:
+	_kinds = kinds
+	_luck.seed = luck_seed
+	ceiling = int(data.ceiling)
+	_endless_from = data.endless.from_minute
+	_endless_health = data.endless.health
+	_endless_speed = data.endless.speed
+	_most_speed = data.endless.most_speed
+	for entry: Dictionary in data.waves:
+		waves.append(_read_wave(entry))
+
+
+## Call once every horde tick, before the horde's own.
+func tick(horde: Horde, hero: Vector2, hero_direction: Vector2) -> void:
+	seconds += Horde.TICK
+	var wave := now()
+	horde.speed_part = speed_part()
+	var hurry := CATCH_UP if horde.count < wave.crowd else 1.0
+	_due += wave.per_second * hurry * Horde.TICK
+	while _due >= 1.0:
+		_due -= 1.0
+		if horde.count >= ceiling:
+			waiting = mini(waiting + 1, ceiling)
+			continue
+		var kind := _pick(wave.enemies)
+		var health := _kinds[kind].health * health_part()
+		if waiting > 0:
+			waiting -= 1
+			health *= 2.0
+		horde.add(kind, roundi(health), hero, hero_direction)
+
+
+func now() -> Wave:
+	var current := waves[0]
+	for wave: Wave in waves:
+		if wave.minute * 60.0 <= seconds:
+			current = wave
+	return current
+
+
+func health_part() -> float:
+	return now().health * (1.0 + _endless_health * _endless_minutes())
+
+
+func speed_part() -> float:
+	return minf(1.0 + _endless_speed * _endless_minutes(), _most_speed)
+
+
+func clock_text() -> String:
+	var whole := int(seconds + 0.001)  # adding up ticks ends a hair below the whole second
+	return "%d:%02d" % [whole / 60, whole % 60]
+
+
+## Whole minutes since the endless night began, counting the one that has started.
+func _endless_minutes() -> int:
+	return maxi(0, floori(seconds / 60.0 - _endless_from) + 1)
+
+
+func _pick(shares: PackedInt32Array) -> int:
+	var total := 0
+	for share: int in shares:
+		total += share
+	var pick := _luck.randi() % maxi(1, total)
+	for kind: int in shares.size():
+		pick -= shares[kind]
+		if pick < 0:
+			return kind
+	return 0
+
+
+func _read_wave(entry: Dictionary) -> Wave:
+	var wave := Wave.new()
+	wave.minute = int(entry.minute)
+	wave.crowd = int(entry.crowd)
+	wave.per_second = entry.per_second
+	wave.health = entry.health
+	wave.enemies.resize(_kinds.size())
+	var known: Array = _kinds.map(func(kind: EnemyKind) -> String: return kind.id)
+	for id: String in entry.enemies:
+		if id in known:
+			wave.enemies[known.find(id)] = int(entry.enemies[id])
+		else:
+			errors.append("minute %d: there is no enemy called %s" % [wave.minute, id])
+	return wave

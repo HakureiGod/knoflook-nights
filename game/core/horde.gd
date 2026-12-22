@@ -11,6 +11,7 @@ signal died(place: Vector2, kind: int)
 
 const TICKS_PER_SECOND := 30.0
 const TICK := 1.0 / TICKS_PER_SECOND
+const ROOM_STEP := 100
 const GROUND_PART := 0.35  # the part of a hop spent on the ground
 
 ## Where enemies appear, in metres from the hero: beside or below the screen, never in sight.
@@ -29,7 +30,10 @@ const BLOCKED_PUSH := 0.012  # metres per tick
 const GRID := 48
 const SQUARE := 1.6  # at least twice the largest radius
 
+## The lists can be longer than this; only the first count numbers are real.
 var count: int = 0
+var replaces_dead: bool = false
+var speed_part: float = 1.0  ## 1 is the normal speed for everyone
 var x := PackedFloat32Array()
 var z := PackedFloat32Array()
 var old_x := PackedFloat32Array()
@@ -75,19 +79,44 @@ func set_view(half_view: float, view_widens: float, sight_below: float) -> void:
 	_spawn_below = sight_below + TALLEST
 
 
-## Changes how many enemies there are. New ones appear out of sight round the hero.
+## A test crowd of exactly this many. The dead are replaced, so it keeps its size.
 func set_count(wanted: int, hero: Vector2) -> void:
-	var before := count
-	count = wanted
+	replaces_dead = true
+	count = mini(count, wanted)
+	while count < wanted:
+		var picked := _pick_kind()
+		add(picked, _kinds[picked].health, hero, Vector2.ZERO)
+
+
+## An empty field, for the waves to fill.
+func clear() -> void:
+	replaces_dead = false
+	speed_part = 1.0
+	count = 0
+
+
+## A new enemy, out of sight; ahead of the hero when they're walking.
+func add(new_kind: int, new_health: int, hero: Vector2, hero_direction: Vector2) -> void:
+	if count == x.size():
+		_make_room(count + ROOM_STEP)
+	count += 1
+	_begin(count - 1, new_kind, new_health, hero, hero_direction)
+
+
+func _make_room(room: int) -> void:
 	for list: PackedFloat32Array in [x, z, old_x, old_z, phase, flash, _push_x, _push_z]:
-		list.resize(wanted)
-	kind.resize(wanted)
-	health.resize(wanted)
-	_hurt_again.resize(wanted)
-	_next.resize(wanted)
-	_square.resize(wanted)
-	for i: int in range(before, wanted):
-		_begin(i, hero, Vector2.ZERO)
+		list.resize(room)
+	for list: PackedInt32Array in [kind, health, _hurt_again, _next, _square]:
+		list.resize(room)
+
+
+## The last enemy takes the empty place in the lists.
+func _remove(i: int) -> void:
+	count -= 1
+	for list: PackedFloat32Array in [x, z, old_x, old_z, phase, flash, _push_x, _push_z]:
+		list[i] = list[count]
+	for list: PackedInt32Array in [kind, health, _hurt_again]:
+		list[i] = list[count]
 
 
 func tick(hero: Vector2, hero_direction: Vector2) -> void:
@@ -99,10 +128,10 @@ func tick(hero: Vector2, hero_direction: Vector2) -> void:
 
 
 ## Hurts everyone in this weapon's reach, each at its own moment: right away, then again about
-## every weapon.seconds, never all in step: a whole crowd flashing together hurts the eyes. Call it every tick. For now the dead are replaced by new enemies.
+## every weapon.seconds, never all in step: a whole crowd flashing together hurts the eyes. Call it every tick.
 func hurt_round(hero: Vector2, weapon: WeaponKind) -> void:
 	var widest := weapon.reach + SQUARE * 0.5
-	for i: int in count:
+	for i: int in range(count - 1, -1, -1):  # backwards, because the dead leave the lists
 		var away_x := x[i] - hero.x
 		var away_z := z[i] - hero.y
 		if absf(away_x) > widest or absf(away_z) > widest or _ticks < _hurt_again[i]:
@@ -120,7 +149,11 @@ func _hurt_one(i: int, away: Vector2, hero: Vector2, weapon: WeaponKind) -> void
 	health[i] -= damage
 	if health[i] <= 0:
 		died.emit(hero + away, kind[i])
-		_begin(i, hero, _hero_direction)
+		if replaces_dead:
+			var picked := _pick_kind()
+			_begin(i, picked, _kinds[picked].health, hero, _hero_direction)
+		else:
+			_remove(i)
 		return
 	flash[i] = FLASH_SECONDS
 	var push := away.normalized() * weapon.knockback * (1.0 - PUSH_KEPT)
@@ -128,10 +161,9 @@ func _hurt_one(i: int, away: Vector2, hero: Vector2, weapon: WeaponKind) -> void
 	_push_z[i] += push.y
 
 
-## A new enemy, out of sight.
-func _begin(i: int, hero: Vector2, hero_direction: Vector2) -> void:
-	kind[i] = _pick_kind()
-	health[i] = _kinds[kind[i]].health
+func _begin(i: int, new_kind: int, new_health: int, hero: Vector2, hero_direction: Vector2) -> void:
+	kind[i] = new_kind
+	health[i] = new_health
 	phase[i] = _luck.randf()
 	flash[i] = 0.0
 	_hurt_again[i] = 0
@@ -215,7 +247,7 @@ func _move(hero: Vector2, hero_direction: Vector2) -> void:
 			now -= 1.0
 		phase[i] = now
 
-		var speed := my_kind.speed
+		var speed := my_kind.speed * speed_part
 		if my_kind.hops:
 			speed = 0.0 if now < GROUND_PART else speed / (1.0 - GROUND_PART)
 		var step_x := _push_x[i]

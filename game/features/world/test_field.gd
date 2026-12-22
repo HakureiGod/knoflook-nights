@@ -4,10 +4,10 @@ extends Control
 ## how many the phone can handle.
 
 const PLACE := "res://data/places/greenwood.json"
+const WAVES := "res://data/waves/greenwood.json"
 const BOOT_SCENE := "res://features/menus/boot.tscn"
 const NIGHTFALL_SECONDS := 4.0
 const LUCK_SEED := 4242
-const FIRST_SIZE := 100
 const MOST_TICKS := 3  # in one frame; after a hiccup the horde skips the rest instead of racing
 const STATS_SECONDS := 0.5
 
@@ -18,6 +18,9 @@ const STATS_SECONDS := 0.5
 @onready var _back_button: Button = %BackButton
 @onready var _stats_label: Label = %Stats
 @onready var _size_buttons: HBoxContainer = %SizeButtons
+@onready var _clock: Label = %Clock
+@onready var _new_night_button: Button = %NewNightButton
+@onready var _minute_button: Button = %MinuteButton
 @onready var _measure_button: Button = %MeasureButton
 @onready var _report_panel: Control = %ReportPanel
 @onready var _report: Label = %Report
@@ -31,6 +34,7 @@ var _darkness: float = 1.0
 var _wanted_darkness: float = 1.0
 var _horde: Horde
 var _horde_view: HordeView
+var _waves: Waves  # null while there is a test crowd
 var _cloud := GarlicCloud.new()
 var _killed: int = 0
 var _tick_time: float = 0.0
@@ -52,7 +56,7 @@ func _ready() -> void:
 	NightLight.apply(_darkness)
 	_follow_hero()
 	_set_up_horde_buttons()
-	_set_horde_size(FIRST_SIZE)
+	_begin_night()
 
 
 func _process(delta: float) -> void:
@@ -102,9 +106,12 @@ func _move_horde(delta: float) -> void:
 	_tick_time = minf(_tick_time + delta, Horde.TICK * MOST_TICKS)
 	while _tick_time >= Horde.TICK:
 		_tick_time -= Horde.TICK
+		if _waves != null:
+			_waves.tick(_horde, _hero.place, _hero.heading)
 		_horde.tick(_hero.place, _hero.heading)
 		_cloud.tick(_horde, _hero.place)
 	var moved := Time.get_ticks_usec()
+	_clock.text = _waves.clock_text() if _waves != null else ""
 	_horde_view.show_horde(_tick_time / Horde.TICK)
 	var shown := Time.get_ticks_usec()
 	_add_part(&"move", (moved - started) / 1000.0)
@@ -125,8 +132,8 @@ func _count_frame() -> void:
 		_measure.stats.add_frame(frame_seconds)
 		_measure.frame(frame_seconds)
 	if _stats.seconds >= STATS_SECONDS:
-		_stats_label.text = "%.0f fps · %d slimes · %d killed\nslowest %.0f ms\n%s" % [
-			_stats.fps(), _horde.count, _killed, _stats.slowest_ms, _stats.parts_text()]
+		_stats_label.text = "%.0f fps · %d slimes\nslowest %.0f ms · %d killed\n%s" % [
+			_stats.fps(), _horde.count, _stats.slowest_ms, _killed, _stats.parts_text()]
 		if _measure.is_running():
 			_stats_label.text += "\n" + _measure.progress()
 		_stats.clear()
@@ -147,6 +154,10 @@ func _set_up_horde_buttons() -> void:
 			_measure.stop()
 			_set_horde_size(wanted))
 		_size_buttons.add_child(button)
+	_new_night_button.pressed.connect(_begin_night)
+	_minute_button.pressed.connect(func() -> void:
+		if _waves != null:
+			_waves.seconds += 60.0)
 	add_child(_measure)
 	_measure.size_wanted.connect(_set_horde_size)
 	_measure.finished.connect(func(report: String) -> void:
@@ -160,10 +171,18 @@ func _set_up_horde_buttons() -> void:
 	_close_button.pressed.connect(_report_panel.hide)
 
 
+func _begin_night() -> void:
+	_measure.stop()
+	_killed = 0
+	_horde.clear()
+	_waves = Waves.from_file(WAVES, EnemyKind.load_all())
+
+
 ## Starts the horde again from out of sight, so every size begins the same way.
 func _set_horde_size(wanted: int) -> void:
 	_killed = 0
-	_horde.set_count(0, _hero.place)
+	_waves = null
+	_horde.clear()
 	_horde.set_count(wanted, _hero.place)
 
 

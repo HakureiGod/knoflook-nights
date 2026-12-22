@@ -53,11 +53,35 @@ unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 32
 
+[node name="Clock" type="Label" parent="Margin"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 8
+size_flags_vertical = 0
+theme_override_font_sizes/font_size = 48
+
 [node name="Bottom" type="VBoxContainer" parent="Margin"]
 layout_mode = 2
 size_flags_vertical = 8
 mouse_filter = 2
 theme_override_constants/separation = 20
+
+[node name="NightButtons" type="HBoxContainer" parent="Margin/Bottom"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 16
+
+[node name="NewNightButton" type="Button" parent="Margin/Bottom/NightButtons"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+text = "New night"
+
+[node name="MinuteButton" type="Button" parent="Margin/Bottom/NightButtons"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+text = "+1 min"
 
 [node name="SizeButtons" type="HBoxContainer" parent="Margin/Bottom"]
 unique_name_in_owner = true

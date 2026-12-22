@@ -46,7 +46,17 @@ func test_knockback_pushes_away() -> void:
 	check(horde.x[0] > HERO.x + 1.6, "pushed away from the hero (%.2f)" % (horde.x[0] - HERO.x))
 
 
-func test_dead_enemies_are_replaced_out_of_sight() -> void:
+func test_dead_enemies_are_gone() -> void:
+	var horde := _horde()
+	horde.replaces_dead = false
+	horde.health[1] = 7
+	horde.hurt_round(HERO, _weapon(10))
+	check_equal(horde.count, 1, "one left")
+	check_equal(horde.health[0], 7, "and it's the other one")
+	check_near(horde.x[0], HERO.x + 6.0, 0.001, "still in its own place")
+
+
+func test_a_test_crowd_keeps_its_size() -> void:
 	var horde := _horde()
 	var places: Array[Vector2] = []
 	horde.died.connect(func(place: Vector2, _kind: int) -> void: places.append(place))
