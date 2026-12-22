@@ -22,7 +22,7 @@ func _initialize() -> void:
 				continue
 			test.current_test = "%s %s" % [file, method_name]
 			var failures_before := test.failures.size()
-			test.call(method_name)
+			await test.call(method_name)
 			total += 1
 			if test.failures.size() > failures_before:
 				failed += 1

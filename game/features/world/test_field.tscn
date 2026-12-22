@@ -120,6 +120,12 @@ layout_mode = 2
 mouse_filter = 2
 theme_override_constants/separation = 16
 
+[node name="SoundButton" type="Button" parent="Margin/Bottom/SizeButtons"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+text = "Mute"
+
 [node name="Buttons" type="HBoxContainer" parent="Margin/Bottom"]
 layout_mode = 2
 mouse_filter = 2

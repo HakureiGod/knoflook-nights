@@ -4,6 +4,7 @@
 
 [node name="LevelCards" type="ColorRect"]
 process_mode = 3
+clip_contents = true
 visible = false
 anchors_preset = 15
 anchor_right = 1.0

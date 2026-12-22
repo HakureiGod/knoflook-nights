@@ -10,7 +10,6 @@ const NIGHTFALL_SECONDS := 4.0
 const LUCK_SEED := 4242
 const MOST_TICKS := 3  # in one frame; after a hiccup the horde skips the rest instead of racing
 const STATS_SECONDS := 0.5
-const RING_PUSH := 2.5  # metres
 
 @onready var _screen: RetroScreen = %RetroScreen
 @onready var _steering: Steering = %Steering
@@ -23,9 +22,7 @@ const RING_PUSH := 2.5  # metres
 @onready var _new_night_button: Button = %NewNightButton
 @onready var _minute_button: Button = %MinuteButton
 @onready var _level_button: Button = %LevelButton
-@onready var _level_bar: ProgressBar = %LevelBar
-@onready var _level: Label = %Level
-@onready var _cards: LevelCards = %LevelCards
+@onready var _sound_button: Button = %SoundButton
 @onready var _measure_button: Button = %MeasureButton
 @onready var _report_panel: Control = %ReportPanel
 @onready var _report: Label = %Report
@@ -40,12 +37,11 @@ var _wanted_darkness: float = 1.0
 var _horde: Horde
 var _horde_view: HordeView
 var _waves: Waves  # null while there is a test crowd
-var _build: Build
-var _levels_to_choose: int = 0
+var _sounds := Sounds.new()
+var _level_up: LevelUp
 var _cloves := Cloves.new()
 var _clove_view := CloveView.new(_cloves)
 var _cloud := GarlicCloud.new(WeaponKind.load_all()[0])
-var _ring := LightRing.new()
 var _killed: int = 0
 var _tick_time: float = 0.0
 var _last_frame_usec: int = 0
@@ -57,6 +53,12 @@ func _ready() -> void:
 	_map = GroundMap.from_file(PLACE)
 	for problem: String in _map.errors:
 		push_error("%s: %s" % [PLACE, problem])
+	add_child(_sounds)
+	_level_up = LevelUp.new(%LevelCards, %LevelBar, %Level, _sounds)
+	add_child(_level_up)
+	_level_up.build_changed.connect(_use_build)
+	_level_up.stopped.connect(_steering.release)  # the finger may be lifted while the game stands still
+	_level_up.went_on.connect(func() -> void: _last_frame_usec = 0)  # choosing isn't a slow frame
 	_build_world()
 	_version.text = BootScreen.version_text()
 	_light_button.pressed.connect(_switch_light)
@@ -66,7 +68,6 @@ func _ready() -> void:
 	NightLight.apply(_darkness)
 	_follow_hero()
 	_set_up_horde_buttons()
-	_cards.chosen.connect(_choose_card)
 	_begin_night()
 
 
@@ -96,7 +97,7 @@ func _build_world() -> void:
 	world.add_child(_horde_view)
 	world.add_child(_clove_view)
 	world.add_child(_cloud)
-	world.add_child(_ring)
+	_level_up.add_to_world(world, _hero, _horde)
 	world.add_child(_camera)
 	var bursts := Bursts.new(kinds)
 	var numbers := DamageNumbers.new(_camera)
@@ -124,7 +125,7 @@ func _move_horde(delta: float) -> void:
 			_waves.tick(_horde, _hero.place, _hero.heading)
 		_horde.tick(_hero.place, _hero.heading)
 		_cloud.tick(_horde, _hero.place)
-		_gather(_cloves.tick(_hero.place, _build.boost(&"pickup")))
+		_gather(_cloves.tick(_hero.place, _level_up.build.boost(&"pickup")))
 	var moved := Time.get_ticks_usec()
 	_clock.text = _waves.clock_text() if _waves != null else ""
 	_horde_view.show_horde(_tick_time / Horde.TICK)
@@ -135,42 +136,13 @@ func _move_horde(delta: float) -> void:
 
 
 func _gather(worth: int) -> void:
-	if worth == 0 or _waves == null:  # no cards in a test crowd: they would stop the measuring
-		return
-	_levels_to_choose += _build.gather(worth)
-	_show_level()
-	if _levels_to_choose > 0 and not _cards.visible:
-		_ring.start(_hero.foot())
-		_horde.push_back(_hero.place, LightRing.REACH, RING_PUSH)
-		_offer_cards()
-
-
-func _offer_cards() -> void:
-	_steering.release()  # the finger may be lifted while the game stands still
-	get_tree().paused = true
-	_cards.show_cards(_build.level - _levels_to_choose + 1, _build.offer())
-
-
-func _choose_card(id: StringName) -> void:
-	_levels_to_choose -= 1
-	_build.choose(id)
-	_use_build()
-	if _levels_to_choose > 0:
-		_offer_cards()
-	else:
-		get_tree().paused = false
-		_last_frame_usec = 0  # the time spent choosing isn't a slow frame
+	if worth > 0 and _waves != null:  # no cards in a test crowd: they would stop the measuring
+		_level_up.gather(worth)
 
 
 func _use_build() -> void:
-	_cloud.use(_build.weapon(Build.START_WEAPON))
-	_hero.speed = Hero.SPEED * _build.boost(&"walking")
-	_show_level()
-
-
-func _show_level() -> void:
-	_level_bar.value = _build.gathered / _build.needed()
-	_level.text = "Level %d" % _build.level
+	_cloud.use(_level_up.build.weapon(Build.START_WEAPON))
+	_hero.speed = Hero.SPEED * _level_up.build.boost(&"walking")
 
 
 ## Measured from frame to frame by the clock: Godot's own delta is smoothed and would hide hiccups.
@@ -209,12 +181,17 @@ func _set_up_horde_buttons() -> void:
 			_measure.stop()
 			_set_horde_size(wanted))
 		_size_buttons.add_child(button)
+	_size_buttons.move_child(_sound_button, -1)
+	_sound_button.pressed.connect(func() -> void:
+		_sounds.is_on = not _sounds.is_on
+		_sound_button.text = "Mute" if _sounds.is_on else "Sound")
 	_new_night_button.pressed.connect(_begin_night)
 	_minute_button.pressed.connect(func() -> void:
 		if _waves != null:
 			_waves.seconds += 60.0)
 	_level_button.pressed.connect(func() -> void:
-		_gather(ceili((_build.needed() - _build.gathered) / _build.boost(&"cloves"))))
+		var build := _level_up.build
+		_gather(ceili((build.needed() - build.gathered) / build.boost(&"cloves"))))
 	add_child(_measure)
 	_measure.size_wanted.connect(_set_horde_size)
 	_measure.finished.connect(func(report: String) -> void:
@@ -238,8 +215,7 @@ func _start_over() -> void:
 	_killed = 0
 	_horde.clear()
 	_cloves.clear()
-	_build = Build.new(randi())
-	_use_build()
+	_level_up.start_over(Build.new(randi()))
 
 
 ## Starts the horde again from out of sight, so every size begins the same way.

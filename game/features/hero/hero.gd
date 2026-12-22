@@ -7,6 +7,7 @@ const SPEED := 4.0  # metres per second
 const QUICKNESS := 40.0  # how fast it starts, stops and turns, in metres per second, per second
 const HOPS_PER_SECOND := 3.0
 const HOP_HEIGHT := 0.16
+const FLASH_SECONDS := 0.12
 const FORWARD := 2.0  # metres: slimes this close in front don't cover the hero
 
 ## Where the hero stands on the ground (x, z).
@@ -21,6 +22,9 @@ var _map: GroundMap
 var _picture := &"garlic_blue_left"
 var _walked: float = 0.0
 var _batch: SpriteBatch
+var _lift: float = 0.0  # metres above the ground
+var _hop: float = 0.0
+var _flash_left: float = 0.0
 
 
 func _init(map: GroundMap) -> void:
@@ -50,6 +54,26 @@ func walk(wanted: Vector2, delta: float) -> void:
 		_walked += delta * heading.length()
 		if absf(wanted.x) > 0.1:
 			_picture = &"garlic_blue_left" if wanted.x < 0.0 else &"garlic_blue_right"
-	var hop := absf(sin(_walked * HOPS_PER_SECOND * PI)) * HOP_HEIGHT
-	_batch.move(0, foot() + Vector3(0.0, hop, 0.0))
-	_batch.show_picture(0, _picture)
+	_hop = absf(sin(_walked * HOPS_PER_SECOND * PI)) * HOP_HEIGHT
+	_flash_left = maxf(0.0, _flash_left - delta)
+	_draw_hero()
+
+
+## Lifts the hero this many metres off the ground.
+func lift(height: float) -> void:
+	_lift = height
+	_draw_hero()
+
+
+## All white for a moment.
+func flash() -> void:
+	_flash_left = FLASH_SECONDS
+	_draw_hero()
+
+
+func _draw_hero() -> void:
+	_batch.move(0, foot() + Vector3(0.0, maxf(_hop, _lift), 0.0))
+	if _flash_left > 0.0:
+		_batch.show_flash(0, _picture)
+	else:
+		_batch.show_picture(0, _picture)

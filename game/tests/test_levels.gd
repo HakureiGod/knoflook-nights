@@ -59,7 +59,7 @@ func test_cards_are_different_and_have_pictures() -> void:
 		for card: Build.Card in cards:
 			check(card.id not in seen, "%s only once" % card.id)
 			seen.append(card.id)
-			check(ResourceLoader.exists(LevelCards.ICONS + card.id + ".png"), "%s has a picture" % card.id)
+			check(ResourceLoader.exists(LevelCard.ICONS + card.id + ".png"), "%s has a picture" % card.id)
 		build.choose(cards[0].id)
 	check_equal(build.level_of(&"garlic_cloud"), 6, "the weapon is complete")
 	var charms := 0
@@ -81,3 +81,50 @@ func test_every_card_does_something() -> void:
 	var after := build.weapon(&"garlic_cloud")
 	check(after.damage > before.damage and after.reach > before.reach and after.seconds < before.seconds, "a better cloud")
 	check_equal(WeaponKind.load_all()[0].damage, before.damage, "the file's own numbers stay the same")
+
+
+func test_last_levels_are_marked() -> void:
+	var build := Build.new()
+	for level: int in range(2, 7):
+		for card: Build.Card in build._possible():
+			if card.id == &"garlic_cloud":
+				check_equal(card.is_last, level == 6, "level %d" % level)
+		build.choose(&"garlic_cloud")
+
+
+func test_cloves_sound_higher_when_the_level_is_near() -> void:
+	check_near(Sounds.clove_pitch(0.0), 1.0, 0.001, "low at first")
+	check(Sounds.clove_pitch(0.99) > Sounds.clove_pitch(0.5), "higher near the end")
+	check(Sounds.clove_pitch(5.0) < 4.0, "never too high")
+
+
+## Plays the whole show for real: slow motion, standing still, choosing twice, and back to normal.
+func test_the_show_always_ends_at_full_speed() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var field: TestField = load("res://features/world/test_field.tscn").instantiate()
+	tree.root.add_child(field)
+	for frame: int in 3:  # loading makes the first frames long
+		await tree.process_frame
+	var level_up := field._level_up
+	level_up.gather(ceili(level_up.build.needed() + 9.5))  # two levels at once
+	check_equal(level_up.build.level, 3, "two levels")
+	check(not tree.paused, "first the build-up")
+	await tree.create_timer(0.3, true, false, true).timeout
+	check(Engine.time_scale < 0.5, "in slow motion")
+	await tree.create_timer(0.5, true, false, true).timeout
+	check(tree.paused, "then the game stands still")
+	var cards: LevelCards = field.get_node("%LevelCards")
+	for level: int in [2, 3]:
+		check_equal(cards._title.text, "Level %d" % level, "the right cards")
+		cards._open_since = Time.get_ticks_msec()
+		cards._choose(cards._list.get_child(0))
+		check(cards._is_choosing, "a tap right away doesn't count")
+		await tree.create_timer(LevelCards.GUARD_SECONDS + 0.05, true, false, true).timeout
+		cards._choose(cards._list.get_child(0))
+		await tree.create_timer(0.5, true, false, true).timeout
+	check(not tree.paused and not cards.visible, "the game goes on")
+	await tree.create_timer(0.4, true, false, true).timeout
+	check_near(Engine.time_scale, 1.0, 0.001, "at full speed")
+	level_up.gather(1000)
+	field.free()
+	check(not tree.paused and is_equal_approx(Engine.time_scale, 1.0), "leaving in the middle of it is safe")

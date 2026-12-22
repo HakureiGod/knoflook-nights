@@ -21,6 +21,7 @@ class Card:
 	var name: String
 	var text: String
 	var level: int  ## the level it would get; 0 for the extra card, which has none
+	var is_last: bool  ## complete with this one
 
 var level: int = 1
 var gathered: float = 0.0  ## cloves since the last level
@@ -99,19 +100,20 @@ func _possible() -> Array[Card]:
 	for one: WeaponKind in _weapons:
 		var next := level_of(one.id) + 1
 		if next > 1 and next <= one.most_levels():
-			cards.append(_card({"id": one.id, "name": one.name, "text": one.levels[next - 2].text}, next))
+			cards.append(_card({"id": one.id, "name": one.name, "text": one.levels[next - 2].text}, next, next == one.most_levels()))
 	var owned := _charms.filter(func(charm: Dictionary) -> bool: return level_of(charm.id) > 0).size()
 	for charm: Dictionary in _charms:
 		var next := level_of(charm.id) + 1
 		if next <= MOST_CHARM_LEVEL and (next > 1 or owned < CHARM_SLOTS):
-			cards.append(_card(charm, next))
+			cards.append(_card(charm, next, next == MOST_CHARM_LEVEL))
 	return cards
 
 
-func _card(from: Dictionary, card_level: int) -> Card:
+func _card(from: Dictionary, card_level: int, is_last: bool = false) -> Card:
 	var card := Card.new()
 	card.id = StringName(from.id)
 	card.name = from.name
 	card.text = from.text
 	card.level = card_level
+	card.is_last = is_last
 	return card

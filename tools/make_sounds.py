@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Makes the game's simple sounds as WAV files in game/assets/audio. Needs only Python itself.
+
+Replace any file there with your own sound of the same name; run this again only to get these back."""
+import math
+import random
+import struct
+import wave
+from pathlib import Path
+
+RATE = 32000
+FOLDER = Path(__file__).resolve().parent.parent / "game/assets/audio"
+
+
+def note(steps):
+    """The pitch of a note, in half steps above middle C."""
+    return 261.63 * 2 ** (steps / 12)
+
+
+def tone(out, start, seconds, pitch, loud, to_pitch=None, attack=0.004, shape="soft"):
+    """Adds one tone that fades away. to_pitch: glides there."""
+    phase = 0.0
+    for i in range(int(seconds * RATE)):
+        at = int(start * RATE) + i
+        if at >= len(out):
+            break
+        part = i / (seconds * RATE)
+        phase += (pitch + ((to_pitch or pitch) - pitch) * part) / RATE
+        turn = 2 * math.pi * phase
+        value = math.sin(turn)
+        if shape == "bell":
+            value = 0.7 * value + 0.25 * math.sin(2 * turn) * (1 - part) + 0.15 * math.sin(3.01 * turn) * (1 - part) ** 3
+        elif shape == "retro":  # a rounded square wave
+            value = math.tanh(2.5 * value) * 0.6
+        fade = min(1.0, i / (attack * RATE)) * (1 - part) ** 2
+        out[at] += value * fade * loud
+
+
+def hiss(out, start, seconds, loud, smooth_from, smooth_to, swell=False):
+    """Adds soft noise. smooth: 0 is sharp, near 1 is dull."""
+    luck = random.Random(4)
+    kept = 0.0
+    for i in range(int(seconds * RATE)):
+        at = int(start * RATE) + i
+        if at >= len(out):
+            break
+        part = i / (seconds * RATE)
+        smooth = smooth_from + (smooth_to - smooth_from) * part
+        kept = kept * smooth + luck.uniform(-1, 1) * (1 - smooth)
+        out[at] += kept * loud * (math.sin(math.pi * part) if swell else (1 - part) ** 2)
+
+
+def save(name, out, peak):
+    most = max(abs(value) for value in out)
+    data = b"".join(struct.pack("<h", int(value / most * peak * 32767)) for value in out)
+    with wave.open(str(FOLDER / f"{name}.wav"), "wb") as file:
+        file.setnchannels(1)
+        file.setsampwidth(2)
+        file.setframerate(RATE)
+        file.writeframes(data)
+
+
+def silence(seconds):
+    return [0.0] * int(seconds * RATE)
+
+
+def main():
+    FOLDER.mkdir(parents=True, exist_ok=True)
+
+    clove = silence(0.11)
+    tone(clove, 0, 0.11, note(12), 1.0, to_pitch=note(15), attack=0.002)
+    save("clove", clove, 0.35)
+
+    level = silence(0.7)  # a rising run of notes, with air under it
+    for number, steps in enumerate([0, 4, 7, 12, 16]):
+        tone(level, number * 0.075, 0.32, note(steps), 0.8, shape="retro")
+        tone(level, number * 0.075, 0.35, note(steps + 12), 0.4, shape="bell")
+    hiss(level, 0, 0.6, 1.2, 0.97, 0.75, swell=True)
+    save("level_up", level, 0.55)
+
+    card = silence(0.08)
+    hiss(card, 0, 0.07, 1.0, 0.5, 0.9)
+    tone(card, 0, 0.05, note(5), 0.35, to_pitch=note(-2))
+    save("card", card, 0.35)
+
+    choose = silence(0.95)  # a warm chord
+    for number, steps in enumerate([0, 7, 12, 16, 19]):
+        tone(choose, number * 0.022, 0.9, note(steps), 0.6, shape="bell")
+    save("choose", choose, 0.6)
+
+    power = silence(0.5)  # the new strength lands in the hero
+    tone(power, 0, 0.4, note(-5), 1.0, to_pitch=note(-22), attack=0.003)
+    hiss(power, 0, 0.35, 1.5, 0.8, 0.97)
+    tone(power, 0.02, 0.45, note(24), 0.18, shape="bell")
+    save("power", power, 0.6)
+
+
+main()
