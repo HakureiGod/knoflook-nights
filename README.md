@@ -3,7 +3,7 @@
 Garlic folk against the monsters of the night. A survivors-style game for Android, upright and played
 with one thumb, made with Godot 4.8.
 
-Status: **Milestone 0 (crowd and look)**, step 2 of 5.
+Status: **Milestone 0 (crowd and look)**, step 3 of 5.
 
 ## Testing on a phone
 
@@ -25,7 +25,7 @@ The start screen shows the version and build number. The number is the same on t
 
 1. Open Godot 4.8 (standard version, not .NET).
 2. Click **Import**, choose `game/project.godot`, then **Import & Edit**.
-3. Press **F5**. You should see the title and the version number.
+3. Press **F5**. Tap **Test field**, then drag (or use the arrow keys) to walk.
 
 ## Running the tests
 
@@ -37,3 +37,9 @@ godot --headless --path . -s res://tests/run_tests.gd
 ```
 
 See `docs/conventions.md` before writing code.
+
+## Art
+
+The look follows the fishing game in Knoflook Idle: its ground tiles, trees, water and night colours. Every
+picture is its own file in `game/assets/art/`, so change one and it shows up in the game at the next build.
+Places are drawn with letters: see `game/data/places/README.md`.

@@ -2,12 +2,16 @@ class_name BootScreen
 extends Control
 ## The start screen. For now it only proves that the game runs, and which version it is.
 
+const FIELD_SCENE := "res://features/world/test_field.tscn"
+
 @onready var _version: Label = %Version
+@onready var _field_button: Button = %FieldButton
 @onready var _details: Label = %Details
 
 
 func _ready() -> void:
 	_version.text = version_text()
+	_field_button.pressed.connect(func() -> void: get_tree().change_scene_to_file(FIELD_SCENE))
 	_show_details()
 	get_viewport().size_changed.connect(_show_details)
 

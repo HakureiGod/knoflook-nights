@@ -1,0 +1,49 @@
+shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled;
+// Flat pictures standing in the 3D world, always facing the camera, many in one go (MultiMesh).
+//
+// Each one is placed on whole game pixels, so its own pixels stay square. The whole picture has the
+// distance of its foot: whoever stands further back is drawn behind, without sorting.
+// INSTANCE_CUSTOM: where the picture is in the sheet, in pixels (x, y, width, height).
+
+#include "res://assets/shaders/night.gdshaderinc"
+
+uniform sampler2D sheet : filter_nearest, repeat_disable;
+
+const float PIXELS_PER_METRE = 16.0;
+const float TALL = 24.0;  // only pictures this high can hide the hero
+const float HERO_MIDDLE = 10.0;  // pixels above the hero's feet
+const float SEE_THROUGH = 21.0;  // round hole in front of the hero, in pixels
+
+varying flat vec3 foot;
+varying flat float hides_hero;
+varying vec2 from_hero;
+
+void vertex() {
+	vec2 size = INSTANCE_CUSTOM.zw;
+	foot = MODEL_MATRIX[3].xyz;
+	vec4 clip = PROJECTION_MATRIX * VIEW_MATRIX * vec4(foot, 1.0);
+	vec4 hero_clip = PROJECTION_MATRIX * VIEW_MATRIX * vec4(hero_position, 1.0);
+	// One metre in game pixels at this distance (the same trick works without perspective).
+	float metre = PROJECTION_MATRIX[1][1] / clip.w * VIEWPORT_SIZE.y * 0.5;
+	vec2 pixels = max(vec2(1.0), round(size * abs(metre) / PIXELS_PER_METRE));
+	vec2 up = vec2(1.0, sign(metre));
+
+	vec2 middle = clip.xy / clip.w * 0.5 * VIEWPORT_SIZE;
+	vec2 corner = vec2(round(middle.x - pixels.x * 0.5), round(middle.y));
+	vec2 at = corner + vec2(UV.x, 1.0 - UV.y) * pixels * up;
+	from_hero = at - hero_clip.xy / hero_clip.w * 0.5 * VIEWPORT_SIZE - vec2(0.0, HERO_MIDDLE) * up;
+	hides_hero = (size.y >= TALL && foot.z > hero_position.z + 0.3) ? 1.0 : 0.0;
+	POSITION = vec4(at / (0.5 * VIEWPORT_SIZE) * clip.w, clip.zw);
+
+	UV = (INSTANCE_CUSTOM.xy + UV * size) / vec2(textureSize(sheet, 0));
+}
+
+void fragment() {
+	vec4 color = texture(sheet, UV);
+	bool checker = mod(floor(FRAGCOORD.x) + floor(FRAGCOORD.y), 2.0) > 0.5;
+	if (color.a < 0.5 || (hides_hero > 0.5 && checker && length(from_hero) < SEE_THROUGH)) {
+		discard;
+	}
+	ALBEDO = lit(color.rgb, foot);
+}

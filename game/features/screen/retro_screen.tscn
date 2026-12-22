@@ -1,0 +1,15 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://features/screen/retro_screen.gd" id="1"]
+
+[node name="RetroScreen" type="TextureRect"]
+texture_filter = 1
+mouse_filter = 2
+expand_mode = 1
+script = ExtResource("1")
+
+[node name="SubViewport" type="SubViewport" parent="."]
+size = Vector2i(216, 480)
+handle_input_locally = false
+render_target_update_mode = 4
+positional_shadow_atlas_size = 0

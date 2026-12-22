@@ -1,0 +1,28 @@
+extends TestCase
+## The retro screen, the pictures on their sheet, and the light.
+
+
+func test_game_pixels_are_whole_screen_pixels() -> void:
+	check_equal(RetroScreen.pixel_size(Vector2i(1080, 2400)), 5, "a common phone")
+	check_equal(RetroScreen.pixel_size(Vector2i(1440, 3200)), 7, "a sharp phone")
+	check_equal(RetroScreen.pixel_size(Vector2i(1600, 900)), 3, "a wide window goes by its height")
+	check_equal(RetroScreen.pixel_size(Vector2i(100, 100)), 1, "never less than one")
+
+
+func test_every_thing_has_its_picture_on_the_sheet() -> void:
+	var pictures := Scenery.pictures()
+	var sheet := SpriteSheet.new(pictures)
+	var places: Array[Rect2i] = []
+	for picture: StringName in pictures:
+		check(pictures[picture] is Texture2D, "%s has a file" % picture)
+		var place := sheet.place(picture)
+		check_equal(place.size, Vector2i(pictures[picture].get_size()), "%s keeps its size" % picture)
+		for other: Rect2i in places:
+			check(not place.intersects(other), "%s has its own spot" % picture)
+		places.append(place)
+
+
+func test_light() -> void:
+	check_equal(NightLight.color(0.0), Color.WHITE, "daylight leaves colours as drawn")
+	check(NightLight.color(1.0).is_equal_approx(NightLight.NIGHT), "the night is Knoflook Idle's blue")
+	check(NightLight.color(0.4).r > NightLight.color(0.4).b, "dusk is warm")
