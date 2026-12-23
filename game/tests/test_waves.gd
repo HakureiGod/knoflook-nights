@@ -8,7 +8,7 @@ const HERO := Vector2(20.0, 20.0)
 func _waves(ceiling: int = 50) -> Waves:
 	return Waves.new({
 		"ceiling": ceiling,
-		"endless": {"from_minute": 2, "health": 0.5, "speed": 0.1, "most_speed": 1.5},
+		"endless": {"from_minute": 2, "health": 0.5, "speed": 0.1, "damage": 0.1, "most_speed": 1.5},
 		"waves": [
 			{"minute": 0, "crowd": 5, "per_second": 1.0, "health": 1.0, "enemies": {"slime_blue": 1}},
 			{"minute": 1, "crowd": 50, "per_second": 10.0, "health": 2.0, "enemies": {"slime_green": 1}}],

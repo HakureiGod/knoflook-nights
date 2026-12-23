@@ -27,6 +27,7 @@ var _due: float = 0.0
 var _endless_from: float = 0.0
 var _endless_health: float = 0.0
 var _endless_speed: float = 0.0
+var _endless_damage: float = 0.0
 var _most_speed: float = 1.0
 
 
@@ -41,6 +42,7 @@ func _init(data: Dictionary, kinds: Array[EnemyKind], luck_seed: int = 1) -> voi
 	_endless_from = data.endless.from_minute
 	_endless_health = data.endless.health
 	_endless_speed = data.endless.speed
+	_endless_damage = data.endless.damage
 	_most_speed = data.endless.most_speed
 	for entry: Dictionary in data.waves:
 		waves.append(_read_wave(entry))
@@ -76,6 +78,10 @@ func now() -> Wave:
 
 func health_part() -> float:
 	return now().health * (1.0 + _endless_health * _endless_minutes())
+
+
+func damage_part() -> float:
+	return 1.0 + _endless_damage * _endless_minutes()
 
 
 func speed_part() -> float:

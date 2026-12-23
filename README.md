@@ -4,7 +4,7 @@ Garlic folk against the monsters of the night. A survivors-style game for Androi
 with one thumb, made with Godot 4.8.
 
 Status: **Milestone 0 (crowd and look) is done**: 600 slimes at 60 fps on an Adreno 650 phone, and the
-camera with perspective was chosen. Now: Milestone 1 (the core), step 5 of 6.
+camera with perspective was chosen. Now: Milestone 1 (the core), step 6 of 6.
 
 ## Testing on a phone
 

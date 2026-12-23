@@ -15,6 +15,7 @@ const ROOM_STEP := 100
 const GROUND_PART := 0.35  # the part of a hop spent on the ground
 
 const HERO_RADIUS := 0.45
+const TOUCH := 0.2  # metres; enemies stop just short of the hero
 ## How much of an overlap is solved at once. Each pair is looked at every second tick, to spread the work.
 const PUSH := 0.5
 const PUSH_KEPT := 0.5  # the part of a push that goes on in the next tick
@@ -160,6 +161,22 @@ func _hurt_one(i: int, away: Vector2, hero: Vector2, weapon: WeaponKind) -> void
 	var push := away.normalized() * weapon.knockback * (1.0 - PUSH_KEPT)
 	_push_x[i] += push.x
 	_push_z[i] += push.y
+
+
+## The damage of the strongest enemy that touches the hero, or 0. Only the strongest counts: a big crowd
+## is dangerous enough because it keeps you from getting away.
+func touch_damage(hero: Vector2) -> int:
+	var most := 0
+	for i: int in count:
+		var away_x := x[i] - hero.x
+		var away_z := z[i] - hero.y
+		if absf(away_x) > SQUARE or absf(away_z) > SQUARE:
+			continue
+		var my_kind := _kinds[kind[i]]
+		var near := HERO_RADIUS + my_kind.radius + TOUCH
+		if away_x * away_x + away_z * away_z < near * near:
+			most = maxi(most, my_kind.damage)
+	return most
 
 
 ## Pushes everyone near this place away from it.

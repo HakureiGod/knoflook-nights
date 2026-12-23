@@ -8,6 +8,7 @@ var id: StringName
 var name: String
 var text: String  ## what it does, for its card
 var attack: StringName  ## how it attacks; Arsenal knows which script that is
+var helped_by: Array = []  ## the boosts that make it better, for "Works with" on the cards
 var damage: int = 1
 var damage_spread: int = 0  ## the damage is up to this much lower or higher
 var seconds: float = 1.0  ## from one hit to the next
@@ -27,6 +28,7 @@ static func load_all() -> Array[WeaponKind]:
 		weapon.name = entry.name
 		weapon.text = entry.text
 		weapon.attack = StringName(entry.attack)
+		weapon.helped_by = entry.helped_by
 		weapon.damage = int(entry.damage)
 		weapon.damage_spread = int(entry.damage_spread)
 		weapon.seconds = entry.seconds
@@ -51,6 +53,7 @@ func at_level(level: int, damage_part: float = 1.0, reach_part: float = 1.0, pac
 	better.text = text
 	better.levels = levels
 	better.attack = attack
+	better.helped_by = helped_by
 	better.splash = splash
 	better.count = count
 	better.damage_spread = damage_spread

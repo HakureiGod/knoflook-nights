@@ -1,6 +1,6 @@
 class_name Bursts
 extends SpriteBatch
-## How enemies die: flat and white for a moment, then they burst into pixels of their own colours.
+## How enemies and the hero die: flat and white for a moment, then they burst into pixels of their own colours.
 
 const FLAT_SECONDS := 0.09
 const BIT_SECONDS := 0.45
@@ -16,10 +16,11 @@ var _bits: Array[Dictionary] = []  # at, speed, age, picture
 var _luck := RandomNumberGenerator.new()
 
 
-func _init(kinds: Array[EnemyKind]) -> void:
+## looks: a picture of everyone who can die here; add_dead() takes its number.
+func _init(looks: Array[Texture2D]) -> void:
 	var pictures: Dictionary = {}
-	for index: int in kinds.size():
-		var image := (load(HordeView.ART + kinds[index].pictures[0] + ".png") as Texture2D).get_image()
+	for index: int in looks.size():
+		var image := looks[index].get_image()
 		image.convert(Image.FORMAT_RGBA8)
 		var colours := main_colours(image)
 		for number: int in COLOURS:
@@ -45,6 +46,7 @@ static func main_colours(image: Image) -> Array[Color]:
 	return colours.slice(0, COLOURS) if not colours.is_empty() else [Color.WHITE] as Array[Color]
 
 
+## kind: the number of its picture.
 func add_dead(place: Vector2, kind: int) -> void:
 	if _dead.size() < MOST_DEAD:
 		_dead.append({"place": Vector3(place.x, 0.0, place.y), "kind": kind, "age": 0.0})

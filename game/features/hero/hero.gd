@@ -8,6 +8,7 @@ const QUICKNESS := 40.0  # how fast it starts, stops and turns, in metres per se
 const HOPS_PER_SECOND := 3.0
 const HOP_HEIGHT := 0.16
 const FLASH_SECONDS := 0.12
+const BLINKS_PER_SECOND := 9.0
 const FORWARD := 2.0  # metres: slimes this close in front don't cover the hero
 
 ## Where the hero stands on the ground (x, z).
@@ -25,6 +26,7 @@ var _batch: SpriteBatch
 var _lift: float = 0.0  # metres above the ground
 var _hop: float = 0.0
 var _flash_left: float = 0.0
+var _blink_left: float = 0.0
 
 
 func _init(map: GroundMap) -> void:
@@ -56,6 +58,8 @@ func walk(wanted: Vector2, delta: float) -> void:
 			_picture = &"garlic_blue_left" if wanted.x < 0.0 else &"garlic_blue_right"
 	_hop = absf(sin(_walked * HOPS_PER_SECOND * PI)) * HOP_HEIGHT
 	_flash_left = maxf(0.0, _flash_left - delta)
+	_blink_left = maxf(0.0, _blink_left - delta)
+	_batch.visible = fmod(_blink_left * BLINKS_PER_SECOND, 1.0) < 0.5
 	_draw_hero()
 
 
@@ -68,6 +72,22 @@ func lift(height: float) -> void:
 ## All white for a moment.
 func flash() -> void:
 	_flash_left = FLASH_SECONDS
+	_draw_hero()
+
+
+## Blinks for this long: nobody can hurt the hero meanwhile.
+func blink(seconds: float) -> void:
+	_blink_left = seconds
+
+
+## Back to where the map says, for a new night.
+func start_over() -> void:
+	place = Vector2(_map.start) + Vector2(0.5, 0.5)
+	heading = Vector2.ZERO
+	_flash_left = 0.0
+	_blink_left = 0.0
+	_lift = 0.0
+	visible = true
 	_draw_hero()
 
 

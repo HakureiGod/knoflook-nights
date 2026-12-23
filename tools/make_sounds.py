@@ -99,5 +99,16 @@ def main():
     hiss(land, 0, 0.05, 0.8, 0.4, 0.9)
     save("land", land, 0.3)
 
+    hurt = silence(0.18)
+    tone(hurt, 0, 0.17, note(-3), 1.0, to_pitch=note(-15), attack=0.001, shape="retro")
+    hiss(hurt, 0, 0.08, 0.8, 0.3, 0.9)
+    save("hurt", hurt, 0.5)
+
+    fall = silence(1.1)  # a run of notes going down, slower and slower
+    for steps, start in ((12, 0.0), (8, 0.12), (5, 0.26), (0, 0.44)):
+        tone(fall, start, 0.6, note(steps), 0.8, shape="retro")
+        tone(fall, start, 0.6, note(steps - 12), 0.5)
+    save("fall", fall, 0.55)
+
 
 main()

@@ -6,12 +6,14 @@ extends Control
 signal tapped
 
 const ICONS := "res://assets/art/icons/"
-const SIZE := Vector2(640.0, 220.0)
+const SIZE := Vector2(640.0, 240.0)
 const DEAL_SECONDS := 0.2
 const TURN_SECONDS := 0.08  # half a turn
 const FROM_BELOW := 900.0
 const NAME_SIZE := 38
 const TEXT_SIZE := 30
+const SMALL_SIZE := 26
+const SMALL_ICON := 48.0
 const ICON_SIZE := 96.0  # 16 art pixels, six times as big
 const GOLD := Color("ffd541")
 const BACK := Color("2b4a3a")
@@ -33,14 +35,14 @@ func _init(card: Build.Card) -> void:
 	_card.focus_mode = Control.FOCUS_NONE
 	_card.pressed.connect(tapped.emit)
 	add_child(_card)
-	_icon = _make_icon(card.id)
+	_icon = make_icon(card.id, ICON_SIZE)
 	_add_front(card)
 	if card.is_last:
 		for state: String in ["normal", "hover"]:
 			_card.add_theme_stylebox_override(state, _box(Color(0.2, 0.17, 0.1), GOLD))
 	_back.add_theme_stylebox_override("panel", _box(BACK, Color.WHITE))
 	_cover(_back)
-	var garlic := _make_icon(&"garlic_power")
+	var garlic := make_icon(&"garlic_power", ICON_SIZE)
 	garlic.position = (SIZE - Vector2.ONE * ICON_SIZE) / 2.0
 	garlic.size = Vector2.ONE * ICON_SIZE
 	_back.add_child(garlic)
@@ -87,8 +89,6 @@ func _add_front(card: Build.Card) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 28)
 	_cover(row, 24.0)
-	_icon.custom_minimum_size = Vector2.ONE * ICON_SIZE
-	_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(_icon)
 	var lines := VBoxContainer.new()
 	lines.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -101,6 +101,8 @@ func _add_front(card: Build.Card) -> void:
 		var level_text := "New!" if card.level == 1 else "Level %d" % card.level
 		lines.add_child(_make_line(level_text + (" · complete!" if card.is_last else ""), TEXT_SIZE, GOLD))
 	lines.add_child(_make_line(card.text, TEXT_SIZE, Color("c8d3e0")))
+	if not card.works_with.is_empty():
+		lines.add_child(_make_works_with(card.works_with))
 
 
 ## Lays a part over the whole card. The card itself gets the taps.
@@ -111,13 +113,28 @@ func _cover(part: Control, margin: float = 0.0) -> void:
 	part.size = SIZE - Vector2.ONE * margin * 2.0
 
 
-func _make_icon(picture: StringName) -> TextureRect:
+## The picture of a weapon or charm, in square pixels.
+static func make_icon(picture: StringName, size_wanted: float) -> TextureRect:
 	var icon := TextureRect.new()
 	icon.texture = load(ICONS + picture + ".png")
 	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.custom_minimum_size = Vector2.ONE * size_wanted
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return icon
+
+
+func _make_works_with(weapons: Array[StringName]) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var words := _make_line("Works with:", SMALL_SIZE, Color("9fd18e"))
+	words.autowrap_mode = TextServer.AUTOWRAP_OFF
+	row.add_child(words)
+	for weapon: StringName in weapons:
+		row.add_child(make_icon(weapon, SMALL_ICON))
+	return row
 
 
 func _make_line(text: String, font_size: int, colour: Color) -> Label:

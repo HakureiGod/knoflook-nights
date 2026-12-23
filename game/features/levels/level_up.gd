@@ -70,6 +70,11 @@ func _exit_tree() -> void:
 	_stop_show()
 
 
+## True while a level-up is going on: nobody can get hurt then.
+func is_busy() -> bool:
+	return _beat != Beat.NONE
+
+
 func start_over(new_build: Build) -> void:
 	_stop_show()
 	_cards.hide()

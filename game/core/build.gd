@@ -23,6 +23,7 @@ class Card:
 	var text: String
 	var level: int  ## the level it would get; 0 for the extra card, which has none
 	var is_last: bool  ## complete with this one
+	var works_with: Array[StringName] = []  ## for charms: the carried weapons it helps
 
 var level: int = 1
 var gathered: float = 0.0  ## cloves since the last level
@@ -83,6 +84,15 @@ func weapons() -> Array[WeaponKind]:
 	return owned
 
 
+## The charms the hero carries.
+func charm_ids() -> Array[StringName]:
+	var owned: Array[StringName] = []
+	for charm: Dictionary in _charms:
+		if level_of(charm.id) > 0:
+			owned.append(StringName(charm.id))
+	return owned
+
+
 ## Up to three different cards. When there's little left to improve, the extra card fills in.
 func offer() -> Array[Card]:
 	var cards := _possible()
@@ -128,4 +138,8 @@ func _card(from: Dictionary, card_level: int, is_last: bool = false) -> Card:
 	card.text = from.text
 	card.level = card_level
 	card.is_last = is_last
+	if from.has("boosts"):
+		for one: WeaponKind in weapons():
+			if from.boosts in one.helped_by:
+				card.works_with.append(one.id)
 	return card

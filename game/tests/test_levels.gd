@@ -129,3 +129,19 @@ func test_the_show_always_ends_at_full_speed() -> void:
 	level_up.gather(1000)
 	field.free()
 	check(not tree.paused and is_equal_approx(Engine.time_scale, 1.0), "leaving in the middle of it is safe")
+
+
+func test_cards_show_which_weapons_they_help() -> void:
+	var build := Build.new()
+	check_equal(_works_with(build, &"whetstone"), [&"garlic_cloud"] as Array[StringName], "only what you carry")
+	build.choose(&"pickaxe")
+	check_equal(_works_with(build, &"whetstone"), [&"garlic_cloud", &"pickaxe"] as Array[StringName], "both weapons")
+	check(_works_with(build, &"lucky_lure").is_empty(), "cloves don't help a weapon")
+	check(_works_with(build, &"garlic_cloud").is_empty(), "a weapon's own card doesn't need it")
+
+
+func _works_with(build: Build, id: StringName) -> Array[StringName]:
+	for card: Build.Card in build._possible():
+		if card.id == id:
+			return card.works_with
+	return []

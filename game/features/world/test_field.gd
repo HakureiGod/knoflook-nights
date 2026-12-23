@@ -23,6 +23,7 @@ const STATS_SECONDS := 0.5
 @onready var _minute_button: Button = %MinuteButton
 @onready var _level_button: Button = %LevelButton
 @onready var _sound_button: Button = %SoundButton
+@onready var _night_end: NightEnd = %NightEnd
 @onready var _measure_button: Button = %MeasureButton
 @onready var _report_panel: Control = %ReportPanel
 @onready var _report: Label = %Report
@@ -42,6 +43,10 @@ var _level_up: LevelUp
 var _cloves := Cloves.new()
 var _clove_view := CloveView.new(_cloves)
 var _arsenal := Arsenal.new()
+var _health := Health.new()
+var _health_bar := HealthBar.new(_camera)
+var _bursts: Bursts
+var _hero_look: int = 0  # the number of the hero's picture in _bursts
 var _killed: int = 0
 var _tick_time: float = 0.0
 var _last_frame_usec: int = 0
@@ -58,11 +63,16 @@ func _ready() -> void:
 	add_child(_level_up)
 	_level_up.build_changed.connect(_use_build)
 	_level_up.stopped.connect(_steering.release)  # the finger may be lifted while the game stands still
-	_level_up.went_on.connect(func() -> void: _last_frame_usec = 0)  # choosing isn't a slow frame
+	_level_up.went_on.connect(func() -> void:
+		_last_frame_usec = 0  # choosing isn't a slow frame
+		_health.heal(Health.LEVEL_HEAL)
+		_health.keep_safe(Health.LEVEL_SAFE_SECONDS))
+	_night_end.again.connect(_begin_night)
+	_night_end.left.connect(_leave)
 	_build_world()
 	_version.text = BootScreen.version_text()
 	_light_button.pressed.connect(_switch_light)
-	_back_button.pressed.connect(func() -> void: get_tree().change_scene_to_file(BOOT_SCENE))
+	_back_button.pressed.connect(_leave)
 	_screen.resized_world.connect(_fit)
 	_fit(_screen.world_size())
 	NightLight.apply(_darkness)
@@ -76,9 +86,14 @@ func _process(delta: float) -> void:
 	if _darkness != _wanted_darkness:
 		_darkness = move_toward(_darkness, _wanted_darkness, delta / NIGHTFALL_SECONDS)
 		NightLight.apply(_darkness)
-	_hero.walk(_steering.direction(), delta)
+	if _health.left > 0:
+		_hero.walk(_steering.direction(), delta)
 	_follow_hero()
 	_move_horde(delta)
+
+
+func _leave() -> void:
+	get_tree().change_scene_to_file(BOOT_SCENE)
 
 
 func _build_world() -> void:
@@ -100,14 +115,20 @@ func _build_world() -> void:
 	_arsenal.landed.connect(func(_place: Vector2) -> void: _sounds.play(&"land", randf_range(0.9, 1.1)))
 	_level_up.add_to_world(world, _hero, _horde)
 	world.add_child(_camera)
-	var bursts := Bursts.new(kinds)
+	var looks: Array[Texture2D] = []
+	for kind: EnemyKind in kinds:
+		looks.append(load(HordeView.ART + kind.pictures[0] + ".png"))
+	_hero_look = looks.size()
+	looks.append(load(Hero.ART + "garlic_blue_left.png"))
+	_bursts = Bursts.new(looks)
 	var numbers := DamageNumbers.new(_camera)
-	world.add_child(bursts)
+	world.add_child(_bursts)
+	world.add_child(_health_bar)
 	world.add_child(numbers)
 	_horde.hurt.connect(numbers.add)
 	_horde.died.connect(func(place: Vector2, kind: int) -> void:
 		_killed += 1
-		bursts.add_dead(place, kind)
+		_bursts.add_dead(place, kind)
 		_cloves.drop(place, kinds[kind].cloves, _hero.place))
 	_screen.add_world(world)
 
@@ -125,20 +146,44 @@ func _move_horde(delta: float) -> void:
 		if _waves != null:
 			_waves.tick(_horde, _hero.place, _hero.heading)
 		_horde.tick(_hero.place, _hero.heading)
-		_arsenal.tick(_horde, _hero.place)
+		if _health.left > 0:
+			_arsenal.tick(_horde, _hero.place)
+			_touch_hero()
 		_gather(_cloves.tick(_hero.place, _level_up.build.boost(&"pickup")))
 	var moved := Time.get_ticks_usec()
 	_clock.text = _waves.clock_text() if _waves != null else ""
 	_horde_view.show_horde(_tick_time / Horde.TICK)
 	_clove_view.show_cloves(_tick_time / Horde.TICK)
+	_health_bar.show_health(_hero.foot(), float(_health.left) / Health.MOST)
 	_arsenal.show_weapons(_hero.foot(), _tick_time / Horde.TICK)
 	var shown := Time.get_ticks_usec()
 	_add_part(&"move", (moved - started) / 1000.0)
 	_add_part(&"place", (shown - moved) / 1000.0)
 
 
+## Slimes hurt by touching. Not in a test crowd: there the hero has to stay for the measuring.
+func _touch_hero() -> void:
+	_health.tick()
+	if _waves == null or _health.is_safe() or _level_up.is_busy():
+		return
+	var damage := ceili(_horde.touch_damage(_hero.place) * _waves.damage_part())
+	if not _health.hurt(damage):
+		return
+	_hero.blink(Health.SAFE_SECONDS)
+	_sounds.buzz(40)
+	if _health.left > 0:
+		_sounds.play(&"hurt")
+		return
+	_hero.hide()
+	_arsenal.hide()
+	_bursts.add_dead(_hero.place, _hero_look)
+	_sounds.play(&"fall")
+	_steering.release()
+	_night_end.begin(_waves.clock_text(), _killed, _level_up.build)
+
+
 func _gather(worth: int) -> void:
-	if worth > 0 and _waves != null:  # no cards in a test crowd: they would stop the measuring
+	if worth > 0 and _waves != null and _health.left > 0:  # no cards in a test crowd: they would stop the measuring
 		_level_up.gather(worth)
 
 
@@ -214,6 +259,11 @@ func _begin_night() -> void:
 
 
 func _start_over() -> void:
+	_night_end.stop()
+	_health = Health.new()
+	_hero.start_over()
+	_arsenal.show()
+	_last_frame_usec = 0
 	_killed = 0
 	_horde.clear()
 	_cloves.clear()
