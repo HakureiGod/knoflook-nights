@@ -1,4 +1,4 @@
-// The red fog of the Nightmare: big square pixels in five flat colours, but it flows without steps.
+// The fog of the Nightmare: big square pixels in five flat colours, but it flows without steps.
 
 const float FOG_SPEED = 0.55;
 
@@ -24,8 +24,8 @@ float fog_order(vec2 cell) {
 }
 
 // at: the pixel in the picture. size: of the picture. pixel: how big the fog's own pixels are.
-// Alpha 0: no fog here.
-vec4 fog(vec2 at, vec2 size, float pixel, float seconds) {
+// anger: 0 is purple, 1 is red. Alpha 0: no fog here.
+vec4 fog(vec2 at, vec2 size, float pixel, float seconds, float anger) {
 	vec2 cell = floor(at / pixel);
 	vec2 away = ((cell + 0.5) * pixel - size * 0.5) / (size * 0.5);
 	float r = length(away);
@@ -39,11 +39,22 @@ vec4 fog(vec2 at, vec2 size, float pixel, float seconds) {
 	if (thick < 0.35 || r > 0.99) {
 		return vec4(0.0);
 	}
-	vec3 color = vec3(0.353, 0.078, 0.188);
-	color = thick >= 1.0 ? vec3(0.549, 0.110, 0.204) : color;
-	color = thick >= 2.0 ? vec3(0.753, 0.188, 0.227) : color;
-	color = thick >= 3.0 ? vec3(0.910, 0.349, 0.235) : color;
-	color = thick >= 4.0 ? vec3(1.0, 0.561, 0.271) : color;
+	vec3 calm = vec3(0.165, 0.075, 0.330);
+	vec3 angry = vec3(0.353, 0.078, 0.188);
+	if (thick >= 4.0) {
+		calm = vec3(0.820, 0.590, 1.0);
+		angry = vec3(1.0, 0.561, 0.271);
+	} else if (thick >= 3.0) {
+		calm = vec3(0.620, 0.345, 0.890);
+		angry = vec3(0.910, 0.349, 0.235);
+	} else if (thick >= 2.0) {
+		calm = vec3(0.440, 0.205, 0.720);
+		angry = vec3(0.753, 0.188, 0.227);
+	} else if (thick >= 1.0) {
+		calm = vec3(0.290, 0.120, 0.520);
+		angry = vec3(0.549, 0.110, 0.204);
+	}
+	vec3 color = mix(calm, angry, anger);
 	return vec4(color, 1.0);
 }
 

@@ -55,6 +55,11 @@ func _init(horde: Horde, kinds: Array[EnemyKind], room: int) -> void:
 		_numbers[i * FLOATS + 10] = 1.0
 
 
+## The fog of the Nightmare: 0 is purple, 1 is red.
+func colour_fog(anger: float) -> void:
+	((multimesh.mesh as QuadMesh).material as ShaderMaterial).set_shader_parameter("fog_anger", anger)
+
+
 ## between: how far we are from the last tick (0) to the next (1).
 func show_horde(between: float) -> void:
 	var x := _horde.x

@@ -12,7 +12,7 @@ const LOOKS := {
 	&"treant": {"zoom": 6.0, "eyes": Vector2(6.0, -31.0), "size": Vector2(4.0, 4.0), "eye_colour": Color("ffc446"),
 		"light": Color(0.45, 0.75, 0.5, 0.14)},
 	&"nightmare": {"zoom": 3.5, "eyes": Vector2(30.0, -108.5), "below": 42.0, "size": Vector2(6.0, 6.0), "eye_colour": Color("ff3b30"),
-		"light": Color(1.0, 0.25, 0.2, 0.16)},
+		"light": Color(0.6, 0.3, 1.0, 0.16)},
 }
 
 var _look: Dictionary

@@ -63,6 +63,7 @@ var _chests := Chests.new()
 var _chest_view := ChestView.new()
 var _pointers := Pointers.new(_camera)
 var _boss: Boss  # null while there is none
+var _anger: float = 0.0  # how red the Nightmare is; follows its health smoothly
 var _boss_due: int = -1  # its kind; its show begins as soon as nothing else is going on
 var _sunrise: Sunrise  # null while no light sweeps over the field
 var _sun_view := SunView.new(_camera)
@@ -361,6 +362,7 @@ func _send_boss() -> void:
 	var is_last := _waves.is_last_boss(_boss_due)
 	_boss = _make_nightmare(_boss_due) if is_last else Boss.new(_boss_due)
 	_boss_due = -1
+	_anger = 0.0
 	_boss.most_health = _waves.send_boss(_boss.kind, _horde, _hero.place)
 	_boss.warned.connect(func() -> void: _sounds.play(&"rumble", randf_range(0.95, 1.05)))
 	_boss.burst.connect(func() -> void:
@@ -422,6 +424,8 @@ func _point() -> void:
 	if boss >= 0:
 		feared.append(Vector2(_horde.x[boss], _horde.z[boss]))
 		_boss_bar.show_health(_boss.health_part(_horde))
+		_anger = lerpf(_anger, 1.0 - _boss.health_part(_horde), 0.06)
+		_horde_view.colour_fog(_anger)
 		_horde_view.boss_height = (_boss as Nightmare).height if _boss is Nightmare else 0.0
 	_pointers.follow(_hero.foot(), wanted, feared)
 

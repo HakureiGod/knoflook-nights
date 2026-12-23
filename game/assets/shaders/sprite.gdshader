@@ -16,6 +16,7 @@ uniform sampler2D sheet : filter_nearest, repeat_disable;
 uniform float forward = 0.0;  // drawn as if this many metres nearer: keeps the hero visible in a crowd
 
 uniform float glow : hint_range(0.0, 1.0) = 0.0;  // how much of its own colour stays in the dark
+uniform float fog_anger : hint_range(0.0, 1.0) = 0.0;  // the colour of fog: from purple to red
 
 const float PIXELS_PER_METRE = 16.0;
 const float FLASH = 1024.0;
@@ -72,7 +73,7 @@ void vertex() {
 void fragment() {
 	vec4 color = texture(sheet, UV);
 	if (has_fog > 0.5 && !is_face(color)) {
-		color = fog(in_picture, picture_size, picture_size.x > GIANT ? 2.0 : 1.0, fog_seconds);
+		color = fog(in_picture, picture_size, picture_size.x > GIANT ? 2.0 : 1.0, fog_seconds, fog_anger);
 	}
 	bool checker = mod(floor(FRAGCOORD.x) + floor(FRAGCOORD.y), 2.0) > 0.5;
 	if (color.a < 0.5 || (hides_hero > 0.5 && checker && length(from_hero) < SEE_THROUGH)) {
