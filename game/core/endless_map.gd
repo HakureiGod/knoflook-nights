@@ -9,6 +9,9 @@ extends GroundMap
 const BLOCK := 16  # squares on each side
 const KEPT := 7  # blocks from the hero; further ones are forgotten
 const POND_ROUNDS := 3  # a pond is a few circles in a row
+const POND_ATTEMPTS := 8
+const LAKES_ARE_RARE := 1.6  # 1: every size is as common
+const CROSSING_FREE := 3.0  # squares of land round a crossing
 const POND_EDGE := 1.0  # squares that stay free inside a pond's cell
 const RAGGED := 0.7  # squares; how uneven the shore is
 const FREE_START := 4.0  # squares round the start without trees
@@ -239,30 +242,44 @@ func _is_pond(column: int, row: int) -> bool:
 	return false
 
 
+## Small ones are common and lakes are rare. No pond lies on a crossing, because paths begin and end on land:
+## then it tries again, smaller and somewhere else.
 func _make_pond(cell: Vector2i) -> PackedVector3Array:
 	var luck := _luck_for("pond", cell)
-	var circles := PackedVector3Array()
 	if luck.randf() >= float(_recipe.ponds.share):
-		return circles
+		return PackedVector3Array()
+	var smallest := float(_recipe.ponds.smallest)
+	var largest := lerpf(smallest, float(_recipe.ponds.largest), pow(luck.randf(), LAKES_ARE_RARE))
+	for attempt: int in POND_ATTEMPTS:
+		var circles := _pond_circles(cell, largest, luck)
+		if not _is_on_crossing(circles):
+			return circles
+		largest = maxf(smallest, largest * 0.85)
+	return PackedVector3Array()
+
+
+func _pond_circles(cell: Vector2i, largest: float, luck: RandomNumberGenerator) -> PackedVector3Array:
+	var circles := PackedVector3Array()
 	var middle := (Vector2(cell) + Vector2(0.5, 0.5)) * float(_recipe.ponds.apart)
 	var way := Vector2.from_angle(luck.randf_range(-0.6, 0.6))  # rather wide than tall
-	var largest := luck.randf_range(float(_recipe.ponds.smallest), float(_recipe.ponds.largest))
 	var shift := Vector2.from_angle(luck.randf() * TAU) * sqrt(luck.randf()) * (_pond_room() - largest)
 	for number: int in POND_ROUNDS:
 		var radius := largest * (1.0 if number == 1 else luck.randf_range(0.55, 0.85))
 		var spot := shift + way * (number - 1) * luck.randf_range(0.8, 1.2) * largest
 		spot = spot.limit_length(_pond_room() - radius)
 		circles.append(Vector3(middle.x + spot.x, middle.y + spot.y, radius))
-	# No pond on a crossing: paths begin and end on land.
-	var paths := float(_recipe.paths.apart)
-	var near := Vector2i((middle / paths).round())
+	return circles
+
+
+func _is_on_crossing(circles: PackedVector3Array) -> bool:
+	var near := Vector2i((Vector2(circles[1].x, circles[1].y) / float(_recipe.paths.apart)).round())
 	for y: int in range(near.y - 1, near.y + 2):
 		for x: int in range(near.x - 1, near.x + 2):
 			var crossing := Vector2(_crossing(Vector2i(x, y)))
 			for circle: Vector3 in circles:
-				if crossing.distance_to(Vector2(circle.x, circle.y)) < circle.z + 4.0:
-					return PackedVector3Array()
-	return circles
+				if crossing.distance_to(Vector2(circle.x, circle.y)) < circle.z + CROSSING_FREE:
+					return true
+	return false
 
 
 ## --- What stands on it ---
@@ -284,7 +301,8 @@ func _make_cover(block: Vector2i) -> PackedByteArray:
 		var column := block.x * BLOCK + number % BLOCK
 		var row := block.y * BLOCK + number / BLOCK
 		if ticket < most_trees:
-			if ((ticket < few_trees or _groves.get_noise_2d(column, row) > grove_from) and _has_room(column, row)):
+			if ((ticket < few_trees or _groves.get_noise_2d(column, row) > grove_from) and _has_room(column, row)
+					and not _has_tree_beside(cover, number)):
 				cover[number] = _pick(_recipe.trees, luck.randf())
 		else:
 			var letter := _pick(_recipe.small, luck.randf())
@@ -292,6 +310,17 @@ func _make_cover(block: Vector2i) -> PackedByteArray:
 				continue  # flowers stand together
 			cover[number] = letter
 	return cover
+
+
+## Trees keep a little apart, so you can see between them.
+func _has_tree_beside(cover: PackedByteArray, number: int) -> bool:
+	var column := number % BLOCK
+	for before: Vector2i in [Vector2i(-1, 0), Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1)]:
+		var other := number + before.y * BLOCK + before.x
+		if (column + before.x >= 0 and column + before.x < BLOCK and other >= 0 and cover[other] > 0
+				and _recipe.trees.has(String.chr(cover[other]))):
+			return true
+	return false
 
 
 ## Trees keep off the paths, and don't stand where the hero begins.

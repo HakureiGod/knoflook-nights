@@ -61,6 +61,7 @@ var _ticks: int = 0
 var _hurt_again := PackedInt32Array()  # the tick from which the cloud can hurt it again
 var _hero_direction := Vector2.ZERO
 var _flight: Flight
+var _way_finder: WayFinder
 
 
 func _init(kinds: Array[EnemyKind], map: GroundMap, luck_seed: int) -> void:
@@ -68,6 +69,7 @@ func _init(kinds: Array[EnemyKind], map: GroundMap, luck_seed: int) -> void:
 	_map = map
 	_luck.seed = luck_seed
 	_flight = Flight.new(_sight, _luck)
+	_way_finder = WayFinder.new(map)
 	_first.resize(GRID * GRID)
 
 
@@ -91,6 +93,7 @@ func set_count(wanted: int, hero: Vector2) -> void:
 ## An empty field, for the waves to fill.
 func clear() -> void:
 	replaces_dead = false
+	_way_finder.forget()
 	speed_part = 1.0
 	count = 0
 
@@ -155,6 +158,7 @@ func tick(hero: Vector2, hero_direction: Vector2) -> void:
 	_ticks += 1
 	_sort_into_squares(hero)
 	_keep_apart()
+	_way_finder.tick(hero)
 	_move(hero, hero_direction)
 
 
@@ -385,8 +389,11 @@ func _move(hero: Vector2, hero_direction: Vector2) -> void:
 		# Pushed back by those in front: wait, instead of squeezing the crowd together.
 		var is_blocked := step_x * to_x + step_z * to_z < -BLOCKED_PUSH * distance
 		if distance > HERO_RADIUS + my_kind.radius and not is_blocked:
-			step_x += to_x / distance * speed * TICK
-			step_z += to_z / distance * speed * TICK
+			var way := _way_finder.way(Vector2(from_x, from_z))
+			if way == Vector2.ZERO:
+				way = Vector2(to_x / distance, to_z / distance)
+			step_x += way.x * speed * TICK
+			step_z += way.y * speed * TICK
 		if _wet_at(from_x + step_x, from_z + step_z):
 			# Round the water: slide along the shore, always to its own side when it's straight ahead.
 			var along := speed * TICK * (1.0 if i & 1 else -1.0)
@@ -407,7 +414,7 @@ func _move(hero: Vector2, hero_direction: Vector2) -> void:
 	_remove_gone(gone)
 
 
-## Slowly, but always on: no crowd and no water stops it, and it's never further away than just out of sight.
+## Slowly, but always on: no crowd stops it, it goes round water like the others, and it's never further away than just out of sight.
 func _move_boss(i: int, my_kind: EnemyKind, to_hero: Vector2) -> void:
 	_push_x[i] = 0.0
 	_push_z[i] = 0.0
@@ -418,13 +425,18 @@ func _move_boss(i: int, my_kind: EnemyKind, to_hero: Vector2) -> void:
 		return
 	var distance := to_hero.length()
 	var step := my_kind.speed * speed_part * TICK
+	var way := Vector2.ZERO
 	var furthest := minf(BOSS_FURTHEST, _sight.edge(-to_hero / maxf(distance, 0.01)) + 1.0)
 	if distance > furthest:
 		step = distance - furthest
 	elif distance < HERO_RADIUS + my_kind.radius:
 		return
-	x[i] += to_hero.x / distance * step
-	z[i] += to_hero.y / distance * step
+	else:
+		way = _way_finder.way(Vector2(x[i], z[i]))
+	if way == Vector2.ZERO:
+		way = to_hero / distance
+	x[i] += way.x * step
+	z[i] += way.y * step
 
 
 func _remove_gone(gone: PackedInt32Array) -> void:

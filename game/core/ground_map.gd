@@ -7,7 +7,7 @@ const GRASS := "."
 const DIRT := ":"
 const WATER := "~"
 const PLANKS := "="
-const LONGEST_BRIDGE := 24  # squares
+const LONGEST_BRIDGE := 40  # squares
 
 ## What each letter in "things" stands for: the pictures it can use (assets/art/greenwood).
 const THINGS: Dictionary = {
