@@ -25,7 +25,6 @@ const HIT_PUSH := 0.9
 @onready var _minute_button: Button = %MinuteButton
 @onready var _level_button: Button = %LevelButton
 @onready var _sound_button: Button = %SoundButton
-@onready var _hearts: HeartRow = %Hearts
 @onready var _night_end: NightEnd = %NightEnd
 @onready var _measure_button: Button = %MeasureButton
 @onready var _report_panel: Control = %ReportPanel
@@ -47,8 +46,8 @@ var _cloves := Cloves.new()
 var _clove_view := CloveView.new(_cloves)
 var _arsenal := Arsenal.new()
 var _health := Health.new()
-var _level_healed: int = 1  # hearts were given for the levels up to this one
-var _hero_hearts := HeroHearts.new(_camera)
+var _level_healed: int = 1  # health was given for the levels up to this one
+var _health_bar := HealthBar.new(_camera)
 var _bursts: Bursts
 var _hero_look: int = 0  # the number of the hero's picture in _bursts
 var _killed: int = 0
@@ -69,9 +68,8 @@ func _ready() -> void:
 	_level_up.stopped.connect(_steering.release)  # the finger may be lifted while the game stands still
 	_level_up.went_on.connect(func() -> void:
 		_last_frame_usec = 0  # choosing isn't a slow frame
-		_health.heal_for_levels(_level_healed, _level_up.build.level)
+		_health.heal(Health.LEVEL_HEAL * (_level_up.build.level - _level_healed))
 		_level_healed = _level_up.build.level
-		_show_hearts()
 		_health.keep_safe(Health.LEVEL_SAFE_SECONDS))
 	_night_end.again.connect(_begin_night)
 	_night_end.left.connect(_leave)
@@ -129,7 +127,7 @@ func _build_world() -> void:
 	_bursts = Bursts.new(looks)
 	var numbers := DamageNumbers.new(_camera)
 	world.add_child(_bursts)
-	world.add_child(_hero_hearts)
+	world.add_child(_health_bar)
 	world.add_child(numbers)
 	_horde.hurt.connect(numbers.add)
 	_horde.died.connect(func(place: Vector2, kind: int) -> void:
@@ -160,7 +158,7 @@ func _move_horde(delta: float) -> void:
 	_clock.text = _waves.clock_text() if _waves != null else ""
 	_horde_view.show_horde(_tick_time / Horde.TICK)
 	_clove_view.show_cloves(_tick_time / Horde.TICK)
-	_hero_hearts.follow(_hero.foot())
+	_health_bar.show_health(_hero.foot(), _health.part())
 	_arsenal.show_weapons(_hero.foot(), _tick_time / Horde.TICK)
 	var shown := Time.get_ticks_usec()
 	_add_part(&"move", (moved - started) / 1000.0)
@@ -174,8 +172,6 @@ func _touch_hero() -> void:
 		return
 	if not _health.hurt(_horde.touch_damage(_hero.place)):
 		return
-	_show_hearts()
-	_hero_hearts.pop_up(_health)
 	_horde.push_back(_hero.place, HIT_PUSH_REACH, HIT_PUSH)
 	_hero.blink(Health.SAFE_SECONDS)
 	_sounds.buzz(40)
@@ -188,10 +184,6 @@ func _touch_hero() -> void:
 	_sounds.play(&"fall")
 	_steering.release()
 	_night_end.begin(_waves.clock_text(), _killed, _level_up.build)
-
-
-func _show_hearts() -> void:
-	_hearts.show_hearts(_health)
 
 
 func _gather(worth: int) -> void:
@@ -274,7 +266,6 @@ func _start_over() -> void:
 	_night_end.stop()
 	_health = Health.new()
 	_level_healed = 1
-	_show_hearts()
 	_hero.start_over()
 	_arsenal.show()
 	_last_frame_usec = 0

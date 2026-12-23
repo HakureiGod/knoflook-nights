@@ -8,7 +8,7 @@ var id: StringName
 var share: int = 1  ## how many of these in a test crowd; the waves have their own mix
 var health: int = 1
 var cloves: int = 1  ## what the clove it drops is worth
-var damage: int = 1  ## hearts the hero loses when it touches them
+var damage: int = 1  ## to the hero, when it touches them
 var speed: float = 1.0  ## metres per second, on average
 var radius: float = 0.5  ## metres; enemies keep this far apart
 var hops: bool = false  ## moves in hops: ground, jump, fall. Otherwise it slides, using all its pictures in turn
