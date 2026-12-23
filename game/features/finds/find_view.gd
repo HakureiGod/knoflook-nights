@@ -1,6 +1,6 @@
 class_name FindView
 extends SpriteBatch
-## Draws the food and magnets on the ground, bright in the dark and bobbing a little.
+## Draws the food, magnets and bombs on the ground, bright in the dark and bobbing a little.
 
 const ART := "res://assets/art/finds/"
 const MOST := 24
@@ -13,7 +13,8 @@ var _finds: Finds
 
 
 func _init() -> void:
-	super(SpriteSheet.new({Finds.FOOD: load(ART + "food.png"), Finds.MAGNET: load(ART + "magnet.png")}), MOST)
+	super(SpriteSheet.new({Finds.FOOD: load(ART + "food.png"), Finds.MAGNET: load(ART + "magnet.png"),
+		Finds.BOMB: load(ART + "bomb.png")}), MOST)
 	let_glow(1.0)
 	bring_forward(IN_FRONT)
 

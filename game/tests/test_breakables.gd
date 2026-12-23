@@ -78,7 +78,7 @@ func test_weapons_hit_them_but_aim_at_enemies_first() -> void:
 	weapon.free()
 
 
-func test_food_and_magnet_are_rare() -> void:
+func test_food_magnet_and_bomb_are_rare() -> void:
 	var finds := Finds.new(5)
 	var found: Dictionary = {}
 	for number: int in 1000:
@@ -86,6 +86,9 @@ func test_food_and_magnet_are_rare() -> void:
 		found[kind] = found.get(kind, 0) + 1
 	check(found[Finds.FOOD] > 60 and found[Finds.FOOD] < 140, "food: %d in 1000" % found[Finds.FOOD])
 	check(found[Finds.MAGNET] > 30 and found[Finds.MAGNET] < 90, "magnets: %d in 1000" % found[Finds.MAGNET])
+	check(found[Finds.BOMB] > 10 and found[Finds.BOMB] < 55, "bombs: %d in 1000" % found[Finds.BOMB])
+	var gold := range(1000).filter(func(_number: int) -> bool: return finds.gives_gold()).size()
+	check(gold > 380 and gold < 520, "gold: %d in 1000" % gold)
 
 
 func test_food_waits_until_you_need_it() -> void:
@@ -106,3 +109,35 @@ func test_the_magnet_brings_every_clove() -> void:
 	for tick: int in 30 * 4:
 		gained += cloves.tick(HERO, 1.0)
 	check_equal(gained, 100, "all of them")
+
+
+func test_the_bomb_clears_the_screen() -> void:
+	var horde := _horde(GroundMap.from_rows(["."]))
+	var boss := EnemyKind.find(_kinds, &"treant")
+	var crate := EnemyKind.find(_kinds, &"crate")
+	for number: int in 40:
+		horde.add_at(0, 999, HERO + Vector2.from_angle(number) * (1.0 + number * 0.13), Vector2.ZERO)
+	horde.add_at(0, 999, HERO + Vector2(30.0, 0.0), Vector2.ZERO)
+	horde.add_at(crate, 5, HERO + Vector2(2.0, 0.0), Vector2.ZERO)
+	horde.add_at(boss, 1000, HERO + Vector2(0.0, -6.0), Vector2.ZERO)
+	var bomb := Bomb.new(HERO, 1000)
+	var died: Array[int] = [0]
+	horde.died.connect(func(_place: Vector2, _kind: int) -> void: died[0] += 1)
+	bomb.tick(horde, HERO)
+	check(died[0] > 0 and died[0] < 20, "one after another: %d at first" % died[0])
+	while not bomb.tick(horde, HERO):
+		pass
+	check_equal(died[0], 40, "everyone in sight")
+	check_equal(horde.count, 3, "one out of sight, the crate and the boss are left")
+	check_equal(horde.health[horde.kind.find(boss)], 900, "the boss loses a tenth, once")
+
+
+func test_sunrise_leaves_things_standing() -> void:
+	var horde := _horde(GroundMap.from_rows(["."]))
+	horde.add_at(EnemyKind.find(_kinds, &"crate"), 5, HERO + Vector2(2.0, 0.0), Vector2.ZERO)
+	horde.add_at(0, 10, HERO + Vector2(3.0, 0.0), Vector2.ZERO)
+	var sunrise := Sunrise.new(HERO.y)
+	while not sunrise.tick(horde):
+		pass
+	check_equal(horde.count, 1, "only the crate")
+	check_equal(horde.standing, 1, "and it still counts as a thing")

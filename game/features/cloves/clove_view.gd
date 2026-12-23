@@ -15,11 +15,19 @@ var _cloves: Cloves
 
 func _init(cloves: Cloves) -> void:
 	_cloves = cloves
+	super(SpriteSheet.new(_load_pictures()), Cloves.MOST)
+	let_glow(GLOW)
+
+
+func _load_pictures() -> Dictionary:
 	var pictures: Dictionary = {}
 	for picture: StringName in PICTURES:
 		pictures[picture] = load(ART + picture + ".png")
-	super(SpriteSheet.new(pictures), Cloves.MOST)
-	let_glow(GLOW)
+	return pictures
+
+
+func _picture(worth: int) -> StringName:
+	return picture_for(worth)
 
 
 static func picture_for(worth: int) -> StringName:
@@ -38,4 +46,4 @@ func show_cloves(between: float) -> void:
 			height = 4.0 * hop * (1.0 - hop) * HOP_HEIGHT
 		move(i, Vector3(lerpf(_cloves.old_x[i], _cloves.x[i], between), height,
 			lerpf(_cloves.old_z[i], _cloves.z[i], between)))
-		show_picture(i, picture_for(_cloves.worth[i]))
+		show_picture(i, _picture(_cloves.worth[i]))

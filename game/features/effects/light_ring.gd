@@ -13,10 +13,11 @@ var _reach: float = REACH
 var _look := ShaderMaterial.new()
 
 
-func _init() -> void:
+## most: how far it can ever run, in metres.
+func _init(most: float = REACH) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	var plane := PlaneMesh.new()
-	plane.size = Vector2.ONE * REACH * 2.0
+	plane.size = Vector2.ONE * most * 2.0
 	_look.shader = RING_SHADER
 	plane.material = _look
 	mesh = plane

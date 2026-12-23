@@ -149,6 +149,15 @@ func is_near(place: Vector2, hero: Vector2) -> bool:
 	return not _sight.is_left_behind(hero.x - place.x, hero.y - place.y)
 
 
+func is_boss(i: int) -> bool:
+	return _kinds[kind[i]].is_boss
+
+
+## Whether this place is on the screen, or very close to it.
+func is_seen(place: Vector2, hero: Vector2) -> bool:
+	return _sight.is_seen(place - hero)
+
+
 func blocks(i: int) -> bool:
 	return _kinds[kind[i]].blocks
 
@@ -245,21 +254,32 @@ func hurt_at(place: Vector2, weapon: WeaponKind, hero: Vector2) -> void:
 func hurt_one(i: int, hero: Vector2, weapon: WeaponKind) -> bool:
 	var away := Vector2(x[i], z[i]) - hero
 	var damage := weapon.damage + _luck.randi_range(-weapon.damage_spread, weapon.damage_spread)
-	hurt.emit(hero + away, damage)
-	health[i] -= damage
-	if health[i] <= 0:
-		died.emit(hero + away, kind[i])
-		if replaces_dead:
-			var picked := _pick_kind()
-			_begin(i, picked, _kinds[picked].health, hero, _hero_direction)
-		else:
-			_remove(i)
+	if wound(i, hero, damage):
 		return true
-	flash[i] = FLASH_SECONDS
 	var push := away.normalized() * weapon.knockback * (1.0 - PUSH_KEPT) * _kinds[kind[i]].pushed
 	_push_x[i] += push.x
 	_push_z[i] += push.y
 	return false
+
+
+## Takes this much health. When the enemy dies, another takes its number. Returns whether it died.
+func wound(i: int, hero: Vector2, damage: int) -> bool:
+	hurt.emit(Vector2(x[i], z[i]), damage)
+	health[i] -= damage
+	if health[i] <= 0:
+		kill(i, hero)
+		return true
+	flash[i] = FLASH_SECONDS
+	return false
+
+
+func kill(i: int, hero: Vector2) -> void:
+	died.emit(Vector2(x[i], z[i]), kind[i])
+	if replaces_dead:
+		var picked := _pick_kind()
+		_begin(i, picked, _kinds[picked].health, hero, _hero_direction)
+	else:
+		_remove(i)
 
 
 ## The damage of the strongest enemy that touches the hero, or 0. Only the strongest counts: a big crowd

@@ -1,17 +1,21 @@
 class_name Finds
 extends RefCounted
-## What can lie on the ground after something breaks: food and the magnet. They stay until the hero walks
+## What can lie on the ground after something breaks: food, the magnet and the golden garlic bomb. They stay until the hero walks
 ## over them, and food also waits until it's needed.
 
 const FOOD := &"food"
 const MAGNET := &"magnet"
+const BOMB := &"bomb"
 const REACH := 1.0  # metres
 const LANDED := 0.35  # seconds; it first hops out
 const FOOD_HEALS := 45
 
-## Out of 100 broken things. The rest only gives cloves.
+## Out of 100 broken things. The rest only gives cloves or gold.
 const FOOD_SHARE := 10
 const MAGNET_SHARE := 6
+const BOMB_SHARE := 3
+## Out of 100, those that give gold and not cloves.
+const GOLD_SHARE := 45
 
 class Find:
 	var kind: StringName
@@ -27,12 +31,18 @@ func _init(luck_seed: int = 1) -> void:
 	_luck.seed = luck_seed
 
 
-## What comes out of a broken thing, or "" for only cloves.
+## What comes out of a broken thing, or "" for only cloves or gold.
 func roll() -> StringName:
 	var ticket := _luck.randi() % 100
 	if ticket < FOOD_SHARE:
 		return FOOD
-	return MAGNET if ticket < FOOD_SHARE + MAGNET_SHARE else &""
+	if ticket < FOOD_SHARE + MAGNET_SHARE:
+		return MAGNET
+	return BOMB if ticket < FOOD_SHARE + MAGNET_SHARE + BOMB_SHARE else &""
+
+
+func gives_gold() -> bool:
+	return _luck.randi() % 100 < GOLD_SHARE
 
 
 func drop(kind: StringName, place: Vector2) -> void:

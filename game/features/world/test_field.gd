@@ -32,6 +32,7 @@ const HIT_PUSH := 0.9
 @onready var _chest_button: Button = %ChestButton
 @onready var _find_button: Button = %FindButton
 @onready var _clock: Label = %Clock
+@onready var _gold: Label = %Gold
 @onready var _new_night_button: Button = %NewNightButton
 @onready var _minute_button: Button = %MinuteButton
 @onready var _level_button: Button = %LevelButton
@@ -57,6 +58,8 @@ var _sounds := Sounds.new()
 var _level_up: LevelUp
 var _cloves := Cloves.new()
 var _clove_view := CloveView.new(_cloves)
+var _coins := Cloves.new()  # they move just like cloves
+var _coin_view := CoinView.new(_coins)
 var _arsenal := Arsenal.new()
 var _health := Health.new()
 var _level_healed: int = 1  # health was given for the levels up to this one
@@ -66,6 +69,8 @@ var _chests := Chests.new()
 var _breakables: Breakables
 var _finds := Finds.new()
 var _find_view := FindView.new()
+var _bomb: Bomb  # null while there is none
+var _bomb_ring := BombRing.new()
 var _finds_tried: int = 0
 var _chest_view := ChestView.new()
 var _pointers := Pointers.new(_camera)
@@ -201,8 +206,11 @@ func _build_world() -> void:
 	_horde_view = HordeView.new(_horde, kinds, HordeMeasure.SIZES.max())
 	world.add_child(_horde_view)
 	world.add_child(_clove_view)
+	world.add_child(_coin_view)
 	world.add_child(_chest_view)
 	world.add_child(_find_view)
+	world.add_child(_bomb_ring)
+	_bomb_ring.warm_up(_hero.foot())
 	world.add_child(_root_view)
 	world.add_child(_anvil)
 	world.add_child(_root_view.red_spots)
@@ -260,6 +268,9 @@ func _move_horde(delta: float) -> void:
 			_arsenal.tick(_horde, _hero.place)
 			_touch_hero()
 		_gather(_cloves.tick(_hero.place, _level_up.build.boost(&"pickup")))
+		_earn(_coins.tick(_hero.place, _level_up.build.boost(&"pickup")))
+		if _bomb != null and _bomb.tick(_horde, _hero.place):
+			_bomb = null
 		_shine()
 		_look_for_boss()
 		_look_for_dawn()
@@ -272,6 +283,9 @@ func _move_horde(delta: float) -> void:
 	_clock.text = _waves.clock_text() if _waves != null else ""
 	_horde_view.show_horde(_tick_time / Horde.TICK)
 	_clove_view.show_cloves(_tick_time / Horde.TICK)
+	_coin_view.show_cloves(_tick_time / Horde.TICK)
+	_bomb_ring.show_bomb(_bomb, _tick_time / Horde.TICK)
+	_gold.text = str(_level_up.build.gold)
 	_chest_view.show_chests()
 	_find_view.show_finds()
 	_flock_warning.follow(_hero.foot())
@@ -455,9 +469,19 @@ func _break(place: Vector2, kind: int) -> void:
 	var find := _finds.roll()
 	if find != &"":
 		_finds.drop(find, _map.nearest_walkable(place))
-	var worth := Breakables.clove_worth(_waves.seconds if _waves != null else 0.0)
-	for spot: Vector2 in Breakables.clove_places(place):
-		_cloves.drop(spot, worth, _hero.place)
+	var seconds := _waves.seconds if _waves != null else 0.0
+	if _finds.gives_gold():
+		for spot: Vector2 in Breakables.places_round(place, Breakables.COINS):
+			_coins.drop(spot, Breakables.coin_worth(seconds), _hero.place)
+		return
+	for spot: Vector2 in Breakables.places_round(place, Breakables.CLOVES):
+		_cloves.drop(spot, Breakables.clove_worth(seconds), _hero.place)
+
+
+func _earn(gold: int) -> void:
+	if gold > 0 and _health.left > 0:
+		_level_up.build.gold += gold
+		_sounds.play(&"coin", randf_range(0.97, 1.06))
 
 
 func _look_for_finds() -> void:
@@ -470,8 +494,13 @@ func _look_for_finds() -> void:
 			_sounds.buzz(20)
 		Finds.MAGNET:
 			_cloves.call_all()
+			_coins.call_all()
 			_sounds.play(&"magnet")
 			_sounds.buzz(30)
+		Finds.BOMB:
+			_bomb = Bomb.new(_hero.place, _boss.most_health if _boss != null else 0)
+			_sounds.play(&"bomb")
+			_sounds.buzz(90)
 
 
 ## Walking over a chest opens it. During a level-up it waits.
@@ -543,7 +572,7 @@ func _set_up_horde_buttons() -> void:
 	_weapon_button.pressed.connect(_give_weapon)
 	_chest_button.pressed.connect(_drop_chest)
 	_find_button.pressed.connect(func() -> void:
-		_finds.drop([Finds.FOOD, Finds.MAGNET][_finds_tried % 2], _hero.place + Vector2(2.5, 0.0))
+		_finds.drop([Finds.FOOD, Finds.MAGNET, Finds.BOMB][_finds_tried % 3], _hero.place + Vector2(2.5, 0.0))
 		_finds_tried += 1)
 	_sound_button.pressed.connect(func() -> void:
 		_sounds.is_on = not _sounds.is_on
@@ -670,6 +699,8 @@ func _start_over() -> void:
 	_killed = 0
 	_horde.clear()
 	_cloves.clear()
+	_coins.clear()
+	_bomb = null
 	_level_up.start_over(Build.new(randi()))
 
 

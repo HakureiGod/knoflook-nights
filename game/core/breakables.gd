@@ -5,6 +5,7 @@ extends RefCounted
 
 const LOOK_EVERY := 10  # ticks
 const CLOVES := 4  # that fall out of one
+const COINS := 3  # or these
 const SPREAD := 0.7  # metres
 
 var _map: EndlessMap
@@ -45,14 +46,19 @@ func has_broken(place: Vector2) -> void:
 	_broken[_map.object_cell(place)] = true
 
 
-## Where the cloves of a broken thing land.
-static func clove_places(place: Vector2) -> PackedVector2Array:
+## Where the cloves or coins of a broken thing land.
+static func places_round(place: Vector2, pieces: int) -> PackedVector2Array:
 	var places := PackedVector2Array()
-	for number: int in CLOVES:
-		places.append(place + Vector2.from_angle(TAU * (number + 0.5) / CLOVES) * SPREAD)
+	for number: int in pieces:
+		places.append(place + Vector2.from_angle(TAU * (number + 0.5) / pieces) * SPREAD)
 	return places
 
 
 ## What each of them is worth: more later in the night, when a level takes more.
 static func clove_worth(seconds: float) -> int:
 	return 1 + int(seconds / 150.0)
+
+
+## What each coin is worth.
+static func coin_worth(seconds: float) -> int:
+	return 2 + int(seconds / 300.0)

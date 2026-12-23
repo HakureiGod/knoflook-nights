@@ -1,6 +1,7 @@
 class_name Sunrise
 extends RefCounted
 ## The first sunlight sweeps over the field, from the top to the bottom. Every enemy it touches is gone.
+## Things that only stand there stay.
 
 signal burnt(place: Vector2, kind: int)
 
@@ -21,13 +22,13 @@ func _init(hero_z: float, wait: float = 0.0) -> void:
 	front = hero_z + FROM
 
 
-## Call it every horde tick. Returns whether it's over; then nobody is left.
+## Call it every horde tick. Returns whether it's over; then no enemy is left.
 func tick(horde: Horde) -> bool:
 	_age += Horde.TICK
 	var part := clampf(_age / SECONDS, 0.0, 1.0)
 	front = _hero_z + lerpf(FROM, TO, part)
 	for i: int in range(horde.count - 1, -1, -1):
-		if _age >= 0.0 and (part == 1.0 or horde.z[i] < front):
+		if _age >= 0.0 and not horde.stands(i) and (part == 1.0 or horde.z[i] < front):
 			burnt.emit(Vector2(horde.x[i], horde.z[i]), horde.kind[i])
 			horde.take_away(i)
 	return part == 1.0
