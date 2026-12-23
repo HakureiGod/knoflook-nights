@@ -27,8 +27,12 @@ func use(new_kind: WeaponKind) -> void:
 	_plane.size = Vector2.ONE * kind.reach * 2.0 * ROOM
 	_look.set_shader_parameter("reach", kind.reach)
 	if kind.kills_to_heal > 0:
-		_look.set_shader_parameter("puff", GOLDEN)
-		_look.set_shader_parameter("own_light", 0.55)
+		_colour(GOLDEN, 0.55)
+
+
+func _colour(puff: Vector3, own_light: float) -> void:
+	_look.set_shader_parameter("puff", puff)
+	_look.set_shader_parameter("own_light", own_light)
 
 
 func tick(horde: Horde, hero: Vector2) -> void:

@@ -226,5 +226,17 @@ def main():
         tone(falls, 0.6 + number * 0.07, 1.0, note(steps), 0.5, shape="bell")
     save("boss_falls", falls, 0.6)
 
+    hammer = silence(0.8)  # iron on iron, that rings on
+    tone(hammer, 0, 0.12, note(-10), 1.4, to_pitch=note(-26), attack=0.001)
+    hiss(hammer, 0, 0.06, 1.4, 0.1, 0.5)
+    for steps, strength in ((12, 0.8), (18.5, 0.6), (25.3, 0.4), (31.1, 0.25)):
+        tone(hammer, 0, 0.75, note(steps), strength, attack=0.001, shape="bell")
+    save("hammer", hammer, 0.6)
+
+    sizzle = silence(0.35)  # a drop of water in hot oil
+    hiss(sizzle, 0, 0.33, 1.0, 0.1, 0.5)
+    tone(sizzle, 0, 0.06, note(2), 0.5, to_pitch=note(-10), attack=0.001)
+    save("sizzle", sizzle, 0.16)
+
 
 main()

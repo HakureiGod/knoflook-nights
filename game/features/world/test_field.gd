@@ -12,6 +12,8 @@ const MOST_TICKS := 3  # in one frame; after a hiccup the horde skips the rest i
 const STATS_SECONDS := 0.5
 const HIT_PUSH_REACH := 2.5  # metres; a hit pushes the slimes away, so you can escape
 const BOSS_CHEST := 3  # upgrades
+const ANVIL_REACH := 1.5  # metres
+const ANVIL_NEAR := 4.0
 const HIT_PUSH := 0.9
 
 @onready var _screen: RetroScreen = %RetroScreen
@@ -64,6 +66,10 @@ var _anvil := AnvilView.new(_sounds)
 var _chest_show := ChestShow.new(_sounds)
 var _evolution_show := EvolutionShow.new(_sounds)
 var _evolve_hint := EvolveHint.new()
+var _anvil_hint := AnvilHint.new()
+var _fusion_offer := FusionOffer.new()
+var _fusion_show := FusionShow.new(_sounds)
+var _has_declined: bool = false  # the Anvil asks again after the hero has walked away
 var _chests_tried: int = 0
 var _foes_called: int = 0
 var _bursts: Bursts
@@ -95,7 +101,20 @@ func _ready() -> void:
 	_boss_show.finished.connect(_send_boss)
 	_evolution_show.finished.connect(_chest_show.go_on)
 	%Stats.add_sibling(_evolve_hint)
-	_evolve_hint.add_sibling(_boss_bar)
+	_evolve_hint.add_sibling(_anvil_hint)
+	_anvil_hint.add_sibling(_boss_bar)
+	add_child(_fusion_offer)
+	add_child(_fusion_show)
+	_fusion_offer.declined.connect(func() -> void:
+		_has_declined = true
+		_level_up.go_on())
+	_fusion_offer.accepted.connect(func(fusion: WeaponKind) -> void:
+		_level_up.build.fuse(fusion.id)
+		_fusion_show.begin(fusion))
+	_fusion_show.finished.connect(func() -> void:
+		_use_build()
+		_sounds.play(&"power")
+		_level_up.go_on())
 	_chest_show.finished.connect(func() -> void:
 		_use_build()
 		_sounds.play(&"power")
@@ -196,6 +215,7 @@ func _move_horde(delta: float) -> void:
 			_touch_hero()
 		_look_for_boss()
 		_look_for_chest()
+		_look_for_anvil()
 		_gather(_cloves.tick(_hero.place, _level_up.build.boost(&"pickup")))
 	var moved := Time.get_ticks_usec()
 	_clock.text = _waves.clock_text() if _waves != null else ""
@@ -242,6 +262,23 @@ func _look_for_boss() -> void:
 	_boss_waits = false
 	_level_up.stand_still()
 	_boss_show.begin(EnemyKind.load_all()[_waves.boss_kind()])
+
+
+## Standing at the Anvil with two weapons that are ready, it asks whether to fuse them.
+func _look_for_anvil() -> void:
+	var metres := _anvil.place.distance_to(_hero.place) if _anvil.is_there() else INF
+	_anvil_hint.show_for(_level_up.build, _anvil.is_there(), metres < ANVIL_NEAR)
+	if metres > ANVIL_NEAR:
+		_has_declined = false
+	if metres > ANVIL_REACH or _has_declined or not _anvil.has_landed():
+		return
+	if _health.left <= 0 or _level_up.is_busy() or _chest_show.visible or _boss_show.visible:
+		return
+	var ready := _level_up.build.ready_to_fuse()
+	if ready.is_empty():
+		return
+	_level_up.stand_still()
+	_fusion_offer.begin(ready[0])
 
 
 func _send_boss() -> void:
@@ -404,13 +441,13 @@ func _give_weapon() -> void:
 	var build := _level_up.build
 	var kinds := WeaponKind.load_all()
 	for kind: WeaponKind in kinds:
-		var evolution := build.evolution_of(kind.id)
-		if kind.evolves_from == &"" and build.level_of(kind.id) == 0 and (evolution == null or build.level_of(evolution.id) == 0):
+		if build.level_of(kind.id) == 0 and build.comes_as_card(kind):
 			build.choose(kind.id)
 			_use_build()
 			return
 	for kind: WeaponKind in kinds:
-		if kind.evolves_from == &"" or build.level_of(kind.id) > 0 or kind.evolves_from in build.ready_to_evolve():
+		if kind.evolves_from == &"" or build.level_of(kind.id) > 0 or kind.evolves_from in build.ready_to_evolve() \
+				or not build.comes_as_card(WeaponKind.find(kinds, kind.evolves_from)):
 			continue
 		while build.level_of(kind.evolves_from) < build.weapon(kind.evolves_from).most_levels():
 			build.choose(kind.evolves_from)
@@ -439,6 +476,9 @@ func _start_over() -> void:
 	_boss_waits = false
 	_forget_boss()
 	_anvil.clear()
+	_has_declined = false
+	_fusion_offer.stop()
+	_fusion_show.stop()
 	_chests = Chests.new(randi())
 	_chest_view.use(_chests)
 	_health = Health.new()

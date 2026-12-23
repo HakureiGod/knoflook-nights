@@ -23,6 +23,7 @@ var _charm: Texture2D
 var _new: Texture2D
 var _old_white: Texture2D
 var _new_white: Texture2D
+var _charm_white: Texture2D  # only for a fusion
 var _name := Label.new()
 var _text := Label.new()
 
@@ -74,9 +75,14 @@ func _skip() -> void:
 
 func _show_moment() -> void:
 	color = Color(0.03, 0.03, 0.07, 1.0 if _is_short else minf(1.0, _age / 0.25))
-	var shown := clampf((_age - TEXT) / 0.2, 0.0, 1.0)
+	_place_texts(_age - TEXT)
+
+
+## The name and what it does, this many seconds after they begin to appear.
+func _place_texts(since: float) -> void:
+	var shown := clampf(since / 0.2, 0.0, 1.0)
 	_name.modulate.a = shown
-	_text.modulate.a = clampf((_age - TEXT - 0.2) / 0.2, 0.0, 1.0)
+	_text.modulate.a = clampf((since - 0.2) / 0.2, 0.0, 1.0)
 	_name.size = Vector2(size.x - 60.0, 90.0)
 	_name.position = Vector2(30.0, _middle().y + PICTURE * 0.72 + 30.0 * (1.0 - shown))
 	_text.size = Vector2(size.x - 120.0, 100.0)
@@ -104,7 +110,11 @@ func _draw_stage() -> void:
 			var from := middle + Vector2(size.x * 0.75, -260.0)
 			_draw_picture(_charm, from.lerp(middle, fly * fly), Vector2.ONE * CHARM * lerpf(1.2, 0.6, fly), 1.0)
 		return
-	var since := _age - BURST
+	_draw_new(middle, _age - BURST)
+
+
+## The new weapon, this many seconds after it burst out.
+func _draw_new(middle: Vector2, since: float) -> void:
 	var pop := ease(minf(1.0, since / 0.3), 0.3)
 	_draw_rays(middle, 1400.0 * pop, Color(GOLD, 0.2))
 	var ring := since / 0.6

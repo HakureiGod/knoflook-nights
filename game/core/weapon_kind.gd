@@ -20,6 +20,10 @@ var knockback: float = 0.0  ## metres
 var kills_to_heal: int = 0  ## this many kills give one health back; 0 is never
 var burn_seconds: float = 0.0  ## how long the ground burns after a swing
 var burn_part: float = 0.0  ## the part of the damage the fire does, twice a second
+var spit_seconds: float = 0.0  ## for a cloud that also spits: seconds between two rounds of count
+var spit_reach: float = 0.0  ## metres
+var spit_part: float = 1.0  ## times the damage of the cloud
+var fuses: Array[StringName] = []  ## the two weapons it was, for a fusion
 var evolves_from: StringName = &""  ## the weapon it was, for an evolution
 var needs: StringName = &""  ## the charm that takes
 var levels: Array = []  ## what level 2, 3 and so on add, each with a text for its card
@@ -28,7 +32,7 @@ var levels: Array = []  ## what level 2, 3 and so on add, each with a text for i
 static func load_all() -> Array[WeaponKind]:
 	var weapons: Array[WeaponKind] = []
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FILE))
-	for entry: Dictionary in data.weapons + data.evolutions:
+	for entry: Dictionary in data.weapons + data.evolutions + data.fusions:
 		var weapon := WeaponKind.new()
 		weapon.id = StringName(entry.id)
 		weapon.name = entry.name
@@ -46,11 +50,28 @@ static func load_all() -> Array[WeaponKind]:
 		weapon.kills_to_heal = int(entry.get("kills_to_heal", 0))
 		weapon.burn_seconds = entry.get("burn_seconds", 0.0)
 		weapon.burn_part = entry.get("burn_part", 0.0)
+		weapon.spit_seconds = entry.get("spit_seconds", 0.0)
+		weapon.spit_reach = entry.get("spit_reach", 0.0)
+		weapon.spit_part = entry.get("spit_part", 1.0)
+		for part: String in entry.get("fuses", []):
+			weapon.fuses.append(StringName(part))
 		weapon.evolves_from = StringName(entry.get("from", ""))
 		weapon.needs = StringName(entry.get("needs", ""))
 		weapon.levels = entry.get("levels", [])
 		weapons.append(weapon)
 	return weapons
+
+
+static func find(kinds: Array[WeaponKind], wanted: StringName) -> WeaponKind:
+	for one: WeaponKind in kinds:
+		if one.id == wanted:
+			return one
+	return null
+
+
+## An evolution or a fusion: it never comes as a card and has only one level.
+func is_special() -> bool:
+	return evolves_from != &"" or not fuses.is_empty()
 
 
 func most_levels() -> int:
@@ -69,6 +90,10 @@ func at_level(level: int, damage_part: float = 1.0, reach_part: float = 1.0, pac
 	better.kills_to_heal = kills_to_heal
 	better.burn_seconds = burn_seconds
 	better.burn_part = burn_part
+	better.spit_part = spit_part
+	better.spit_reach = spit_reach * reach_part
+	better.spit_seconds = spit_seconds / pace_part
+	better.fuses = fuses
 	better.evolves_from = evolves_from
 	better.needs = needs
 	better.splash = splash

@@ -154,6 +154,26 @@ func evolve() -> Card:
 	return card
 
 
+## The fusions whose two weapons are both complete. Evolved weapons can't fuse: it's one or the other.
+func ready_to_fuse() -> Array[WeaponKind]:
+	var ready: Array[WeaponKind] = []
+	for one: WeaponKind in fusions():
+		if one.fuses.all(_is_complete):
+			ready.append(weapon(one.id))
+	return ready
+
+
+func fusions() -> Array[WeaponKind]:
+	return _weapons.filter(func(one: WeaponKind) -> bool: return not one.fuses.is_empty())
+
+
+## Two weapons become one, which frees a slot.
+func fuse(id: StringName) -> void:
+	for part: StringName in weapon(id).fuses:
+		_levels.erase(part)
+	_levels[id] = 1
+
+
 func evolution_of(id: StringName) -> WeaponKind:
 	for one: WeaponKind in _weapons:
 		if one.evolves_from == id:
@@ -161,8 +181,9 @@ func evolution_of(id: StringName) -> WeaponKind:
 	return null
 
 
-func is_evolution(id: StringName) -> bool:
-	return _weapons.any(func(one: WeaponKind) -> bool: return one.id == id and one.evolves_from != &"")
+## Whether it is an evolution or a fusion.
+func is_special(id: StringName) -> bool:
+	return _weapons.any(func(one: WeaponKind) -> bool: return one.id == id and one.is_special())
 
 
 func _is_complete(id: StringName) -> bool:
@@ -172,10 +193,10 @@ func _is_complete(id: StringName) -> bool:
 	return false
 
 
-## Evolutions only come out of chests, and a weapon that has evolved doesn't come back.
-func _comes_as_card(one: WeaponKind) -> bool:
-	var evolution := evolution_of(one.id)
-	return one.evolves_from == &"" and (evolution == null or level_of(evolution.id) == 0)
+## Evolutions only come out of chests and fusions from the Anvil. A weapon that was used up doesn't come back.
+func comes_as_card(one: WeaponKind) -> bool:
+	return not one.is_special() and not _weapons.any(func(other: WeaponKind) -> bool:
+		return level_of(other.id) > 0 and (other.evolves_from == one.id or one.id in other.fuses))
 
 
 func _possible() -> Array[Card]:
@@ -183,7 +204,7 @@ func _possible() -> Array[Card]:
 	var armed := weapons().size()
 	for one: WeaponKind in _weapons:
 		var next := level_of(one.id) + 1
-		if _comes_as_card(one) and next <= one.most_levels() and (next > 1 or armed < WEAPON_SLOTS):
+		if comes_as_card(one) and next <= one.most_levels() and (next > 1 or armed < WEAPON_SLOTS):
 			var text: String = one.text if next == 1 else one.levels[next - 2].text
 			cards.append(_card({"id": one.id, "name": one.name, "text": text}, next, next == one.most_levels()))
 	var owned := _charms.filter(func(charm: Dictionary) -> bool: return level_of(charm.id) > 0).size()

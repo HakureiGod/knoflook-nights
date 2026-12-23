@@ -31,6 +31,10 @@ func is_there() -> bool:
 	return place != Vector2.INF
 
 
+func has_landed() -> bool:
+	return is_there() and _age >= DROP_SECONDS
+
+
 func _process(delta: float) -> void:
 	if not is_there() or _age >= DROP_SECONDS:
 		return

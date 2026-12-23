@@ -77,7 +77,7 @@ func _fill(row: HBoxContainer, ids: Array, build: Build) -> void:
 		var one := VBoxContainer.new()
 		one.add_child(LevelCard.make_icon(id, ICON_SIZE))
 		var level := Label.new()
-		level.text = "Max" if build.is_evolution(id) else str(build.level_of(id))
+		level.text = "Max" if build.is_special(id) else str(build.level_of(id))
 		level.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		level.add_theme_font_size_override("font_size", 30)
 		level.add_theme_color_override("font_color", LevelCard.GOLD)

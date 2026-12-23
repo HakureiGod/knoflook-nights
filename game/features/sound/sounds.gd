@@ -5,7 +5,7 @@ extends Node
 const FOLDER := "res://assets/audio/"
 const NAMES: Array[StringName] = [&"clove", &"level_up", &"card", &"choose", &"power", &"land", &"hurt", &"fall",
 	&"swing", &"pan", &"whip", &"block", &"squeak", &"thud", &"rattle", &"chest", &"item", &"gather", &"evolve", &"drill", &"fire", &"leviathan",
-	&"rumble", &"boss", &"roots", &"boss_falls"]
+	&"rumble", &"boss", &"roots", &"boss_falls", &"hammer", &"sizzle"]
 const VOICES := 8  # sounds at the same time
 const CLOVE_WAIT := 45  # milliseconds; many cloves at once are one sound
 ## Cloves climb this ladder of half steps while the level bar fills. These five notes always sound good
