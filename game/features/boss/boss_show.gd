@@ -9,7 +9,7 @@ const NAME := 1.25
 const END := 2.6
 ## How each one looks here: how much enlarged, its eyes (seen from its feet, in art pixels), and its light.
 const LOOKS := {
-	&"treant": {"zoom": 9.0, "eyes": Vector2(4.0, -26.5), "size": Vector2(1.0, 1.0), "eye_colour": Color("ff7f27"),
+	&"treant": {"zoom": 5.0, "eyes": Vector2(8.0, -53.0), "aside": -1.0, "size": Vector2(2.0, 2.0), "eye_colour": Color("ff7f27"),
 		"light": Color(0.45, 0.75, 0.5, 0.14)},
 	&"nightmare": {"zoom": 3.5, "eyes": Vector2(30.0, -108.5), "below": 42.0, "size": Vector2(6.0, 6.0), "eye_colour": Color("ff3b30"),
 		"light": Color(0.6, 0.3, 1.0, 0.16)},
@@ -77,7 +77,7 @@ func _draw_stage() -> void:
 		if _age > EYES:
 			var open := clampf((_age - EYES) / 0.2, 0.0, 1.0)
 			for side: float in [-1.0, 1.0]:
-				var eye := foot + Vector2(side * _look.eyes.x - 0.5, _look.eyes.y) * zoom
+				var eye := foot + Vector2(side * _look.eyes.x + _look.get("aside", -0.5), _look.eyes.y) * zoom
 				var eye_size: Vector2 = _look.size * Vector2(1.0, open) * zoom
 				_stage.draw_rect(Rect2(eye - eye_size / 2.0, eye_size), _look.eye_colour)
 		return

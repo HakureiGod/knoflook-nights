@@ -95,7 +95,7 @@
       "hops": false,
       "step_seconds": 1.2,
       "pictures": ["treant_walk_a", "treant", "treant_walk_b", "treant"],
-      "stomp": 3,
+      "stomp": 5,
       "hurt_picture": "treant_hurt",
       "ready_picture": "treant_ready"
     },

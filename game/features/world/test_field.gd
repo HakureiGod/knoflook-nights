@@ -421,10 +421,9 @@ func _send_boss() -> void:
 		_sounds.buzz(60 if is_last else 0))
 	_root_view.use(_boss)
 	_boss_bar.begin(EnemyKind.load_all()[_boss.kind].name)
-	_stats_label.visible = not is_last  # it would cover the giant face, and so would the bar
-	_boss_bar.reparent(%NightButtons.get_parent() if is_last else %Stats.get_parent())
-	if is_last:
-		_boss_bar.get_parent().move_child(_boss_bar, 0)
+	_stats_label.visible = not is_last  # it would cover the giant face
+	_boss_bar.reparent(%NightButtons.get_parent())  # at the top it would cover their faces
+	_boss_bar.get_parent().move_child(_boss_bar, 0)
 	_level_up.go_on()
 
 
