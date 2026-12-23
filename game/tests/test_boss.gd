@@ -103,3 +103,14 @@ func test_what_it_leaves_can_be_reached() -> void:
 	var map := GroundMap.from_file("res://data/places/greenwood.json")
 	for point: Vector2 in [Vector2(-8.0, -8.0), Vector2(map.columns + 9.0, 5.0), Vector2(3.0, map.rows + 4.0)]:
 		check(map.can_walk(map.nearest_walkable(point)), "%s ends up on the ground" % point)
+
+
+func test_red_spots_fade_and_turn_white_just_before_the_roots() -> void:
+	var comes := Boss.Root.WARNING
+	check_equal(RootView.spot_strength(-0.1), 0.0, "nothing before its time")
+	check(RootView.spot_strength(0.1) > 0.0 and RootView.spot_strength(0.1) < 1.0, "it fades in")
+	check_equal(RootView.spot_strength(0.5), 1.0, "then it's clear")
+	check_equal(RootView.spot_white(0.5), 0.0, "and red")
+	check(RootView.spot_white(comes - 0.02) > 0.9, "white just before the roots")
+	check(RootView.spot_strength(comes + 0.15) > 0.0 and RootView.spot_strength(comes + 0.15) < 1.0, "it fades out")
+	check_equal(RootView.spot_strength(comes + 0.31), 0.0, "and is gone")
