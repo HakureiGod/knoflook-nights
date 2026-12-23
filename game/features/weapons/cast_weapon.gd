@@ -69,6 +69,7 @@ func farthest(horde: Horde, hero: Vector2, wanted: int) -> PackedVector2Array:
 	for number: int in wanted:
 		var best := Vector2.INF
 		var most := 0.0
+		var thing := Vector2.INF
 		for i: int in horde.count:
 			var away := Vector2(horde.x[i], horde.z[i]) - hero
 			var squared := away.length_squared()
@@ -79,10 +80,16 @@ func farthest(horde: Horde, hero: Vector2, wanted: int) -> PackedVector2Array:
 				if absf(away.angle_to(other - hero)) < APART:
 					is_free = false
 					break
-			if is_free:
-				most = squared
-				best = hero + away
+			if not is_free:
+				continue
+			if horde.standing > 0 and horde.stands(i):  # only when there is nobody else
+				thing = hero + away
+				continue
+			most = squared
+			best = hero + away
 		if most == 0.0:
+			best = thing
+		if best == Vector2.INF:
 			break
 		found.append(best)
 	return found

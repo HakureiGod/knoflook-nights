@@ -28,7 +28,7 @@ func test_half_of_the_lost_health_comes_back() -> void:
 
 func test_a_few_hits_are_too_many() -> void:
 	for kind: EnemyKind in EnemyKind.load_all():
-		if kind.flies():
+		if kind.flies() or kind.stands():
 			continue
 		var health := Health.new()
 		var hits := 0

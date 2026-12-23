@@ -1,0 +1,56 @@
+class_name Finds
+extends RefCounted
+## What can lie on the ground after something breaks: food and the magnet. They stay until the hero walks
+## over them, and food also waits until it's needed.
+
+const FOOD := &"food"
+const MAGNET := &"magnet"
+const REACH := 1.0  # metres
+const LANDED := 0.35  # seconds; it first hops out
+const FOOD_HEALS := 45
+
+## Out of 100 broken things. The rest only gives cloves.
+const FOOD_SHARE := 10
+const MAGNET_SHARE := 6
+
+class Find:
+	var kind: StringName
+	var place: Vector2
+	var age: float = 0.0  ## seconds
+
+var lying: Array[Find] = []
+
+var _luck := RandomNumberGenerator.new()
+
+
+func _init(luck_seed: int = 1) -> void:
+	_luck.seed = luck_seed
+
+
+## What comes out of a broken thing, or "" for only cloves.
+func roll() -> StringName:
+	var ticket := _luck.randi() % 100
+	if ticket < FOOD_SHARE:
+		return FOOD
+	return MAGNET if ticket < FOOD_SHARE + MAGNET_SHARE else &""
+
+
+func drop(kind: StringName, place: Vector2) -> void:
+	var find := Find.new()
+	find.kind = kind
+	find.place = place
+	lying.append(find)
+
+
+## Call it every horde tick. Returns what the hero has picked up, or "".
+func tick(hero: Vector2, is_hurt: bool) -> StringName:
+	var taken: Find = null
+	for find: Find in lying:
+		find.age += Horde.TICK
+		if (taken == null and find.age >= LANDED and find.place.distance_to(hero) < REACH
+				and (is_hurt or find.kind != FOOD)):
+			taken = find
+	if taken == null:
+		return &""
+	lying.erase(taken)
+	return taken.kind

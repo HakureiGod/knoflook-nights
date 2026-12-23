@@ -14,6 +14,7 @@ const LAKES_ARE_RARE := 1.6  # 1: every size is as common
 const CROSSING_FREE := 3.0  # squares of land round a crossing
 const POND_EDGE := 1.0  # squares that stay free inside a pond's cell
 const RAGGED := 0.7  # squares; how uneven the shore is
+const OBJECT_ATTEMPTS := 40
 const FREE_START := 4.0  # squares round the start without trees
 
 var _recipe: Dictionary
@@ -21,6 +22,7 @@ var _seed: int = 1
 var _grounds: Dictionary[Vector2i, PackedByteArray] = {}
 var _covers: Dictionary[Vector2i, PackedByteArray] = {}
 var _ponds: Dictionary[Vector2i, PackedVector3Array] = {}  # circles: x, y and radius
+var _objects: Dictionary[Vector2i, Dictionary] = {}
 var _groves := FastNoiseLite.new()
 var _flowers := FastNoiseLite.new()
 var _shore := FastNoiseLite.new()
@@ -34,6 +36,7 @@ func begin(new_seed: int) -> void:
 	_grounds.clear()
 	_covers.clear()
 	_ponds.clear()
+	_objects.clear()
 	_last_block = Vector2i(1 << 30, 0)
 	for noise: FastNoiseLite in [_groves, _flowers, _shore]:
 		noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
@@ -106,7 +109,7 @@ func _ground_code(column: int, row: int) -> int:
 
 
 func _read(data: Dictionary) -> void:
-	for part: String in ["paths", "ponds", "groves", "trees", "small"]:
+	for part: String in ["paths", "ponds", "groves", "trees", "small", "objects"]:
 		if not data.get(part) is Dictionary:
 			errors.append("the recipe has no \"%s\"" % part)
 	if not errors.is_empty():
@@ -280,6 +283,64 @@ func _is_on_crossing(circles: PackedVector3Array) -> bool:
 				if crossing.distance_to(Vector2(circle.x, circle.y)) < circle.z + CROSSING_FREE:
 					return true
 	return false
+
+
+## --- Things that break ---
+
+## At most one thing stands in every cell of a wide grid.
+func object_cell(place: Vector2) -> Vector2i:
+	return Vector2i((place / float(_recipe.objects.apart)).floor())
+
+
+## What stands in this cell: {kind: StringName, place: Vector2}, or nothing. Lanterns stand beside a path when
+## there is one.
+func object_in(cell: Vector2i) -> Dictionary:
+	if not _objects.has(cell):
+		_objects[cell] = _make_object(cell)
+	return _objects[cell]
+
+
+func _make_object(cell: Vector2i) -> Dictionary:
+	var luck := _luck_for("object", cell)
+	if luck.randf() >= float(_recipe.objects.share):
+		return {}
+	var kind := &""
+	var ticket := luck.randf()
+	var shares: Dictionary = _recipe.objects.kinds
+	var total := 0.0
+	for share: float in shares.values():
+		total += share
+	for name: String in shares:
+		ticket -= float(shares[name]) / total
+		if ticket < 0.0:
+			kind = StringName(name)
+			break
+	var apart := int(_recipe.objects.apart)
+	var found := {}
+	for attempt: int in OBJECT_ATTEMPTS:
+		var square := cell * apart + Vector2i(luck.randi_range(1, apart - 2), luck.randi_range(1, apart - 2))
+		if not _is_open(square):
+			continue
+		found = {"kind": kind, "place": Vector2(square) + Vector2(0.5, 0.5)}
+		if kind != &"lantern" or _is_beside_path(square):
+			break
+	return found
+
+
+## Grass where nothing hides what stands there: no tree on it or right in front of it.
+func _is_open(square: Vector2i) -> bool:
+	if _ground_code(square.x, square.y) != GRASS_CODE or Vector2(square - start).length() < FREE_START:
+		return false
+	for row: int in range(0, 4):
+		for column: int in range(-1, 2):
+			if _recipe.trees.has(thing_at(square.x + column, square.y + row)):
+				return false
+	return true
+
+
+func _is_beside_path(square: Vector2i) -> bool:
+	return (is_path(square.x - 1, square.y) or is_path(square.x + 1, square.y)
+		or is_path(square.x, square.y - 1) or is_path(square.x, square.y + 1))
 
 
 ## --- What stands on it ---

@@ -93,11 +93,11 @@ func tick(horde: Horde, hero: Vector2, hero_direction: Vector2) -> void:
 	if calm == 1.0 and _carrier >= 0 and seconds >= _next_carrier:  # also when the field is full
 		_next_carrier = seconds + _carrier_every
 		horde.add(_carrier, roundi(_kinds[_carrier].health * health_part()), hero, hero_direction)
-	var hurry := CATCH_UP if horde.count < wave.crowd * calm else 1.0
+	var hurry := CATCH_UP if horde.count - horde.standing < wave.crowd * calm else 1.0
 	_due += wave.per_second * hurry * calm * Horde.TICK
 	while _due >= 1.0:
 		_due -= 1.0
-		if horde.count >= ceiling:
+		if horde.count - horde.standing >= ceiling:
 			waiting = mini(waiting + 1, ceiling)
 			continue
 		var kind := _pick(wave.enemies)

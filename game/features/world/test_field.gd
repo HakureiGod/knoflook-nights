@@ -30,6 +30,7 @@ const HIT_PUSH := 0.9
 @onready var _foe_button: Button = %FoeButton
 @onready var _weapon_button: Button = %WeaponButton
 @onready var _chest_button: Button = %ChestButton
+@onready var _find_button: Button = %FindButton
 @onready var _clock: Label = %Clock
 @onready var _new_night_button: Button = %NewNightButton
 @onready var _minute_button: Button = %MinuteButton
@@ -62,6 +63,10 @@ var _level_healed: int = 1  # health was given for the levels up to this one
 var _health_bar := HealthBar.new(_camera)
 var _flock_warning := FlockWarning.new(_camera)
 var _chests := Chests.new()
+var _breakables: Breakables
+var _finds := Finds.new()
+var _find_view := FindView.new()
+var _finds_tried: int = 0
 var _chest_view := ChestView.new()
 var _pointers := Pointers.new(_camera)
 var _boss: Boss  # null while there is none
@@ -197,6 +202,7 @@ func _build_world() -> void:
 	world.add_child(_horde_view)
 	world.add_child(_clove_view)
 	world.add_child(_chest_view)
+	world.add_child(_find_view)
 	world.add_child(_root_view)
 	world.add_child(_anvil)
 	world.add_child(_root_view.red_spots)
@@ -221,6 +227,9 @@ func _build_world() -> void:
 	world.add_child(_pointers)
 	_horde.hurt.connect(numbers.add)
 	_horde.died.connect(func(place: Vector2, kind: int) -> void:
+		if kinds[kind].stands():
+			_break(place, kind)
+			return
 		_killed += 1
 		if not kinds[kind].is_boss:
 			_bursts.add_dead(place, kind)
@@ -245,6 +254,7 @@ func _move_horde(delta: float) -> void:
 		_tick_time -= Horde.TICK
 		if _waves != null:
 			_waves.tick(_horde, _hero.place, _hero.heading)
+			_breakables.tick(_horde, _hero.place)
 		_horde.tick(_hero.place, _hero.heading)
 		if _health.left > 0:
 			_arsenal.tick(_horde, _hero.place)
@@ -253,6 +263,7 @@ func _move_horde(delta: float) -> void:
 		_shine()
 		_look_for_boss()
 		_look_for_dawn()
+		_look_for_finds()
 		_look_for_chest()
 		_look_for_anvil()
 		if get_tree().paused:  # a show has begun
@@ -262,6 +273,7 @@ func _move_horde(delta: float) -> void:
 	_horde_view.show_horde(_tick_time / Horde.TICK)
 	_clove_view.show_cloves(_tick_time / Horde.TICK)
 	_chest_view.show_chests()
+	_find_view.show_finds()
 	_flock_warning.follow(_hero.foot())
 	_root_view.show_roots()
 	_point()
@@ -436,6 +448,32 @@ func _gather(worth: int) -> void:
 		_level_up.gather(worth)
 
 
+func _break(place: Vector2, kind: int) -> void:
+	_breakables.has_broken(place)
+	_bursts.add_dead(place, kind)
+	_sounds.play(&"break", randf_range(0.9, 1.15))
+	var find := _finds.roll()
+	if find != &"":
+		_finds.drop(find, _map.nearest_walkable(place))
+	var worth := Breakables.clove_worth(_waves.seconds if _waves != null else 0.0)
+	for spot: Vector2 in Breakables.clove_places(place):
+		_cloves.drop(spot, worth, _hero.place)
+
+
+func _look_for_finds() -> void:
+	if _health.left <= 0:
+		return
+	match _finds.tick(_hero.place, _health.left < _health.most):
+		Finds.FOOD:
+			_health.heal(Finds.FOOD_HEALS)
+			_sounds.play(&"eat")
+			_sounds.buzz(20)
+		Finds.MAGNET:
+			_cloves.call_all()
+			_sounds.play(&"magnet")
+			_sounds.buzz(30)
+
+
 ## Walking over a chest opens it. During a level-up it waits.
 func _look_for_chest() -> void:
 	if not _is_free():
@@ -488,7 +526,7 @@ func _count_frame() -> void:
 		_measure.frame(frame_seconds)
 	if _stats.seconds >= STATS_SECONDS:
 		_stats_label.text = "%.0f fps · %d enemies\nslowest %.0f ms · %d killed\n%s" % [
-			_stats.fps(), _horde.count, _stats.slowest_ms, _killed, _stats.parts_text()]
+			_stats.fps(), _horde.count - _horde.standing, _stats.slowest_ms, _killed, _stats.parts_text()]
 		if _measure.is_running():
 			_stats_label.text += "\n" + _measure.progress()
 		_stats.clear()
@@ -504,6 +542,9 @@ func _set_up_horde_buttons() -> void:
 	_foe_button.pressed.connect(_call_foe)
 	_weapon_button.pressed.connect(_give_weapon)
 	_chest_button.pressed.connect(_drop_chest)
+	_find_button.pressed.connect(func() -> void:
+		_finds.drop([Finds.FOOD, Finds.MAGNET][_finds_tried % 2], _hero.place + Vector2(2.5, 0.0))
+		_finds_tried += 1)
 	_sound_button.pressed.connect(func() -> void:
 		_sounds.is_on = not _sounds.is_on
 		_sound_button.text = "Mute" if _sounds.is_on else "Sound")
@@ -616,9 +657,12 @@ func _start_over() -> void:
 	_fusion_show.stop()
 	_chests = Chests.new(randi())
 	_chest_view.use(_chests)
+	_finds = Finds.new(randi())
+	_find_view.use(_finds)
 	_health = Health.new()
 	_level_healed = 1
 	_map.begin(randi())  # every night another world
+	_breakables = Breakables.new(_map, EnemyKind.load_all())
 	_hero.start_over()
 	_land.start_over(_hero.place)
 	_arsenal.show()

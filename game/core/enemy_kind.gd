@@ -11,7 +11,7 @@ var cloves: int = 1  ## what the clove it drops is worth
 var damage: int = 1  ## to the hero, when it touches them
 var speed: float = 1.0  ## metres per second, on average
 var radius: float = 0.5  ## metres; enemies keep this far apart
-var moves: StringName = &"walk"  ## walk, or for those that fly: cross (straight over) dive (circles and dives) or hover (a boss that is moved by its own rules)
+var moves: StringName = &"walk"  ## walk, or for those that fly: cross (straight over) dive (circles and dives) or hover (a boss that is moved by its own rules); stand is for things that break
 var blocks: bool = false  ## stops thrown things and lines, for those behind it
 var pushed: float = 1.0  ## the part of a push that works on it
 var hops: bool = false  ## moves in hops: ground, jump, fall. Otherwise it slides, using all its pictures in turn
@@ -60,4 +60,9 @@ static func load_all() -> Array[EnemyKind]:
 
 
 func flies() -> bool:
-	return moves != &"walk"
+	return moves != &"walk" and moves != &"stand"
+
+
+## Not an enemy, but a thing that breaks. It doesn't move, hurt or count, and nobody aims at it first.
+func stands() -> bool:
+	return moves == &"stand"

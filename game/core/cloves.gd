@@ -72,6 +72,12 @@ func tick(hero: Vector2, pickup_part: float) -> int:
 	return gained
 
 
+## The magnet: every clove flies to the hero.
+func call_all() -> void:
+	for i: int in count:
+		speed[i] = maxf(speed[i], START_SPEED)
+
+
 func _furthest(hero: Vector2) -> int:
 	var found := 0
 	var most := -1.0

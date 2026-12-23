@@ -28,19 +28,29 @@ func show_weapon(_foot: Vector3, _between: float) -> void:
 	pass
 
 
-## The enemies nearest to the hero and in reach, nearest first.
+## The enemies nearest to the hero and in reach, nearest first. Things that break come after all of them.
 func nearest(horde: Horde, hero: Vector2, wanted: int) -> PackedInt32Array:
 	var found := PackedInt32Array()
 	for number: int in wanted:
 		var closest := -1
 		var least := kind.reach * kind.reach
+		var least_thing := least
+		var thing := -1
 		for i: int in horde.count:
 			var away_x := horde.x[i] - hero.x
 			var away_z := horde.z[i] - hero.y
 			var squared := away_x * away_x + away_z * away_z
-			if squared < least and i not in found:
-				least = squared
-				closest = i
+			if squared >= least or i in found:
+				continue
+			if horde.standing > 0 and horde.stands(i):
+				if squared < least_thing:
+					least_thing = squared
+					thing = i
+				continue
+			least = squared
+			closest = i
+		if closest < 0:
+			closest = thing
 		if closest < 0:
 			break
 		found.append(closest)

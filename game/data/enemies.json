@@ -129,6 +129,48 @@
       "pictures": ["nightmare"],
       "has_fog": true,
       "ready_picture": "nightmare_ready"
+    },
+    {
+      "id": "pumpkin",
+      "share": 0,
+      "health": 14,
+      "cloves": 0,
+      "damage": 0,
+      "speed": 0,
+      "radius": 0.55,
+      "moves": "stand",
+      "pushed": 0,
+      "hops": false,
+      "step_seconds": 1,
+      "pictures": ["pumpkin"]
+    },
+    {
+      "id": "crate",
+      "share": 0,
+      "health": 18,
+      "cloves": 0,
+      "damage": 0,
+      "speed": 0,
+      "radius": 0.55,
+      "moves": "stand",
+      "pushed": 0,
+      "hops": false,
+      "step_seconds": 1,
+      "pictures": ["crate"]
+    },
+    {
+      "id": "lantern",
+      "share": 0,
+      "health": 10,
+      "cloves": 0,
+      "damage": 0,
+      "speed": 0,
+      "radius": 0.4,
+      "moves": "stand",
+      "pushed": 0,
+      "hops": false,
+      "step_seconds": 1,
+      "pictures": ["lantern"]
     }
   ]
 }

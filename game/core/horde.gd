@@ -28,6 +28,8 @@ const SQUARE := 1.6  # at least twice the largest radius
 
 ## The lists can be longer than this; only the first count numbers are real.
 var count: int = 0
+## How many of them are things that only stand there.
+var standing: int = 0
 var replaces_dead: bool = false
 var speed_part: float = 1.0  ## 1 is the normal speed for everyone
 var x := PackedFloat32Array()
@@ -96,6 +98,7 @@ func clear() -> void:
 	_way_finder.forget()
 	speed_part = 1.0
 	count = 0
+	standing = 0
 
 
 ## A new enemy, out of sight; ahead of the hero when they're walking.
@@ -103,6 +106,7 @@ func add(new_kind: int, new_health: int, hero: Vector2, hero_direction: Vector2)
 	if count == x.size():
 		_make_room(count + ROOM_STEP)
 	count += 1
+	standing += int(_kinds[new_kind].stands())
 	_begin(count - 1, new_kind, new_health, hero, hero_direction)
 
 
@@ -135,6 +139,16 @@ func has_kind(wanted: int) -> bool:
 	return found >= 0 and found < count
 
 
+## A thing that breaks, not an enemy.
+func stands(i: int) -> bool:
+	return _kinds[kind[i]].stands()
+
+
+## Whether something at this place is close enough to be on the field.
+func is_near(place: Vector2, hero: Vector2) -> bool:
+	return not _sight.is_left_behind(hero.x - place.x, hero.y - place.y)
+
+
 func blocks(i: int) -> bool:
 	return _kinds[kind[i]].blocks
 
@@ -147,6 +161,7 @@ func take_away(i: int) -> void:
 ## The last enemy takes the empty place in the lists.
 func _remove(i: int) -> void:
 	count -= 1
+	standing -= int(_kinds[kind[i]].stands())
 	for list: PackedFloat32Array in [x, z, old_x, old_z, phase, flash, aim_x, aim_z, timer, _push_x, _push_z]:
 		list[i] = list[count]
 	for list: PackedInt32Array in [kind, health, mood, _hurt_again, bored_again, burnt_again, bitten_again]:
@@ -297,7 +312,7 @@ func _sort_into_squares(hero: Vector2) -> void:
 		var column := int((x[i] - left) / SQUARE)
 		var row := int((z[i] - back) / SQUARE)
 		# Those that fly keep out of the way of nobody. The outer squares stay empty, so looking at neighbours never leaves the grid.
-		if _kinds[kind[i]].flies() or column < 1 or row < 1 or column >= GRID - 1 or row >= GRID - 1:
+		if _kinds[kind[i]].flies() or _kinds[kind[i]].stands() or column < 1 or row < 1 or column >= GRID - 1 or row >= GRID - 1:
 			_square[i] = -1
 			continue
 		var square := row * GRID + column
@@ -360,6 +375,10 @@ func _move(hero: Vector2, hero_direction: Vector2) -> void:
 			continue
 		var to_x := hero.x - from_x
 		var to_z := hero.y - from_z
+		if my_kind.stands():
+			if _sight.is_left_behind(to_x, to_z):
+				gone.append(i)
+			continue
 		if my_kind.is_boss:
 			_move_boss(i, my_kind, Vector2(to_x, to_z))
 			continue
