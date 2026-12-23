@@ -125,5 +125,16 @@ def main():
     tone(whip, 0, 0.1, note(26), 0.5, to_pitch=note(14), attack=0.001)
     save("whip", whip, 0.24)
 
+    block = silence(0.2)  # dull: it didn't get through
+    tone(block, 0, 0.18, note(-8), 1.0, to_pitch=note(-14), attack=0.001, shape="bell")
+    hiss(block, 0, 0.04, 0.5, 0.5, 0.8)
+    save("block", block, 0.3)
+
+    squeak = silence(0.5)  # three little cries, the last one highest
+    for start, step in ((0.0, 33), (0.12, 35), (0.24, 38)):
+        tone(squeak, start, 0.1, note(step), 1.0, to_pitch=note(step - 5), attack=0.006)
+        tone(squeak, start, 0.08, note(step + 7), 0.35, to_pitch=note(step + 1), attack=0.006)
+    save("squeak", squeak, 0.3)
+
 
 main()

@@ -11,9 +11,18 @@ var cloves: int = 1  ## what the clove it drops is worth
 var damage: int = 1  ## to the hero, when it touches them
 var speed: float = 1.0  ## metres per second, on average
 var radius: float = 0.5  ## metres; enemies keep this far apart
+var moves: StringName = &"walk"  ## walk, or for those that fly: cross (straight over) or dive (circles and dives)
+var blocks: bool = false  ## stops thrown things and lines, for those behind it
+var pushed: float = 1.0  ## the part of a push that works on it
 var hops: bool = false  ## moves in hops: ground, jump, fall. Otherwise it slides, using all its pictures in turn
 var step_seconds: float = 1.0  ## how long one hop or one round of pictures takes
 var pictures: Array[StringName] = []
+var ready_picture: StringName = &""  ## shown just before it dives
+
+
+## The number of the kind with this name, or -1.
+static func find(kinds: Array[EnemyKind], wanted: StringName) -> int:
+	return kinds.find_custom(func(kind: EnemyKind) -> bool: return kind.id == wanted)
 
 
 static func load_all() -> Array[EnemyKind]:
@@ -28,9 +37,17 @@ static func load_all() -> Array[EnemyKind]:
 		kind.damage = int(entry.damage)
 		kind.speed = entry.speed
 		kind.radius = entry.radius
+		kind.moves = StringName(entry.get("moves", "walk"))
+		kind.blocks = entry.get("blocks", false)
+		kind.pushed = entry.get("pushed", 1.0)
+		kind.ready_picture = StringName(entry.get("ready_picture", ""))
 		kind.hops = entry.hops
 		kind.step_seconds = entry.step_seconds
 		for picture: String in entry.pictures:
 			kind.pictures.append(StringName(picture))
 		kinds.append(kind)
 	return kinds
+
+
+func flies() -> bool:
+	return moves != &"walk"

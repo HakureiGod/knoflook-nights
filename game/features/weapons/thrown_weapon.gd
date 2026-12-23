@@ -68,12 +68,16 @@ func _throw(horde: Horde, hero: Vector2, number: int) -> void:
 	if found.is_empty() or _flying.size() >= MOST:
 		return
 	var target := found[found.size() - 1]
+	var blocker := Strikes.blocker(horde, hero, Vector2(horde.x[target], horde.z[target]))
+	if blocker >= 0:
+		target = blocker
 	var place := Vector2(horde.x[target], horde.z[target])
 	var flight := FLIGHT + FLIGHT_PER_METRE * place.distance_to(hero)
 	# Where it will be by then, if it goes on like in its last tick.
 	var step := place - Vector2(horde.old_x[target], horde.old_z[target])
 	var ahead := (step * Horde.TICKS_PER_SECOND * flight).limit_length(minf(1.0, place.distance_to(hero)))
-	_flying.append({"from": hero, "to": place + ahead * 0.5, "age": 0.0, "flight": flight, "has_landed": false})
+	_flying.append({"from": hero, "to": place + ahead * 0.5, "age": 0.0, "flight": flight, "has_landed": false,
+		"is_blocked": blocker >= 0})
 
 
 func _fly(horde: Horde, hero: Vector2) -> void:
@@ -83,5 +87,5 @@ func _fly(horde: Horde, hero: Vector2) -> void:
 			one.has_landed = true
 			horde.hurt_at(one.to, kind, hero)
 			landed.emit(one.to)
-			struck.emit(&"land")
+			struck.emit(&"block" if one.is_blocked else &"land")
 	_flying = _flying.filter(func(one: Dictionary) -> bool: return one.age < one.flight + STUCK)

@@ -40,7 +40,7 @@ func _is_seen(camera: FieldCamera, pixels: Vector2i, foot: Vector3) -> bool:
 	var view := camera.transform.affine_inverse() * foot
 	var at := Vector2(view.x, view.y) * FieldCamera.PIXELS_PER_METRE * FieldCamera.DISTANCE / -view.z
 	var half := Vector2(pixels) / 2.0
-	return absf(at.x) < half.x and at.y < half.y and at.y + 21.0 > -half.y
+	return absf(at.x) < half.x and at.y < half.y and at.y + 45.0 > -half.y
 
 
 func test_the_horde_arrives_and_keeps_apart() -> void:

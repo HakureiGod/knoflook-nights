@@ -37,6 +37,10 @@ var kind := PackedInt32Array()
 var phase := PackedFloat32Array()  ## 0 to 1 through a hop, or a round of pictures
 var health := PackedInt32Array()
 var flash := PackedFloat32Array()  ## seconds left of being white after a hit
+var aim_x := PackedFloat32Array()  ## where those that fly are heading
+var aim_z := PackedFloat32Array()
+var mood := PackedInt32Array()  ## what a diving bat is doing: see Flight
+var timer := PackedFloat32Array()  ## seconds until it does something else
 
 var _kinds: Array[EnemyKind]
 var _map: GroundMap
@@ -52,12 +56,14 @@ var _odd_turn: int = 0
 var _ticks: int = 0
 var _hurt_again := PackedInt32Array()  # the tick from which the cloud can hurt it again
 var _hero_direction := Vector2.ZERO
+var _flight: Flight
 
 
 func _init(kinds: Array[EnemyKind], map: GroundMap, luck_seed: int) -> void:
 	_kinds = kinds
 	_map = map
 	_luck.seed = luck_seed
+	_flight = Flight.new(_sight, _luck)
 	_first.resize(GRID * GRID)
 	for row: int in map.rows:
 		for column: int in map.columns:
@@ -97,18 +103,39 @@ func add(new_kind: int, new_health: int, hero: Vector2, hero_direction: Vector2)
 
 
 func _make_room(room: int) -> void:
-	for list: PackedFloat32Array in [x, z, old_x, old_z, phase, flash, _push_x, _push_z]:
+	for list: PackedFloat32Array in [x, z, old_x, old_z, phase, flash, aim_x, aim_z, timer, _push_x, _push_z]:
 		list.resize(room)
-	for list: PackedInt32Array in [kind, health, _hurt_again, _next, _square]:
+	for list: PackedInt32Array in [kind, health, mood, _hurt_again, _next, _square]:
 		list.resize(room)
+
+
+## A new enemy at this place, flying this way.
+func add_flying(new_kind: int, new_health: int, place: Vector2, way: Vector2) -> void:
+	add(new_kind, new_health, place, Vector2.ZERO)
+	var i := count - 1
+	x[i] = place.x
+	z[i] = place.y
+	old_x[i] = place.x
+	old_z[i] = place.y
+	aim_x[i] = way.x
+	aim_z[i] = way.y
+
+
+## How far from the hero the ground is just out of sight, in this direction.
+func out_of_sight(way: Vector2) -> float:
+	return _sight.edge(way)
+
+
+func blocks(i: int) -> bool:
+	return _kinds[kind[i]].blocks
 
 
 ## The last enemy takes the empty place in the lists.
 func _remove(i: int) -> void:
 	count -= 1
-	for list: PackedFloat32Array in [x, z, old_x, old_z, phase, flash, _push_x, _push_z]:
+	for list: PackedFloat32Array in [x, z, old_x, old_z, phase, flash, aim_x, aim_z, timer, _push_x, _push_z]:
 		list[i] = list[count]
-	for list: PackedInt32Array in [kind, health, _hurt_again]:
+	for list: PackedInt32Array in [kind, health, mood, _hurt_again]:
 		list[i] = list[count]
 
 
@@ -163,7 +190,7 @@ func hurt_one(i: int, hero: Vector2, weapon: WeaponKind) -> void:
 			_remove(i)
 		return
 	flash[i] = FLASH_SECONDS
-	var push := away.normalized() * weapon.knockback * (1.0 - PUSH_KEPT)
+	var push := away.normalized() * weapon.knockback * (1.0 - PUSH_KEPT) * _kinds[kind[i]].pushed
 	_push_x[i] += push.x
 	_push_z[i] += push.y
 
@@ -189,7 +216,7 @@ func push_back(from: Vector2, reach: float, metres: float) -> void:
 	for i: int in count:
 		var away := Vector2(x[i], z[i]) - from
 		if away.length() < reach:
-			var push := away.normalized() * metres * (1.0 - PUSH_KEPT)
+			var push := away.normalized() * metres * (1.0 - PUSH_KEPT) * _kinds[kind[i]].pushed
 			_push_x[i] += push.x
 			_push_z[i] += push.y
 
@@ -202,6 +229,8 @@ func _begin(i: int, new_kind: int, new_health: int, hero: Vector2, hero_directio
 	_hurt_again[i] = 0
 	_push_x[i] = 0.0
 	_push_z[i] = 0.0
+	mood[i] = Flight.CIRCLE
+	timer[i] = _luck.randf_range(1.0, 3.0)
 	_appear(i, hero, hero_direction)
 
 
@@ -212,8 +241,8 @@ func _sort_into_squares(hero: Vector2) -> void:
 	for i: int in count:
 		var column := int((x[i] - left) / SQUARE)
 		var row := int((z[i] - back) / SQUARE)
-		# The outer squares stay empty, so looking at neighbours never leaves the grid.
-		if column < 1 or row < 1 or column >= GRID - 1 or row >= GRID - 1:
+		# Those that fly keep out of the way of nobody. The outer squares stay empty, so looking at neighbours never leaves the grid.
+		if _kinds[kind[i]].flies() or column < 1 or row < 1 or column >= GRID - 1 or row >= GRID - 1:
 			_square[i] = -1
 			continue
 		var square := row * GRID + column
@@ -262,6 +291,7 @@ func _keep_apart() -> void:
 
 
 func _move(hero: Vector2, hero_direction: Vector2) -> void:
+	var gone := PackedInt32Array()
 	for i: int in count:
 		var my_kind := _kinds[kind[i]]
 		var from_x := x[i]
@@ -270,6 +300,9 @@ func _move(hero: Vector2, hero_direction: Vector2) -> void:
 		old_z[i] = from_z
 		if flash[i] > 0.0:
 			flash[i] -= TICK
+		if my_kind.moves == &"cross" and _flight.is_over(self, i, hero):
+			gone.append(i)
+			continue
 		var to_x := hero.x - from_x
 		var to_z := hero.y - from_z
 		if _sight.is_left_behind(to_x, to_z):
@@ -279,6 +312,13 @@ func _move(hero: Vector2, hero_direction: Vector2) -> void:
 		if now >= 1.0:
 			now -= 1.0
 		phase[i] = now
+		if my_kind.flies():
+			var flown := _flight.step(self, i, my_kind, hero)
+			x[i] = from_x + flown.x + _push_x[i]
+			z[i] = from_z + flown.y + _push_z[i]
+			_push_x[i] *= PUSH_KEPT
+			_push_z[i] *= PUSH_KEPT
+			continue
 
 		var speed := my_kind.speed * speed_part
 		if my_kind.hops:
@@ -310,6 +350,12 @@ func _move(hero: Vector2, hero_direction: Vector2) -> void:
 		if _wet_at(x[i], z[i]):  # asked of the stored numbers: they are rounded a little
 			x[i] = from_x
 			z[i] = from_z
+	_remove_gone(gone)
+
+
+func _remove_gone(gone: PackedInt32Array) -> void:
+	for number: int in range(gone.size() - 1, -1, -1):  # backwards: the last enemy takes the empty place
+		_remove(gone[number])
 
 
 func _wet_at(at_x: float, at_z: float) -> bool:

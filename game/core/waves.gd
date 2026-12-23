@@ -16,6 +16,7 @@ class Wave:
 	var speed: float  ## times the enemy's own speed
 	var enemies := PackedInt32Array()  ## per kind: how many of these for every one of the others
 
+var flocks: Flocks
 var seconds: float = 0.0
 var ceiling: int = 0
 var waiting: int = 0  ## how many didn't fit
@@ -43,6 +44,7 @@ func _init(data: Dictionary, kinds: Array[EnemyKind], luck_seed: int = 1) -> voi
 	_endless_health = data.endless.health
 	_endless_speed = data.endless.speed
 	_most_speed = data.endless.most_speed
+	flocks = Flocks.new(data.get("flocks", []), kinds, luck_seed)
 	for entry: Dictionary in data.waves:
 		waves.append(_read_wave(entry))
 
@@ -52,6 +54,7 @@ func tick(horde: Horde, hero: Vector2, hero_direction: Vector2) -> void:
 	seconds += Horde.TICK
 	var wave := now()
 	horde.speed_part = speed_part()
+	flocks.tick(horde, hero, self)
 	var hurry := CATCH_UP if horde.count < wave.crowd else 1.0
 	_due += wave.per_second * hurry * Horde.TICK
 	while _due >= 1.0:

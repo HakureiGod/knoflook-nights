@@ -55,5 +55,7 @@ void fragment() {
 		discard;
 	}
 	float is_outline = 1.0 - step(0.3, max(color.r, max(color.g, color.b)));
-	ALBEDO = mix(mix(lit(color.rgb, foot), color.rgb, glow), vec3(1.0), is_white * (1.0 - is_outline));
+	// Pixels that are a little see-through in the picture shine by themselves, like the eyes in the dark.
+	float shines = max(glow, 1.0 - step(0.9, color.a));
+	ALBEDO = mix(mix(lit(color.rgb, foot), color.rgb, shines), vec3(1.0), is_white * (1.0 - is_outline));
 }

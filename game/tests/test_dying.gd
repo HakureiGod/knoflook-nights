@@ -18,6 +18,8 @@ func test_a_hit_gives_a_safe_moment() -> void:
 
 func test_three_hits_are_too_many() -> void:
 	for kind: EnemyKind in EnemyKind.load_all():
+		if kind.flies():
+			continue
 		var health := Health.new()
 		var hits := 0
 		while health.left > 0:

@@ -4,7 +4,7 @@ extends RefCounted
 
 const SPAWN_ABOVE := 22.0
 const SPAWN_DEPTH := 3.0
-const TALLEST := 2.0  # an enemy just below the screen could still stick up into it this far
+const TALLEST := 3.5  # an enemy just below the screen could still stick up into it this far
 const LEFT_BEHIND := 9.0  # beyond where they appear
 
 var half_view: float = 7.0  ## half the width at the hero
@@ -21,6 +21,19 @@ func is_left_behind(to_x: float, to_z: float) -> bool:
 ## How far to the side is out of sight, for a point this many metres below the hero (above: negative).
 func side_at(below: float) -> float:
 	return half_view * maxf(0.6, 1.0 - below * view_widens) + 1.0
+
+
+## How far away the ground is just out of sight, in this direction.
+func edge(way: Vector2) -> float:
+	var distance := 2.0
+	while distance < 40.0 and is_seen(way * distance):
+		distance += 0.5
+	return distance
+
+
+## at: seen from the hero.
+func is_seen(at: Vector2) -> bool:
+	return absf(at.x) < side_at(at.y) and at.y < spawn_below and at.y > -SPAWN_ABOVE
 
 
 ## A place just out of sight, seen from the hero: beside or below the screen.

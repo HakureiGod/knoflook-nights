@@ -24,6 +24,47 @@
       "hops": false,
       "step_seconds": 0.8,
       "pictures": ["slime_green_a", "slime_green_b"]
+    },
+    {
+      "id": "bat",
+      "share": 0,
+      "health": 5,
+      "cloves": 1,
+      "damage": 17,
+      "speed": 6.5,
+      "radius": 0.35,
+      "moves": "cross",
+      "hops": false,
+      "step_seconds": 0.32,
+      "pictures": ["bat_a", "bat_b", "bat_c", "bat_b"]
+    },
+    {
+      "id": "bat_diver",
+      "share": 0,
+      "health": 8,
+      "cloves": 2,
+      "damage": 17,
+      "speed": 6.0,
+      "radius": 0.35,
+      "moves": "dive",
+      "hops": false,
+      "step_seconds": 0.32,
+      "pictures": ["bat_diver_a", "bat_diver_b", "bat_diver_c", "bat_diver_b"],
+      "ready_picture": "bat_diver_ready"
+    },
+    {
+      "id": "ghoul",
+      "share": 0,
+      "health": 45,
+      "cloves": 10,
+      "damage": 45,
+      "speed": 0.95,
+      "radius": 0.8,
+      "blocks": true,
+      "pushed": 0.25,
+      "hops": false,
+      "step_seconds": 1.1,
+      "pictures": ["ghoul_a", "ghoul_b", "ghoul_c", "ghoul_d"]
     }
   ]
 }

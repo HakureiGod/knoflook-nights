@@ -10,6 +10,7 @@ var _wait: float = 0.0  # seconds until the next throw
 var _age: float = INF  # seconds since the throw began
 var _has_left: bool = true
 var _has_hit: bool = true
+var _is_blocked: bool = false
 var _throws: Array[RodThrow] = []
 var _drawing := Node2D.new()
 
@@ -30,7 +31,7 @@ func tick(horde: Horde, hero: Vector2) -> void:
 		_has_hit = true
 		for one: RodThrow in _throws:
 			Strikes.line(horde, hero, one.end, kind)
-		struck.emit(&"whip")
+		struck.emit(&"block" if _is_blocked else &"whip")
 	if _wait > 0.0 or not _has_hit:
 		return
 	var found := farthest(horde, hero, kind.count)
@@ -83,6 +84,7 @@ func farthest(horde: Horde, hero: Vector2, wanted: int) -> PackedVector2Array:
 
 ## Enemies walk on while the rod goes back: aims at whoever is nearest to the old target now.
 func _aim_again(horde: Horde, hero: Vector2) -> void:
+	_is_blocked = false
 	for one: RodThrow in _throws:
 		var best := one.end
 		var least := FOLLOWS * FOLLOWS
@@ -92,6 +94,10 @@ func _aim_again(horde: Horde, hero: Vector2) -> void:
 			if squared < least and place.distance_to(hero) <= kind.reach:
 				least = squared
 				best = place
+		var blocker := Strikes.blocker(horde, hero, best)
+		if blocker >= 0:
+			_is_blocked = true
+			best = Vector2(horde.x[blocker], horde.z[blocker])
 		one.end = best
 
 

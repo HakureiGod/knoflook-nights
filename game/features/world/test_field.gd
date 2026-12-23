@@ -10,7 +10,6 @@ const NIGHTFALL_SECONDS := 4.0
 const LUCK_SEED := 4242
 const MOST_TICKS := 3  # in one frame; after a hiccup the horde skips the rest instead of racing
 const STATS_SECONDS := 0.5
-const TEST_CROWD := 300
 const HIT_PUSH_REACH := 2.5  # metres; a hit pushes the slimes away, so you can escape
 const HIT_PUSH := 0.9
 
@@ -20,7 +19,7 @@ const HIT_PUSH := 0.9
 @onready var _light_button: Button = %LightButton
 @onready var _back_button: Button = %BackButton
 @onready var _stats_label: Label = %Stats
-@onready var _crowd_button: Button = %CrowdButton
+@onready var _foe_button: Button = %FoeButton
 @onready var _weapon_button: Button = %WeaponButton
 @onready var _clock: Label = %Clock
 @onready var _new_night_button: Button = %NewNightButton
@@ -50,6 +49,8 @@ var _arsenal := Arsenal.new()
 var _health := Health.new()
 var _level_healed: int = 1  # health was given for the levels up to this one
 var _health_bar := HealthBar.new(_camera)
+var _flock_warning := FlockWarning.new(_camera)
+var _foes_called: int = 0
 var _bursts: Bursts
 var _hero_look: int = 0  # the number of the hero's picture in _bursts
 var _killed: int = 0
@@ -131,6 +132,7 @@ func _build_world() -> void:
 	world.add_child(_bursts)
 	world.add_child(_health_bar)
 	world.add_child(numbers)
+	world.add_child(_flock_warning)
 	_horde.hurt.connect(numbers.add)
 	_horde.died.connect(func(place: Vector2, kind: int) -> void:
 		_killed += 1
@@ -160,6 +162,7 @@ func _move_horde(delta: float) -> void:
 	_clock.text = _waves.clock_text() if _waves != null else ""
 	_horde_view.show_horde(_tick_time / Horde.TICK)
 	_clove_view.show_cloves(_tick_time / Horde.TICK)
+	_flock_warning.follow(_hero.foot())
 	_health_bar.show_health(_hero.foot(), _health.part())
 	_arsenal.show_weapons(_hero.foot(), _tick_time / Horde.TICK)
 	var shown := Time.get_ticks_usec()
@@ -212,7 +215,7 @@ func _count_frame() -> void:
 		_measure.stats.add_frame(frame_seconds)
 		_measure.frame(frame_seconds)
 	if _stats.seconds >= STATS_SECONDS:
-		_stats_label.text = "%.0f fps · %d slimes\nslowest %.0f ms · %d killed\n%s" % [
+		_stats_label.text = "%.0f fps · %d enemies\nslowest %.0f ms · %d killed\n%s" % [
 			_stats.fps(), _horde.count, _stats.slowest_ms, _killed, _stats.parts_text()]
 		if _measure.is_running():
 			_stats_label.text += "\n" + _measure.progress()
@@ -226,10 +229,7 @@ func _add_part(part: StringName, milliseconds: float) -> void:
 
 
 func _set_up_horde_buttons() -> void:
-	_crowd_button.text = str(TEST_CROWD)
-	_crowd_button.pressed.connect(func() -> void:
-		_measure.stop()
-		_set_horde_size(TEST_CROWD))
+	_foe_button.pressed.connect(_call_foe)
 	_weapon_button.pressed.connect(_give_weapon)
 	_sound_button.pressed.connect(func() -> void:
 		_sounds.is_on = not _sounds.is_on
@@ -254,6 +254,19 @@ func _set_up_horde_buttons() -> void:
 	_close_button.pressed.connect(_report_panel.hide)
 
 
+## Calls the new enemies in turn: a flock that flies over, one that stays, and a ghoul.
+func _call_foe() -> void:
+	if _waves == null:
+		return
+	if _foes_called % 3 < 2:
+		_waves.flocks.call_flock(_foes_called % 3 == 1)
+	else:
+		var kinds := EnemyKind.load_all()
+		var ghoul := EnemyKind.find(kinds, &"ghoul")
+		_horde.add(ghoul, roundi(kinds[ghoul].health * _waves.health_part()), _hero.place, _hero.heading)
+	_foes_called += 1
+
+
 ## The next weapon the hero doesn't have yet, to try it right away.
 func _give_weapon() -> void:
 	for kind: WeaponKind in WeaponKind.load_all():
@@ -267,10 +280,14 @@ func _begin_night() -> void:
 	_measure.stop()
 	_start_over()
 	_waves = Waves.from_file(WAVES, EnemyKind.load_all(), randi())
+	_waves.flocks.coming.connect(func(way: Vector2) -> void:
+		_flock_warning.warn(way)
+		_sounds.play(&"squeak", randf_range(0.95, 1.05)))
 
 
 func _start_over() -> void:
 	_night_end.stop()
+	_flock_warning.clear()
 	_health = Health.new()
 	_level_healed = 1
 	_hero.start_over()

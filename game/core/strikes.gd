@@ -23,6 +23,22 @@ static func fan(horde: Horde, hero: Vector2, direction: float, weapon: WeaponKin
 	return hits
 
 
+## Who stops something on its way from the hero to this place: the nearest that blocks, or -1.
+static func blocker(horde: Horde, hero: Vector2, to: Vector2) -> int:
+	var found := -1
+	var least := INF
+	for i: int in horde.count:
+		if not horde.blocks(i):
+			continue
+		var place := Vector2(horde.x[i], horde.z[i])
+		var on_line := Geometry2D.get_closest_point_to_segment(place, hero, to)
+		var distance := place.distance_to(hero)
+		if place.distance_to(on_line) < horde.radius_of(i) and distance < least:
+			least = distance
+			found = i
+	return found
+
+
 ## Everyone on the way from the hero to this place, up to weapon.width metres beside it.
 static func line(horde: Horde, hero: Vector2, to: Vector2, weapon: WeaponKind) -> int:
 	var hits := 0
