@@ -35,7 +35,7 @@
       "radius": 0.35,
       "moves": "cross",
       "hops": false,
-      "step_seconds": 0.32,
+      "step_seconds": 0.4,
       "pictures": ["bat_a", "bat_b", "bat_c", "bat_b"]
     },
     {
@@ -48,7 +48,7 @@
       "radius": 0.35,
       "moves": "dive",
       "hops": false,
-      "step_seconds": 0.32,
+      "step_seconds": 0.4,
       "pictures": ["bat_diver_a", "bat_diver_b", "bat_diver_c", "bat_diver_b"],
       "ready_picture": "bat_diver_ready"
     },

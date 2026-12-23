@@ -38,7 +38,7 @@ static func main_colours(image: Image) -> Array[Color]:
 	for y: int in image.get_height():
 		for x: int in image.get_width():
 			var colour := image.get_pixel(x, y)
-			if colour.a > 0.5 and colour.v > 0.3:
+			if colour.a > 0.5 and colour.v > 0.2:
 				counts[colour] = counts.get(colour, 0) + 1
 	var colours: Array[Color] = []
 	colours.assign(counts.keys())

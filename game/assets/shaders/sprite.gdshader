@@ -5,7 +5,8 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 // Each one is placed on whole game pixels, so its own pixels stay square. The whole picture has the
 // distance of its foot: whoever stands further back is drawn behind, without sorting.
 // INSTANCE_CUSTOM: where the picture is in the sheet, in pixels (x, y, width, height). With FLASH added
-// to the width it is drawn white, except for its outline, for enemies that are hit.
+// to the width it is drawn white, except for its outline, for enemies that are hit. With FLASH added to
+// the height it keeps its own colour in the dark, for small dark ones you have to see coming.
 
 #include "res://assets/shaders/night.gdshaderinc"
 
@@ -16,6 +17,7 @@ uniform float glow : hint_range(0.0, 1.0) = 0.0;  // how much of its own colour 
 
 const float PIXELS_PER_METRE = 16.0;
 const float FLASH = 1024.0;
+const float CLEAR = 1.0;  // how much of its own colour that is
 const float TALL = 24.0;  // only pictures this high can hide the hero
 const float HERO_MIDDLE = 10.0;  // pixels above the hero's feet
 const float SEE_THROUGH = 21.0;  // round hole in front of the hero, in pixels
@@ -23,12 +25,15 @@ const float SEE_THROUGH = 21.0;  // round hole in front of the hero, in pixels
 varying flat vec3 foot;
 varying flat float hides_hero;
 varying flat float is_white;
+varying flat float is_clear;
 varying vec2 from_hero;
 
 void vertex() {
 	vec2 size = INSTANCE_CUSTOM.zw;
 	is_white = step(FLASH, size.x);
 	size.x -= is_white * FLASH;
+	is_clear = step(FLASH, size.y);
+	size.y -= is_clear * FLASH;
 	foot = MODEL_MATRIX[3].xyz;
 	vec4 clip = PROJECTION_MATRIX * VIEW_MATRIX * vec4(foot, 1.0);
 	vec4 hero_clip = PROJECTION_MATRIX * VIEW_MATRIX * vec4(hero_position, 1.0);
@@ -56,6 +61,6 @@ void fragment() {
 	}
 	float is_outline = 1.0 - step(0.3, max(color.r, max(color.g, color.b)));
 	// Pixels that are a little see-through in the picture shine by themselves, like the eyes in the dark.
-	float shines = max(glow, 1.0 - step(0.9, color.a));
+	float shines = max(max(glow, is_clear * CLEAR), 1.0 - step(0.9, color.a));
 	ALBEDO = mix(mix(lit(color.rgb, foot), color.rgb, shines), vec3(1.0), is_white * (1.0 - is_outline));
 }

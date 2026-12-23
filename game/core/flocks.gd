@@ -9,7 +9,7 @@ const WARNING_SECONDS := 1.4
 const CROSSING := &"bat"
 const STAYING := &"bat_diver"
 const UNEVEN := 0.2  # flocks come this part earlier or later
-const LOOSE := 1.7  # metres between bats
+const LOOSE := 2.3  # metres between bats
 const ASIDE := 1.0  # metres the flock can miss the hero by
 
 var _lines: Array = []

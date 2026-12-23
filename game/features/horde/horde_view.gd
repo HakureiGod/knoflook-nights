@@ -5,7 +5,7 @@ extends SpriteBatch
 const ART := "res://assets/art/enemies/"
 const FLOATS := 16  # per enemy: 12 for its place, 4 for its picture
 const HOP_HEIGHT := 0.9
-const FLY_HEIGHT := 0.6
+const FLY_HEIGHT := 0.2
 const FLAP_HEIGHT := 0.15
 const FLOAT_HEIGHT := 0.12
 
@@ -37,7 +37,10 @@ func _init(horde: Horde, kinds: Array[EnemyKind], room: int) -> void:
 		_first_picture.append(_pictures.size())
 		_picture_count.append(kind.pictures.size())
 		for picture: StringName in kind.pictures:
-			_pictures.append(_sheet.shader_place(picture))
+			var place := _sheet.shader_place(picture)
+			if kind.flies():
+				place.a += SpriteSheet.FLASH  # clear in the dark: they come fast
+			_pictures.append(place)
 	_numbers.resize(room * FLOATS)
 	for i: int in room:  # no turning or scaling; that never changes
 		_numbers[i * FLOATS] = 1.0
@@ -74,6 +77,7 @@ func show_horde(between: float) -> void:
 		var place := _pictures[_first_picture[kind] + picture]
 		if moods[i] == Flight.READY:
 			place = _ready[kind]
+			place.a += SpriteSheet.FLASH
 		_numbers[at + 3] = old_x[i] + (x[i] - old_x[i]) * between
 		_numbers[at + 7] = height
 		_numbers[at + 11] = old_z[i] + (z[i] - old_z[i]) * between
