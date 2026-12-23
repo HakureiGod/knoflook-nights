@@ -15,6 +15,7 @@ var moves: StringName = &"walk"  ## walk, or for those that fly: cross (straight
 var blocks: bool = false  ## stops thrown things and lines, for those behind it
 var pushed: float = 1.0  ## the part of a push that works on it
 var hops: bool = false  ## moves in hops: ground, jump, fall. Otherwise it slides, using all its pictures in turn
+var floats: bool = false  ## drifts a little up and down, just above the ground
 var step_seconds: float = 1.0  ## how long one hop or one round of pictures takes
 var pictures: Array[StringName] = []
 var ready_picture: StringName = &""  ## shown just before it dives
@@ -42,6 +43,7 @@ static func load_all() -> Array[EnemyKind]:
 		kind.pushed = entry.get("pushed", 1.0)
 		kind.ready_picture = StringName(entry.get("ready_picture", ""))
 		kind.hops = entry.hops
+		kind.floats = entry.get("floats", false)
 		kind.step_seconds = entry.step_seconds
 		for picture: String in entry.pictures:
 			kind.pictures.append(StringName(picture))

@@ -7,11 +7,13 @@ const FLOATS := 16  # per enemy: 12 for its place, 4 for its picture
 const HOP_HEIGHT := 0.9
 const FLY_HEIGHT := 0.6
 const FLAP_HEIGHT := 0.15
+const FLOAT_HEIGHT := 0.12
 
 var _horde: Horde
 var _numbers := PackedFloat32Array()
 var _hops: Array[bool] = []
 var _flies: Array[bool] = []
+var _floats: Array[bool] = []
 var _ready: Array[Color] = []  # per kind: its picture just before a dive
 var _first_picture := PackedInt32Array()  # per kind: its first picture in _pictures
 var _picture_count := PackedInt32Array()
@@ -30,6 +32,7 @@ func _init(horde: Horde, kinds: Array[EnemyKind], room: int) -> void:
 	for kind: EnemyKind in kinds:
 		_hops.append(kind.hops)
 		_flies.append(kind.flies())
+		_floats.append(kind.floats)
 		_ready.append(Color() if kind.ready_picture == &"" else _sheet.shader_place(kind.ready_picture))
 		_first_picture.append(_pictures.size())
 		_picture_count.append(kind.pictures.size())
@@ -62,6 +65,8 @@ func show_horde(between: float) -> void:
 			picture = int(phase * _picture_count[kind])
 			if _flies[kind]:
 				height = FLY_HEIGHT + sin(phase * TAU) * FLAP_HEIGHT
+			elif _floats[kind]:
+				height = FLOAT_HEIGHT * (1.0 + sin(phase * TAU))
 		elif phase > Horde.GROUND_PART:
 			var air := (phase - Horde.GROUND_PART) / (1.0 - Horde.GROUND_PART)
 			height = 4.0 * air * (1.0 - air) * HOP_HEIGHT

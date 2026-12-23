@@ -59,12 +59,13 @@
       "cloves": 10,
       "damage": 45,
       "speed": 0.95,
-      "radius": 0.8,
+      "radius": 0.7,
       "blocks": true,
       "pushed": 0.25,
       "hops": false,
-      "step_seconds": 1.1,
-      "pictures": ["ghoul_a", "ghoul_b", "ghoul_c", "ghoul_d"]
+      "step_seconds": 1.8,
+      "floats": true,
+      "pictures": ["ghoul"]
     }
   ]
 }
