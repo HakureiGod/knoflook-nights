@@ -119,3 +119,52 @@ func test_the_show_is_shorter_the_second_time() -> void:
 	check(ended[0] and not show.visible, "and another one ends it")
 	show.free()
 	sounds.free()
+
+
+func test_every_weapon_can_evolve() -> void:
+	var build := Build.new()
+	var evolved: Array[StringName] = []
+	for weapon: StringName in [&"garlic_cloud", &"pickaxe", &"frying_pan", &"fishing_line"]:
+		_complete(build, weapon)
+		build.choose(build.evolution_of(weapon).needs)
+		evolved.append(build.evolve().id)
+	check_equal(evolved, [&"golden_aioli", &"drill_storm", &"dragon_skillet", &"leviathan_lash"] as Array[StringName], "all four")
+	check_equal(build.weapons().size(), 4, "still four slots")
+
+
+func test_the_skillet_leaves_fire_that_goes_out() -> void:
+	var horde := _slimes([Vector2(2.0, 0.0), Vector2(0.0, 9.0)], 100000)
+	var pan := BurningWeapon.new()
+	var kind := Build.new().evolution_of(&"frying_pan")
+	kind.seconds = 100.0  # only one swing
+	pan.use(kind)
+	horde._ticks += 1
+	pan.tick(horde, HERO)
+	var after_swing := horde.health[0]
+	horde.x[1] = HERO.x + 2.0  # someone else walks into it
+	horde.z[1] = HERO.y + 0.5
+	for tick: int in 30 * 5:
+		horde._ticks += 1
+		pan.tick(horde, HERO)
+	var burnt := after_swing - horde.health[0]
+	check(burnt >= 13 * 4 and burnt <= 15 * 7, "it burns about twice a second (%d)" % burnt)
+	check(horde.health[1] < 100000, "whoever walks in burns too")
+	check(pan._fires.is_empty(), "then the fire is out")
+	pan.free()
+
+
+func test_the_monster_bites_everyone_on_its_way_once() -> void:
+	var horde := _slimes([Vector2(7.0, 0.0), Vector2(4.0, 0.6), Vector2(2.0, 0.0), Vector2(0.0, 6.0)], 100000)
+	var line := LeapingWeapon.new()
+	var kind := Build.new().evolution_of(&"fishing_line")
+	kind.count = 1
+	kind.seconds = 100.0
+	line.use(kind)
+	for tick: int in 45:
+		horde._ticks += 1
+		line.tick(horde, HERO)
+	for i: int in 3:
+		var lost := 100000 - horde.health[i]
+		check(lost >= 52 and lost <= 64, "enemy %d is bitten once (%d)" % [i, lost])
+	check_equal(horde.health[3], 100000, "not the one in another direction")
+	line.free()

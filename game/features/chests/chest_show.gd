@@ -218,7 +218,7 @@ func _draw_coins(mouth: Vector2, since: float) -> void:
 		if time < 0.0:
 			continue
 		# Spread by a fixed pattern instead of luck, so every frame agrees on it.
-		var speed := Vector2((fmod(number * 0.618, 1.0) - 0.5) * 760.0, -900.0 - fmod(number * 0.377, 1.0) * 600.0)
+		var speed := Vector2((fmod(number * 0.618, 1.0) - 0.5) * 760.0, -900.0 - fmod(number * 0.7549, 1.0) * 600.0)
 		var at := mouth + speed * time + Vector2(0.0, COIN_GRAVITY * time * time / 2.0)
 		if at.y > size.y + drawn.y:
 			continue

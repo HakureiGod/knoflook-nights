@@ -183,5 +183,19 @@ def main():
         tone(drill, number * 0.03, 0.06, note(-9 + number % 2 * 3), 0.6, attack=0.006, shape="retro")
     save("drill", drill, 0.12)
 
+    fire = silence(0.6)  # a soft whoosh that crackles out
+    hiss(fire, 0, 0.6, 1.0, 0.7, 0.96)
+    luck = random.Random(5)
+    for number in range(9):
+        hiss(fire, 0.1 + luck.random() * 0.4, 0.015, 0.6, 0.1, 0.4)
+    save("fire", fire, 0.26)
+
+    leviathan = silence(0.75)  # the ground breaks, a deep growl, and the bite
+    hiss(leviathan, 0, 0.3, 1.6, 0.6, 0.96)
+    tone(leviathan, 0, 0.6, note(-20), 1.0, to_pitch=note(-13), attack=0.03, shape="retro")
+    tone(leviathan, 0.3, 0.12, note(-4), 0.8, to_pitch=note(-20), attack=0.001)
+    hiss(leviathan, 0.3, 0.05, 1.0, 0.2, 0.6)
+    save("leviathan", leviathan, 0.42)
+
 
 main()

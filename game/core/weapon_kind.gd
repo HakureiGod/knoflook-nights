@@ -18,6 +18,8 @@ var width: float = 0.0  ## of a swing in degrees, or of a line in metres to each
 var count: int = 1  ## how many are thrown or cast at once
 var knockback: float = 0.0  ## metres
 var kills_to_heal: int = 0  ## this many kills give one health back; 0 is never
+var burn_seconds: float = 0.0  ## how long the ground burns after a swing
+var burn_part: float = 0.0  ## the part of the damage the fire does, twice a second
 var evolves_from: StringName = &""  ## the weapon it was, for an evolution
 var needs: StringName = &""  ## the charm that takes
 var levels: Array = []  ## what level 2, 3 and so on add, each with a text for its card
@@ -42,6 +44,8 @@ static func load_all() -> Array[WeaponKind]:
 		weapon.count = int(entry.get("count", 1))
 		weapon.knockback = entry.knockback
 		weapon.kills_to_heal = int(entry.get("kills_to_heal", 0))
+		weapon.burn_seconds = entry.get("burn_seconds", 0.0)
+		weapon.burn_part = entry.get("burn_part", 0.0)
 		weapon.evolves_from = StringName(entry.get("from", ""))
 		weapon.needs = StringName(entry.get("needs", ""))
 		weapon.levels = entry.get("levels", [])
@@ -63,6 +67,8 @@ func at_level(level: int, damage_part: float = 1.0, reach_part: float = 1.0, pac
 	better.attack = attack
 	better.helped_by = helped_by
 	better.kills_to_heal = kills_to_heal
+	better.burn_seconds = burn_seconds
+	better.burn_part = burn_part
 	better.evolves_from = evolves_from
 	better.needs = needs
 	better.splash = splash

@@ -41,6 +41,10 @@ var aim_x := PackedFloat32Array()  ## where those that fly are heading
 var aim_z := PackedFloat32Array()
 var mood := PackedInt32Array()  ## what a diving bat is doing: see Flight
 var timer := PackedFloat32Array()  ## seconds until it does something else
+## The ticks from which these can hurt it again; each has its own list, so they don't get in each other's way.
+var bored_again := PackedInt32Array()  ## for things that circle
+var burnt_again := PackedInt32Array()  ## for fire
+var bitten_again := PackedInt32Array()  ## for a monster that leaps
 
 var _kinds: Array[EnemyKind]
 var _map: GroundMap
@@ -55,7 +59,6 @@ var _push_z := PackedFloat32Array()
 var _odd_turn: int = 0
 var _ticks: int = 0
 var _hurt_again := PackedInt32Array()  # the tick from which the cloud can hurt it again
-var _bored_again := PackedInt32Array()  # the same for things that circle
 var _hero_direction := Vector2.ZERO
 var _flight: Flight
 
@@ -106,7 +109,7 @@ func add(new_kind: int, new_health: int, hero: Vector2, hero_direction: Vector2)
 func _make_room(room: int) -> void:
 	for list: PackedFloat32Array in [x, z, old_x, old_z, phase, flash, aim_x, aim_z, timer, _push_x, _push_z]:
 		list.resize(room)
-	for list: PackedInt32Array in [kind, health, mood, _hurt_again, _bored_again, _next, _square]:
+	for list: PackedInt32Array in [kind, health, mood, _hurt_again, bored_again, burnt_again, bitten_again, _next, _square]:
 		list.resize(room)
 
 
@@ -136,7 +139,7 @@ func _remove(i: int) -> void:
 	count -= 1
 	for list: PackedFloat32Array in [x, z, old_x, old_z, phase, flash, aim_x, aim_z, timer, _push_x, _push_z]:
 		list[i] = list[count]
-	for list: PackedInt32Array in [kind, health, mood, _hurt_again, _bored_again]:
+	for list: PackedInt32Array in [kind, health, mood, _hurt_again, bored_again, burnt_again, bitten_again]:
 		list[i] = list[count]
 
 
@@ -172,18 +175,33 @@ func hurt_round(hero: Vector2, weapon: WeaponKind) -> int:
 
 
 ## Hurts everyone touched by things that keep moving through the horde, each enemy again only after this
-## many ticks. Call it every tick.
-func hurt_along(places: PackedVector2Array, hero: Vector2, weapon: WeaponKind, again: int) -> void:
+## many ticks. from_tick is this attack's own list, such as bored_again. Call it every tick.
+func hurt_along(places: PackedVector2Array, hero: Vector2, weapon: WeaponKind, from_tick: PackedInt32Array,
+		again: int) -> void:
 	var widest := weapon.reach + weapon.splash + SQUARE * 0.5
 	for i: int in range(count - 1, -1, -1):
-		if _ticks < _bored_again[i] or absf(x[i] - hero.x) > widest or absf(z[i] - hero.y) > widest:
+		if _ticks < from_tick[i] or absf(x[i] - hero.x) > widest or absf(z[i] - hero.y) > widest:
 			continue
 		var near := weapon.splash + _kinds[kind[i]].radius
 		for place: Vector2 in places:
 			var away_x := x[i] - place.x
 			var away_z := z[i] - place.y
 			if away_x * away_x + away_z * away_z < near * near:
-				_bored_again[i] = _ticks + again
+				from_tick[i] = _ticks + again
+				hurt_one(i, hero, weapon)
+				break
+
+
+## Hurts everyone standing in these fires, each enemy again after this many ticks. To spread the work, every
+## enemy is looked at in one of three ticks. Call it every tick.
+func hurt_in(fires: Array[Fire], hero: Vector2, weapon: WeaponKind, again: int) -> void:
+	for i: int in range(count - 1, -1, -1):
+		if _ticks < burnt_again[i] or (i + _ticks) % 3 != 0:
+			continue
+		var place := Vector2(x[i], z[i])
+		for fire: Fire in fires:
+			if fire.touches(place, _kinds[kind[i]].radius):
+				burnt_again[i] = _ticks + again
 				hurt_one(i, hero, weapon)
 				break
 
@@ -250,7 +268,9 @@ func _begin(i: int, new_kind: int, new_health: int, hero: Vector2, hero_directio
 	phase[i] = _luck.randf()
 	flash[i] = 0.0
 	_hurt_again[i] = 0
-	_bored_again[i] = 0
+	bored_again[i] = 0
+	burnt_again[i] = 0
+	bitten_again[i] = 0
 	_push_x[i] = 0.0
 	_push_z[i] = 0.0
 	mood[i] = Flight.CIRCLE

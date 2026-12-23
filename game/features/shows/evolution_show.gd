@@ -34,7 +34,7 @@ func _init(sounds: Sounds) -> void:
 		one.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		one.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(one)
-	_name.add_theme_font_size_override("font_size", 68)
+	_name.add_theme_font_size_override("font_size", 56)
 	_name.add_theme_color_override("font_color", GOLD)
 	_text.add_theme_font_size_override("font_size", 34)
 
@@ -139,7 +139,7 @@ func _draw_bits(middle: Vector2, since: float) -> void:
 	if since > 0.9:
 		return
 	for number: int in MOTES:
-		var way := Vector2.from_angle(number * 2.4) * (500.0 + 300.0 * fmod(number * 0.377, 1.0))
+		var way := Vector2.from_angle(number * 2.4) * (500.0 + 300.0 * fmod(number * 0.7549, 1.0))
 		var at := middle + way * since + Vector2(0.0, 700.0 * since * since)
 		_stage.draw_rect(Rect2(at, Vector2.ONE * 12.0), Color(GOLD, 1.0 - since / 0.9))
 

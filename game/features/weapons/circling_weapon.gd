@@ -39,7 +39,7 @@ func tick(horde: Horde, hero: Vector2) -> void:
 	var places := PackedVector2Array()
 	for number: int in mini(kind.count, MOST):
 		places.append(hero + away(number, _turned))
-	horde.hurt_along(places, hero, kind, HURT_AGAIN)
+	horde.hurt_along(places, hero, kind, horde.bored_again, HURT_AGAIN)
 
 
 func show_weapon(foot: Vector3, between: float) -> void:

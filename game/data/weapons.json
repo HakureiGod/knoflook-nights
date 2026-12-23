@@ -113,6 +113,40 @@
       "splash": 0.6,
       "count": 4,
       "knockback": 0.5
+    },
+    {
+      "id": "dragon_skillet",
+      "from": "frying_pan",
+      "needs": "hot_coals",
+      "name": "Dragon Skillet",
+      "text": "Every swing leaves fire",
+      "attack": "burning",
+      "helped_by": ["damage", "reach", "pace"],
+      "damage": 38,
+      "damage_spread": 4,
+      "seconds": 1.0,
+      "reach": 3.4,
+      "width": 170,
+      "count": 2,
+      "knockback": 1.6,
+      "burn_seconds": 3,
+      "burn_part": 0.35
+    },
+    {
+      "id": "leviathan_lash",
+      "from": "fishing_line",
+      "needs": "lucky_lure",
+      "name": "Leviathan Lash",
+      "text": "A monster leaps after the line",
+      "attack": "leaping",
+      "helped_by": ["damage", "reach", "pace"],
+      "damage": 58,
+      "damage_spread": 6,
+      "seconds": 1.2,
+      "reach": 7.5,
+      "splash": 1.0,
+      "count": 2,
+      "knockback": 0.8
     }
   ]
 }

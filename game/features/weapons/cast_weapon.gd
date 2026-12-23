@@ -11,6 +11,7 @@ var _age: float = INF  # seconds since the throw began
 var _has_left: bool = true
 var _has_hit: bool = true
 var _is_blocked: bool = false
+var _can_be_blocked: bool = true
 var _throws: Array[RodThrow] = []
 var _drawing := Node2D.new()
 
@@ -29,9 +30,7 @@ func tick(horde: Horde, hero: Vector2) -> void:
 		struck.emit(&"swing")
 	if not _has_hit and _age >= RodThrow.LANDS:
 		_has_hit = true
-		for one: RodThrow in _throws:
-			Strikes.line(horde, hero, one.end, kind)
-		struck.emit(&"block" if _is_blocked else &"whip")
+		_land(horde, hero)
 	if _wait > 0.0 or not _has_hit:
 		return
 	var found := farthest(horde, hero, kind.count)
@@ -45,6 +44,13 @@ func tick(horde: Horde, hero: Vector2) -> void:
 	_throws.clear()
 	for end: Vector2 in found:
 		_throws.append(RodThrow.new(Vector3(hero.x, 0.0, hero.y), end))
+
+
+## The line is tight.
+func _land(horde: Horde, hero: Vector2) -> void:
+	for one: RodThrow in _throws:
+		Strikes.line(horde, hero, one.end, kind)
+	struck.emit(&"block" if _is_blocked else &"whip")
 
 
 func show_weapon(foot: Vector3, between: float) -> void:
@@ -94,7 +100,7 @@ func _aim_again(horde: Horde, hero: Vector2) -> void:
 			if squared < least and place.distance_to(hero) <= kind.reach:
 				least = squared
 				best = place
-		var blocker := Strikes.blocker(horde, hero, best)
+		var blocker := Strikes.blocker(horde, hero, best) if _can_be_blocked else -1
 		if blocker >= 0:
 			_is_blocked = true
 			best = Vector2(horde.x[blocker], horde.z[blocker])
