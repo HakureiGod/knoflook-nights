@@ -6,12 +6,16 @@ extends Control
 const PLACE := "res://data/places/greenwood.json"
 const WAVES := "res://data/waves/greenwood.json"
 const BOOT_SCENE := "res://features/menus/boot.tscn"
-const NIGHTFALL_SECONDS := 4.0
+const SKY_CATCHES_UP := 1.6  # per second: how fast the light follows the hour
 const LUCK_SEED := 4242
 const MOST_TICKS := 3  # in one frame; after a hiccup the horde skips the rest instead of racing
 const STATS_SECONDS := 0.5
 const HIT_PUSH_REACH := 2.5  # metres; a hit pushes the slimes away, so you can escape
 const BOSS_CHEST := 3  # upgrades
+const LAST_CHEST := 5
+const FALLS_APART := 1.3  # seconds, before the sun comes up over a beaten Nightmare
+const RED_SUN := Color("ff5a3a")
+const GOLDEN_SUN := Color("ffd98a")
 const ANVIL_REACH := 1.5  # metres
 const ANVIL_NEAR := 4.0
 const HIT_PUSH := 0.9
@@ -40,8 +44,8 @@ const HIT_PUSH := 0.9
 var _map: GroundMap
 var _camera := FieldCamera.new()
 var _hero: Hero
-var _darkness: float = 1.0
-var _wanted_darkness: float = 1.0
+var _light: Color
+var _is_day: bool = false  # by the button
 var _horde: Horde
 var _horde_view: HordeView
 var _waves: Waves  # null while there is a test crowd
@@ -58,7 +62,14 @@ var _chests := Chests.new()
 var _chest_view := ChestView.new()
 var _pointers := Pointers.new(_camera)
 var _boss: Boss  # null while there is none
-var _boss_waits: bool = false  # its show begins as soon as nothing else is going on
+var _boss_due: int = -1  # its kind; its show begins as soon as nothing else is going on
+var _sunrise: Sunrise  # null while no light sweeps over the field
+var _sun_view := SunView.new(_camera)
+var _is_dawn: bool = false  # the red light has burnt everyone, for the last fight
+var _has_won: bool = false
+var _dawn_waits: bool = false  # its show begins as soon as nothing else is going on
+var _dawn_show := DawnShow.new(_sounds)
+var _dawn_choice := DawnChoice.new()
 var _boss_show := BossShow.new(_sounds)
 var _boss_bar := BossBar.new()
 var _root_view := RootView.new(_camera)
@@ -101,6 +112,14 @@ func _ready() -> void:
 	add_child(_evolution_show)
 	add_child(_boss_show)
 	_boss_show.finished.connect(_send_boss)
+	add_child(_dawn_show)
+	add_child(_dawn_choice)
+	_dawn_show.finished.connect(func() -> void: _dawn_choice.begin(_level_up.build.gold))
+	_dawn_choice.went_home.connect(func() -> void:
+		_night_end.begin(_waves.clock_text(), _killed, _level_up.build, NightEnd.REACHED_DAWN, 0.0))
+	_dawn_choice.stayed.connect(func() -> void:
+		_waves.is_quiet = false
+		_level_up.go_on())
 	_evolution_show.finished.connect(_chest_show.go_on)
 	%Stats.add_sibling(_evolve_hint)
 	_evolve_hint.add_sibling(_anvil_hint)
@@ -130,7 +149,8 @@ func _ready() -> void:
 	_back_button.pressed.connect(_leave)
 	_screen.resized_world.connect(_fit)
 	_fit(_screen.world_size())
-	NightLight.apply(_darkness)
+	_light = NightLight.sky(0.0)
+	NightLight.apply(_light)
 	_follow_hero()
 	_set_up_horde_buttons()
 	_begin_night()
@@ -138,13 +158,22 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_count_frame()
-	if _darkness != _wanted_darkness:
-		_darkness = move_toward(_darkness, _wanted_darkness, delta / NIGHTFALL_SECONDS)
-		NightLight.apply(_darkness)
+	_light = _light.lerp(_wanted_light(), 1.0 - exp(-delta * SKY_CATCHES_UP))
+	NightLight.apply(_light)
 	if _health.left > 0:
 		_hero.walk(_steering.direction(), delta)
 	_follow_hero()
 	_move_horde(delta)
+
+
+func _wanted_light() -> Color:
+	if _is_day:
+		return Color(Color.WHITE, 0.0)
+	if _has_won:
+		return Color(NightLight.MORNING, NightLight.MORNING_LANTERN)
+	if _is_dawn:  # it can be called early
+		return NightLight.sky(NightLight.RED_AT)
+	return NightLight.sky(_waves.seconds if _waves != null else NightLight.DARK_FROM)
 
 
 func _leave() -> void:
@@ -170,6 +199,8 @@ func _build_world() -> void:
 	world.add_child(_root_view)
 	world.add_child(_anvil)
 	world.add_child(_root_view.red_spots)
+	world.add_child(_sun_view)
+	_sun_view.use(null)
 	world.add_child(_arsenal)
 	_arsenal.struck.connect(func(sound: StringName) -> void: _sounds.play(sound, randf_range(0.9, 1.1)))
 	_arsenal.healed.connect(func(health: int) -> void: _health.heal(health))
@@ -192,7 +223,8 @@ func _build_world() -> void:
 		_killed += 1
 		if not kinds[kind].is_boss:
 			_bursts.add_dead(place, kind)
-		_cloves.drop(place, kinds[kind].cloves, _hero.place)
+		if kinds[kind].cloves > 0:
+			_cloves.drop(place, kinds[kind].cloves, _hero.place)
 		if kinds[kind].has_chest:
 			_chests.drop(_map.nearest_walkable(place))
 		if _boss != null and kind == _boss.kind:
@@ -217,7 +249,9 @@ func _move_horde(delta: float) -> void:
 			_arsenal.tick(_horde, _hero.place)
 			_touch_hero()
 		_gather(_cloves.tick(_hero.place, _level_up.build.boost(&"pickup")))
+		_shine()
 		_look_for_boss()
+		_look_for_dawn()
 		_look_for_chest()
 		_look_for_anvil()
 		if get_tree().paused:  # a show has begun
@@ -258,15 +292,49 @@ func _touch_hero() -> void:
 	_bursts.add_dead(_hero.place, _hero_look)
 	_sounds.play(&"fall")
 	_steering.release()
-	_night_end.begin(_waves.clock_text(), _killed, _level_up.build)
+	_night_end.begin(_waves.clock_text(), _killed, _level_up.build,
+		NightEnd.FELL_AFTER_DAWN if _has_won else NightEnd.HELD_OUT)
+
+
+## Whether a show may begin.
+func _is_free() -> bool:
+	return _health.left > 0 and _sunrise == null and not (_level_up.is_busy() or _chest_show.visible or _boss_show.visible)
 
 
 func _look_for_boss() -> void:
-	if not _boss_waits or _health.left <= 0 or _level_up.is_busy() or _chest_show.visible:
+	if _boss_due < 0 or not _is_free():
 		return
-	_boss_waits = false
+	if _waves.is_last_boss(_boss_due) and not _is_dawn:
+		_is_dawn = true
+		_waves.is_quiet = true
+		_begin_sunrise(RED_SUN)
+		return
 	_level_up.stand_still()
-	_boss_show.begin(EnemyKind.load_all()[_waves.boss_kind()])
+	_boss_show.begin(EnemyKind.load_all()[_boss_due])
+
+
+func _begin_sunrise(colour: Color, wait: float = 0.0) -> void:
+	_sunrise = Sunrise.new(_hero.place.y, wait)
+	_sunrise.burnt.connect(func(place: Vector2, kind: int) -> void:
+		_bursts.add_dead(place, kind)
+		if _boss != null and kind == _boss.kind:
+			_forget_boss())
+	_sun_view.use(_sunrise, colour)
+	_sounds.play(&"burn")
+
+
+func _shine() -> void:
+	if _sunrise != null and _sunrise.tick(_horde):
+		_sunrise = null
+		_sun_view.use(null)
+		_dawn_waits = _has_won
+
+
+func _look_for_dawn() -> void:
+	if _dawn_waits and _is_free():
+		_dawn_waits = false
+		_level_up.stand_still()
+		_dawn_show.begin()
 
 
 ## Standing at the Anvil with two weapons that are ready, it asks whether to fuse them.
@@ -279,7 +347,7 @@ func _look_for_anvil() -> void:
 		_has_declined = false
 	if metres > ANVIL_REACH or _has_declined or not _anvil.has_landed():
 		return
-	if _health.left <= 0 or _level_up.is_busy() or _chest_show.visible or _boss_show.visible:
+	if not _is_free():
 		return
 	var ready := _level_up.build.ready_to_fuse()
 	if ready.is_empty():
@@ -289,13 +357,27 @@ func _look_for_anvil() -> void:
 
 
 func _send_boss() -> void:
-	_boss = Boss.new(_waves.boss_kind())
-	_boss.most_health = _waves.send_boss(_horde, _hero.place)
+	var is_last := _waves.is_last_boss(_boss_due)
+	_boss = _make_nightmare(_boss_due) if is_last else Boss.new(_boss_due)
+	_boss_due = -1
+	_boss.most_health = _waves.send_boss(_boss.kind, _horde, _hero.place)
 	_boss.warned.connect(func() -> void: _sounds.play(&"rumble", randf_range(0.95, 1.05)))
-	_boss.burst.connect(func() -> void: _sounds.play(&"roots", randf_range(0.9, 1.1)))
+	_boss.burst.connect(func() -> void:
+		_sounds.play(&"slam" if is_last else &"roots", randf_range(0.9, 1.1))
+		_sounds.buzz(60 if is_last else 0))
 	_root_view.use(_boss)
-	_boss_bar.begin(EnemyKind.load_all()[_boss.kind].name)
+	_boss_bar.begin("" if is_last else EnemyKind.load_all()[_boss.kind].name)
+	_stats_label.visible = not is_last  # like the name, it would cover the giant face
 	_level_up.go_on()
+
+
+func _make_nightmare(kind: int) -> Nightmare:
+	var kinds := EnemyKind.load_all()
+	var small := EnemyKind.find(kinds, &"nightmare_small")
+	var nightmare := Nightmare.new(kind, small, randi())
+	nightmare.small_health = roundi(kinds[small].health * _waves.health_part())
+	nightmare.spat.connect(func() -> void: _sounds.play(&"spit", randf_range(0.9, 1.1)))
+	return nightmare
 
 
 ## It falls apart, pushes everyone away, and leaves a good chest and the Anvil.
@@ -305,14 +387,20 @@ func _end_boss(place: Vector2) -> void:
 	_health.keep_safe(1.5)
 	_sounds.play(&"boss_falls")
 	_sounds.buzz(200)
-	_chests.drop(_map.nearest_walkable(place + Vector2(-1.4, 0.0)), BOSS_CHEST)
-	if not _anvil.is_there():
+	var is_last := _boss is Nightmare
+	_chests.drop(_map.nearest_walkable(place + Vector2(-1.4, 0.0)), LAST_CHEST if is_last else BOSS_CHEST)
+	if is_last:
+		_has_won = true
+		_health.keep_safe(FALLS_APART + Sunrise.SECONDS + 1.0)
+		_begin_sunrise(GOLDEN_SUN, FALLS_APART)
+	elif not _anvil.is_there():
 		_anvil.put(_map.nearest_walkable(place + Vector2(1.4, 0.0)))
 	_forget_boss()
 
 
 func _forget_boss() -> void:
 	_boss = null
+	_stats_label.show()
 	_root_view.use(null)
 	_boss_bar.hide()
 
@@ -330,6 +418,7 @@ func _point() -> void:
 	if boss >= 0:
 		feared.append(Vector2(_horde.x[boss], _horde.z[boss]))
 		_boss_bar.show_health(_boss.health_part(_horde))
+		_horde_view.boss_height = (_boss as Nightmare).height if _boss is Nightmare else 0.0
 	_pointers.follow(_hero.foot(), wanted, feared)
 
 
@@ -340,7 +429,7 @@ func _gather(worth: int) -> void:
 
 ## Walking over a chest opens it. During a level-up it waits.
 func _look_for_chest() -> void:
-	if _health.left <= 0 or _level_up.is_busy() or _chest_show.visible:
+	if not _is_free():
 		return
 	var chest := _chests.tick(_hero.place)
 	if chest == null:
@@ -429,14 +518,18 @@ func _set_up_horde_buttons() -> void:
 	_close_button.pressed.connect(_report_panel.hide)
 
 
-## Calls the new enemies in turn: the boss, a flock that flies over, one that stays, a ghoul, and a slime king.
+## Calls the new enemies in turn: the boss, a flock that flies over, one that stays, a ghoul, a slime king, and
+## the dawn with the Nightmare.
 func _call_foe() -> void:
 	if _waves == null:
 		return
-	var turn := _foes_called % 5
+	var turn := _foes_called % 6
 	if turn == 0:
 		if _boss == null:
-			_waves.call_boss()
+			_waves.call_boss(0)
+	elif turn == 5:
+		if not _is_dawn:
+			_waves.call_boss(1)
 	elif turn < 3:
 		_waves.flocks.call_flock(turn == 2)
 	else:
@@ -480,7 +573,7 @@ func _begin_night() -> void:
 	_measure.stop()
 	_start_over()
 	_waves = Waves.from_file(WAVES, EnemyKind.load_all(), randi())
-	_waves.boss_due.connect(func() -> void: _boss_waits = true)
+	_waves.boss_due.connect(func(kind: int) -> void: _boss_due = kind)
 	_waves.flocks.coming.connect(func(way: Vector2) -> void:
 		_flock_warning.warn(way)
 		_sounds.play(&"squeak", randf_range(0.95, 1.05)))
@@ -492,7 +585,14 @@ func _start_over() -> void:
 	_chest_show.stop()
 	_evolution_show.stop()
 	_boss_show.stop()
-	_boss_waits = false
+	_boss_due = -1
+	_sunrise = null
+	_sun_view.use(null)
+	_is_dawn = false
+	_has_won = false
+	_dawn_waits = false
+	_dawn_show.stop()
+	_dawn_choice.stop()
 	_forget_boss()
 	_anvil.clear()
 	_has_declined = false
@@ -525,5 +625,5 @@ func _follow_hero() -> void:
 
 
 func _switch_light() -> void:
-	_wanted_darkness = 1.0 - _wanted_darkness
-	_light_button.text = "Day" if _wanted_darkness > 0.5 else "Night"
+	_is_day = not _is_day
+	_light_button.text = "Night" if _is_day else "Day"

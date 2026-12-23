@@ -36,7 +36,7 @@ func show_roots() -> void:
 		return
 	red_spots.queue_redraw()
 	for root: Boss.Root in _boss.roots:
-		if not root.is_up():
+		if not root.is_up() or not root.has_spikes:
 			continue
 		var up := root.age - Boss.Root.WARNING
 		var is_low := up < 0.06 or up > Boss.Root.UP - 0.12
@@ -52,6 +52,8 @@ func _draw_red_spots() -> void:
 	if _boss == null:
 		return
 	for root: Boss.Root in _boss.roots:
+		if root.is_up() and not root.has_spikes:
+			_draw_shock(root)
 		var strength := spot_strength(root.age)
 		if strength <= 0.0:
 			continue
@@ -64,6 +66,15 @@ func _draw_red_spots() -> void:
 		red_spots.draw_circle(Vector2.ZERO, wide, Color(colour, 0.22 * strength))
 		red_spots.draw_circle(Vector2.ZERO, wide * part, Color(colour, lerpf(0.4, 0.75, white) * strength))
 		red_spots.draw_arc(Vector2.ZERO, wide, 0.0, TAU, 24, Color(colour, strength), 1.5)
+
+
+## A ring of dust that runs away from where something huge came down.
+func _draw_shock(root: Boss.Root) -> void:
+	var part := (root.age - Boss.Root.WARNING) / Boss.Root.UP
+	var middle := _camera.unproject_position(Vector3(root.place.x, 0.0, root.place.y)).round()
+	red_spots.draw_set_transform(middle, 0.0, Vector2(1.0, sin(FieldCamera.TILT)))
+	var wide := root.radius * FieldCamera.PIXELS_PER_METRE * (1.0 + 0.7 * ease(part, 0.4))
+	red_spots.draw_arc(Vector2.ZERO, wide, 0.0, TAU, 32, Color(1.0, 0.85, 0.6, 0.8 * (1.0 - part)), 5.0 * (1.0 - part) + 1.0)
 
 
 ## How clearly a spot is there at this age: 0 is not at all.

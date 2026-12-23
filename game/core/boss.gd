@@ -28,6 +28,8 @@ class Root:
 
 	var place: Vector2
 	var radius: float
+	var has_spikes: bool = true  ## otherwise only the ground shakes
+	var pace: float = 1.0  ## below 1 it warns longer
 	var age: float  ## seconds since its red spot appeared; below 0 it's still on its way
 
 	func _init(at: Vector2, size: float, delay: float = 0.0) -> void:
@@ -72,7 +74,7 @@ func tick(horde: Horde, hero: Vector2) -> int:
 	var has_burst := false
 	for root: Root in roots:
 		var was_up := root.is_up()
-		root.age += Horde.TICK
+		root.age += Horde.TICK * (1.0 if was_up else root.pace)
 		has_burst = has_burst or (root.is_up() and not was_up)
 		if root.hurts(hero):
 			damage = DAMAGE

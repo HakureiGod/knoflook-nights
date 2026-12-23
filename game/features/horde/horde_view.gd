@@ -9,11 +9,14 @@ const FLY_HEIGHT := 0.2
 const FLAP_HEIGHT := 0.15
 const FLOAT_HEIGHT := 0.12
 
+var boss_height: float = 0.0  ## metres, for one that hovers
+
 var _horde: Horde
 var _numbers := PackedFloat32Array()
 var _hops: Array[bool] = []
 var _flies: Array[bool] = []
 var _floats: Array[bool] = []
+var _hovers: Array[bool] = []
 var _ready: Array[Color] = []  # per kind: its picture just before a dive
 var _first_picture := PackedInt32Array()  # per kind: its first picture in _pictures
 var _picture_count := PackedInt32Array()
@@ -33,6 +36,7 @@ func _init(horde: Horde, kinds: Array[EnemyKind], room: int) -> void:
 		_hops.append(kind.hops)
 		_flies.append(kind.flies())
 		_floats.append(kind.floats)
+		_hovers.append(kind.moves == &"hover")
 		_ready.append(Color() if kind.ready_picture == &"" else _sheet.shader_place(kind.ready_picture))
 		_first_picture.append(_pictures.size())
 		_picture_count.append(kind.pictures.size())
@@ -66,7 +70,9 @@ func show_horde(between: float) -> void:
 		var picture := 0
 		if not _hops[kind]:
 			picture = int(phase * _picture_count[kind])
-			if _flies[kind]:
+			if _hovers[kind]:
+				height = boss_height
+			elif _flies[kind]:
 				height = FLY_HEIGHT + sin(phase * TAU) * FLAP_HEIGHT
 			elif _floats[kind]:
 				height = FLOAT_HEIGHT * (1.0 + sin(phase * TAU))
@@ -83,7 +89,8 @@ func show_horde(between: float) -> void:
 		_numbers[at + 11] = old_z[i] + (z[i] - old_z[i]) * between
 		_numbers[at + 12] = place.r
 		_numbers[at + 13] = place.g
-		_numbers[at + 14] = place.b if flashes[i] <= 0.0 else place.b + SpriteSheet.FLASH
+		# A giant that turns white with every hit would hurt the eyes.
+		_numbers[at + 14] = place.b if flashes[i] <= 0.0 or _hovers[kind] else place.b + SpriteSheet.FLASH
 		_numbers[at + 15] = place.a
 		at += FLOATS
 	multimesh.visible_instance_count = _horde.count

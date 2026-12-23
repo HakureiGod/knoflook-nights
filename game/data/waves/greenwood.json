@@ -3,7 +3,10 @@
   "ceiling": 300,
   "endless": { "from_minute": 15, "health": 0.25, "speed": 0.03, "most_speed": 1.8 },
   "carrier": {"enemy": "slime_king", "first": 90, "every": 120},
-  "boss": {"enemy": "treant", "at": 480, "calm": 0.35},
+  "bosses": [
+    {"enemy": "treant", "at": 480, "calm": 0.35},
+    {"enemy": "nightmare", "at": 900, "calm": 0}
+  ],
   "flocks": [
     {"minute": 1, "every": 26, "bats": 5, "staying": 0},
     {"minute": 3, "every": 24, "bats": 7, "staying": 0.35},

@@ -96,6 +96,36 @@
       "step_seconds": 1.2,
       "pictures": ["treant_a", "treant_b", "treant_c", "treant_d"],
       "ready_picture": "treant_ready"
+    },
+    {
+      "id": "nightmare_small",
+      "share": 0,
+      "health": 12,
+      "cloves": 0,
+      "damage": 20,
+      "speed": 3.6,
+      "radius": 0.45,
+      "moves": "cross",
+      "hops": false,
+      "step_seconds": 0.35,
+      "pictures": ["nightmare_small_a", "nightmare_small_b"]
+    },
+    {
+      "id": "nightmare",
+      "name": "Nightmare",
+      "share": 0,
+      "health": 125,
+      "cloves": 60,
+      "damage": 0,
+      "speed": 1,
+      "radius": 0.8,
+      "moves": "hover",
+      "pushed": 0,
+      "is_boss": true,
+      "hops": false,
+      "step_seconds": 0.9,
+      "pictures": ["nightmare_a", "nightmare_b", "nightmare_c"],
+      "ready_picture": "nightmare_ready"
     }
   ]
 }

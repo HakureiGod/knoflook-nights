@@ -18,6 +18,8 @@ uniform float glow : hint_range(0.0, 1.0) = 0.0;  // how much of its own colour 
 const float PIXELS_PER_METRE = 16.0;
 const float FLASH = 1024.0;
 const float CLEAR = 1.0;  // how much of its own colour that is
+const float GIANT = 110.0;  // pictures this wide come a little nearer, so a tree does not hide them
+const float GIANT_FORWARD = 1.8;  // less than the hero
 const float TALL = 24.0;  // only pictures this high can hide the hero
 const float HERO_MIDDLE = 10.0;  // pixels above the hero's feet
 const float SEE_THROUGH = 21.0;  // round hole in front of the hero, in pixels
@@ -47,7 +49,7 @@ void vertex() {
 	vec2 at = corner + vec2(UV.x, 1.0 - UV.y) * pixels * up;
 	from_hero = at - hero_clip.xy / hero_clip.w * 0.5 * VIEWPORT_SIZE - vec2(0.0, HERO_MIDDLE) * up;
 	hides_hero = (size.y >= TALL && foot.z > hero_position.z + 0.3) ? 1.0 : 0.0;
-	vec4 nearer = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(foot, 1.0) + vec4(0.0, 0.0, forward, 0.0));
+	vec4 nearer = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(foot, 1.0) + vec4(0.0, 0.0, forward + step(GIANT, size.x) * GIANT_FORWARD, 0.0));
 	POSITION = vec4(at / (0.5 * VIEWPORT_SIZE), nearer.z / nearer.w, 1.0);
 
 	UV = (INSTANCE_CUSTOM.xy + UV * size) / vec2(textureSize(sheet, 0));

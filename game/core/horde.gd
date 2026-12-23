@@ -140,6 +140,11 @@ func blocks(i: int) -> bool:
 	return _kinds[kind[i]].blocks
 
 
+## Gone, without dying.
+func take_away(i: int) -> void:
+	_remove(i)
+
+
 ## The last enemy takes the empty place in the lists.
 func _remove(i: int) -> void:
 	count -= 1
@@ -413,6 +418,8 @@ func _move_boss(i: int, my_kind: EnemyKind, to_hero: Vector2) -> void:
 	if mood[i] == Flight.READY:
 		return
 	phase[i] = fmod(phase[i] + TICK / my_kind.step_seconds, 1.0)
+	if my_kind.moves == &"hover":
+		return
 	var distance := to_hero.length()
 	var step := my_kind.speed * speed_part * TICK
 	var furthest := minf(BOSS_FURTHEST, _sight.edge(-to_hero / maxf(distance, 0.01)) + 1.0)

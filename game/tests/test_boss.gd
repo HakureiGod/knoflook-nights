@@ -24,7 +24,7 @@ func test_it_comes_once_at_its_own_time_and_others_stay_away() -> void:
 	var waves := Waves.from_file("res://data/waves/greenwood.json", _kinds)
 	check(waves.errors.is_empty(), "the file is right")
 	var calls: Array[int] = [0]
-	waves.boss_due.connect(func() -> void: calls[0] += 1)
+	waves.boss_due.connect(func(_kind: int) -> void: calls[0] += 1)
 	waves.seconds = 479.0
 	waves.tick(horde, HERO, Vector2.ZERO)
 	check_equal(calls[0], 0, "not too early")
@@ -32,10 +32,10 @@ func test_it_comes_once_at_its_own_time_and_others_stay_away() -> void:
 		waves.tick(horde, HERO, Vector2.ZERO)
 	check_equal(calls[0], 1, "only once")
 	var before := _come_in(waves, 300)
-	waves.send_boss(horde, HERO)
-	check(waves.boss_is_here(horde), "it is here")
+	waves.send_boss(waves.bosses[0].kind, horde, HERO)
+	check(horde.has_kind(waves.bosses[0].kind), "it is here")
 	horde.count = 1
-	horde.kind[0] = waves.boss_kind()
+	horde.kind[0] = waves.bosses[0].kind
 	for tick: int in 300:
 		waves.tick(horde, HERO, Vector2.ZERO)
 	check(horde.count - 1 < before * 0.6, "fewer others come (%d, was %d)" % [horde.count - 1, before])

@@ -238,5 +238,29 @@ def main():
     tone(sizzle, 0, 0.06, note(2), 0.5, to_pitch=note(-10), attack=0.001)
     save("sizzle", sizzle, 0.16)
 
+    spit = silence(0.6)  # a big mouth breathes out
+    hiss(spit, 0, 0.6, 1.5, 0.5, 0.95)
+    tone(spit, 0, 0.45, note(-20), 0.9, to_pitch=note(-29), attack=0.02, shape="retro")
+    save("spit", spit, 0.4)
+
+    slam = silence(0.9)  # something huge hits the ground
+    tone(slam, 0, 0.5, note(-14), 1.6, to_pitch=note(-34), attack=0.001)
+    hiss(slam, 0, 0.35, 1.7, 0.3, 0.95)
+    hiss(slam, 0.15, 0.7, 0.8, 0.9, 0.98)
+    save("slam", slam, 0.6)
+
+    burn = silence(1.6)  # sunlight sweeps over the field
+    hiss(burn, 0, 1.6, 1.0, 0.92, 0.4, swell=True)
+    for number, steps in enumerate((-12, -5, 0)):
+        tone(burn, 0.1 * number, 1.4, note(steps), 0.35, to_pitch=note(steps + 2), attack=0.4)
+    save("burn", burn, 0.4)
+
+    dawn = silence(2.6)  # the sun is up: a calm, bright climb
+    for number, steps in enumerate((0, 4, 7, 12, 16, 19, 24)):
+        tone(dawn, number * 0.13, 1.7, note(steps), 0.6, attack=0.003, shape="bell")
+    for steps in (-12, -5, 0, 4):
+        tone(dawn, 0.0, 2.5, note(steps), 0.35, attack=0.3)
+    save("dawn", dawn, 0.5)
+
 
 main()

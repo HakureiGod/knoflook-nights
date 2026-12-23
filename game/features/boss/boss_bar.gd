@@ -32,6 +32,7 @@ func _init() -> void:
 
 func begin(boss_name: String) -> void:
 	_name.text = boss_name
+	_name.visible = boss_name != ""
 	_part = 1.0
 	_lost = 1.0
 	show()

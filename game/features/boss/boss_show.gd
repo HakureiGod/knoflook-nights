@@ -7,9 +7,15 @@ const EYES := 0.35  # seconds, like the others
 const RISE := 0.95
 const NAME := 1.25
 const END := 2.6
-const ZOOM := 6.0
-const LIGHT := Color(0.45, 0.75, 0.5, 0.14)
+## How each one looks here: how much enlarged, its eyes (seen from its feet, in art pixels), and its light.
+const LOOKS := {
+	&"treant": {"zoom": 6.0, "eyes": Vector2(6.0, -31.0), "size": Vector2(4.0, 4.0), "eye_colour": Color("ffc446"),
+		"light": Color(0.45, 0.75, 0.5, 0.14)},
+	&"nightmare": {"zoom": 3.5, "eyes": Vector2(30.0, -110.5), "size": Vector2(6.0, 6.0), "eye_colour": Color("ff3b30"),
+		"light": Color(1.0, 0.25, 0.2, 0.16)},
+}
 
+var _look: Dictionary
 var _calm: Texture2D
 var _angry: Texture2D
 var _name := Label.new()
@@ -19,12 +25,13 @@ func _init(sounds: Sounds) -> void:
 	super(sounds)
 	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_name.add_theme_font_size_override("font_size", 96)
+	_name.add_theme_font_size_override("font_size", 80)
 	_name.add_theme_color_override("font_color", Color("ff5a4a"))
 	add_child(_name)
 
 
 func begin(kind: EnemyKind) -> void:
+	_look = LOOKS[kind.id]
 	_calm = load(HordeView.ART + kind.pictures[0] + ".png")
 	_angry = load(HordeView.ART + kind.ready_picture + ".png")
 	_name.text = kind.name
@@ -53,22 +60,23 @@ func _show_moment() -> void:
 
 
 func _draw_stage() -> void:
-	var drawn := _calm.get_size() * ZOOM
+	var zoom: float = _look.zoom
 	var foot := Vector2(size.x / 2.0, size.y * 0.62)
 	if _age < RISE:
 		# Only its eyes: the pixels round them stay black.
 		if _age > EYES:
 			var open := clampf((_age - EYES) / 0.2, 0.0, 1.0)
 			for side: float in [-1.0, 1.0]:
-				var eye := foot + Vector2(side * 6.0 - 0.5, -31.0) * ZOOM
-				var high := 4.0 * ZOOM * open
-				_stage.draw_rect(Rect2(eye - Vector2(2.0 * ZOOM, high / 2.0), Vector2(4.0 * ZOOM, high)), Color("ffc446"))
+				var eye := foot + Vector2(side * _look.eyes.x - 0.5, _look.eyes.y) * zoom
+				var eye_size: Vector2 = _look.size * Vector2(1.0, open) * zoom
+				_stage.draw_rect(Rect2(eye - eye_size / 2.0, eye_size), _look.eye_colour)
 		return
 	var since := _age - RISE
-	_draw_rays(foot - Vector2(0.0, drawn.y * 0.5), 1200.0 * minf(1.0, since / 0.3), LIGHT)
+	var picture := _angry if since < 0.9 else _calm
+	var drawn := picture.get_size() * zoom
+	_draw_rays(foot - Vector2(0.0, drawn.y * 0.5), 1200.0 * minf(1.0, since / 0.3), _look.light)
 	var shake := Vector2(sin(_age * 71.0), sin(_age * 53.0)) * 16.0 * maxf(0.0, 1.0 - since / 0.45)
 	var pop := 1.0 + 0.2 * maxf(0.0, 1.0 - since / 0.2)
-	var picture := _angry if since < 0.9 else _calm
 	var now := drawn * pop
 	_stage.draw_texture_rect(picture, Rect2(foot + shake - Vector2(now.x / 2.0, now.y), now), false)
 	var flash := 1.0 - since / 0.2

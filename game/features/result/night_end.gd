@@ -5,6 +5,9 @@ extends ColorRect
 signal again
 signal left
 
+const HELD_OUT := "You held out for"
+const REACHED_DAWN := "You reached dawn!"
+const FELL_AFTER_DAWN := "You reached dawn\nand held out for"
 const SLOW := 0.25
 const FALL_SECONDS := 0.8  # from dying to the result
 const FADE_SECONDS := 0.2
@@ -31,14 +34,16 @@ func _exit_tree() -> void:
 	stop()
 
 
-func begin(time: String, killed: int, build: Build) -> void:
+## title: above the time. wait: the seconds of slow motion before it.
+func begin(time: String, killed: int, build: Build, title: String = HELD_OUT, wait: float = FALL_SECONDS) -> void:
+	%Title.text = title
 	_time.text = time
 	_numbers.text = "Level %d\n%d killed\n%d gold" % [build.level, killed, build.gold]
 	_fill(_weapons, build.weapons().map(func(kind: WeaponKind) -> StringName: return kind.id), build)
 	_fill(_charms, build.charm_ids(), build)
-	Engine.time_scale = SLOW
+	Engine.time_scale = SLOW if wait > 0.0 else 1.0
 	_show = create_tween().set_ignore_time_scale(true)
-	_show.tween_interval(FALL_SECONDS)
+	_show.tween_interval(wait)
 	_show.tween_callback(_open)
 	_show.tween_property(self, "color:a", DIM, FADE_SECONDS)
 

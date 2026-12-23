@@ -9,8 +9,14 @@ extends RefCounted
 const BOSS_AWAY := 8.0  # metres
 const CATCH_UP := 3.0  # how much faster they come while there are fewer than the wave wants
 
-## It's time for the boss. Answer with send_boss(), after its show.
-signal boss_due
+## It's time for a boss of this kind. Answer with send_boss(), after its show.
+signal boss_due(kind: int)
+
+class BossTime:
+	var kind: int
+	var at: float  ## seconds
+	var calm: float  ## the part of the others that comes while it's there
+	var is_called: bool = false
 
 class Wave:
 	var minute: int
@@ -25,6 +31,8 @@ var seconds: float = 0.0
 var ceiling: int = 0
 var waiting: int = 0  ## how many didn't fit
 var waves: Array[Wave] = []
+var bosses: Array[BossTime] = []
+var is_quiet: bool = false  ## nobody comes, but the clock goes on
 var errors: PackedStringArray = []
 
 var _kinds: Array[EnemyKind]
@@ -32,10 +40,6 @@ var _luck := RandomNumberGenerator.new()
 var _carrier: int = -1  # the kind that brings a chest
 var _next_carrier: float = 0.0  # seconds
 var _carrier_every: float = 0.0
-var _boss: int = -1  # the kind, or -1
-var _boss_at: float = 0.0  # seconds
-var _boss_calm: float = 1.0  # the part of the others that comes while the boss is there
-var _boss_called: bool = false
 var _due: float = 0.0
 var _endless_from: float = 0.0
 var _endless_health: float = 0.0
@@ -61,12 +65,15 @@ func _init(data: Dictionary, kinds: Array[EnemyKind], luck_seed: int = 1) -> voi
 		_carrier_every = data.carrier.every
 		if _carrier < 0:
 			errors.append("carrier: there is no enemy called %s" % data.carrier.enemy)
-	if data.has("boss"):
-		_boss = EnemyKind.find(kinds, StringName(data.boss.enemy))
-		_boss_at = data.boss.at
-		_boss_calm = data.boss.calm
-		if _boss < 0:
-			errors.append("boss: there is no enemy called %s" % data.boss.enemy)
+	for entry: Dictionary in data.get("bosses", []):
+		var boss := BossTime.new()
+		boss.kind = EnemyKind.find(kinds, StringName(entry.enemy))
+		boss.at = entry.at
+		boss.calm = entry.calm
+		if boss.kind < 0:
+			errors.append("bosses: there is no enemy called %s" % entry.enemy)
+		else:
+			bosses.append(boss)
 	flocks = Flocks.new(data.get("flocks", []), kinds, luck_seed)
 	for entry: Dictionary in data.waves:
 		waves.append(_read_wave(entry))
@@ -77,9 +84,10 @@ func tick(horde: Horde, hero: Vector2, hero_direction: Vector2) -> void:
 	seconds += Horde.TICK
 	var wave := now()
 	horde.speed_part = speed_part()
-	if _boss >= 0 and not _boss_called and seconds >= _boss_at:
-		call_boss()
-	var calm := _boss_calm if boss_is_here(horde) else 1.0
+	for number: int in bosses.size():
+		if not bosses[number].is_called and seconds >= bosses[number].at:
+			call_boss(number)
+	var calm := _calm(horde)
 	if calm == 1.0:
 		flocks.tick(horde, hero, self)
 	if calm == 1.0 and _carrier >= 0 and seconds >= _next_carrier:  # also when the field is full
@@ -101,23 +109,29 @@ func tick(horde: Horde, hero: Vector2, hero_direction: Vector2) -> void:
 
 
 ## Now, instead of at its own time.
-func call_boss() -> void:
-	_boss_called = true
-	boss_due.emit()
+func call_boss(number: int) -> void:
+	bosses[number].is_called = true
+	boss_due.emit(bosses[number].kind)
 
 
-func boss_kind() -> int:
-	return _boss
+## Whether this kind is the one that comes at dawn.
+func is_last_boss(kind: int) -> bool:
+	return not bosses.is_empty() and bosses[-1].kind == kind
 
 
-func boss_is_here(horde: Horde) -> bool:
-	return _boss >= 0 and horde.has_kind(_boss)
+## The part of the usual enemies that comes now.
+func _calm(horde: Horde) -> float:
+	var calm := 0.0 if is_quiet else 1.0
+	for boss: BossTime in bosses:
+		if boss.is_called and horde.has_kind(boss.kind):
+			calm = minf(calm, boss.calm)
+	return calm
 
 
 ## The boss stands at the top of the screen, as its show ends. Returns its health.
-func send_boss(horde: Horde, hero: Vector2) -> int:
-	var health := roundi(_kinds[_boss].health * health_part())
-	horde.add_at(_boss, health, hero + Vector2(0.0, -BOSS_AWAY), Vector2.ZERO)
+func send_boss(kind: int, horde: Horde, hero: Vector2) -> int:
+	var health := roundi(_kinds[kind].health * health_part())
+	horde.add_at(kind, health, hero + Vector2(0.0, -BOSS_AWAY), Vector2.ZERO)
 	return health
 
 
