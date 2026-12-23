@@ -108,13 +108,38 @@ func test_fishing_line_hits_all_up_to_the_farthest() -> void:
 	var horde := _horde([2.0, 4.0, 6.0, 9.0, -3.0])
 	var weapon := CastWeapon.new()
 	weapon.use(_kind(&"fishing_line"))
-	for tick: int in 8:
+	for tick: int in ceili(RodThrow.LANDS * Horde.TICKS_PER_SECOND) + 2:
 		weapon.tick(horde, HERO)
 	for i: int in 3:
 		check(horde.health[i] < 1000, "enemy %d is on the way" % i)
 	check_equal(horde.health[3], 1000, "out of reach")
 	check_equal(horde.health[4], 1000, "on the other side")
 	weapon.free()
+
+
+func test_the_float_really_gets_there_and_comes_back() -> void:
+	var foot := Vector3(HERO.x, 0.0, HERO.y)
+	for away: Vector2 in [Vector2(6.0, 0.0), Vector2(-2.0, 0.0), Vector2(0.0, -5.0)]:
+		var throw := RodThrow.new(foot, HERO + away)
+		var highest := 0.0
+		for frame: int in 60:
+			throw.go_on(minf(frame / 60.0, RodThrow.LANDS + 0.02), foot)
+			highest = maxf(highest, throw.float_place().y)
+		var there := Vector2(throw.float_place().x, throw.float_place().z)
+		check(there.distance_to(HERO + away) < 0.05, "it lands at the target")
+		check(highest > 1.0, "through the air")
+		for frame: int in 30:
+			throw.go_on(RodThrow.LANDS + frame / 60.0, foot)
+		check(throw.float_place().distance_to(foot) < 3.0, "reeled in: %s" % throw.float_place().distance_to(foot))
+		check(throw.float_place().is_finite(), "the line never goes wild")
+
+
+func test_a_hiccup_does_not_break_the_line() -> void:
+	var foot := Vector3(HERO.x, 0.0, HERO.y)
+	var throw := RodThrow.new(foot, HERO + Vector2(5.0, 0.0))
+	throw.go_on(0.05, foot)
+	throw.go_on(RodThrow.SECONDS, foot + Vector3.RIGHT)
+	check(throw.float_place().distance_to(foot) < 8.0, "still near")
 
 
 func test_more_lines_go_other_ways() -> void:

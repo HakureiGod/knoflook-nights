@@ -64,21 +64,21 @@
     {
       "id": "fishing_line",
       "name": "Fishing Line",
-      "text": "Whips the farthest enemy, and all in between",
+      "text": "Flung at the farthest enemy, hits all in between",
       "attack": "cast",
       "helped_by": ["damage", "reach", "pace"],
-      "damage": 14,
+      "damage": 11,
       "damage_spread": 2,
-      "seconds": 1.25,
+      "seconds": 1.45,
       "reach": 6.5,
       "width": 0.3,
       "knockback": 0.2,
       "levels": [
-        { "text": "7 more damage", "damage": 7 },
+        { "text": "5 more damage", "damage": 5 },
         { "text": "Hits further beside the line", "width": 0.25 },
         { "text": "One more line", "count": 1 },
-        { "text": "Casts faster", "seconds": -0.35 },
-        { "text": "One more, and 10 more damage", "count": 1, "damage": 10 }
+        { "text": "Casts faster", "seconds": -0.3 },
+        { "text": "One more, and 6 more damage", "count": 1, "damage": 6 }
       ]
     }
   ]
