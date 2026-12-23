@@ -491,7 +491,7 @@ func _bite(number: int) -> void:
 	_sounds.buzz(15)
 	if number < EatShow.BITES:
 		return
-	_hero.jump()
+	_hero.cheer()
 	_health_bar.light_up()
 	_numbers.add_healing(_hero.place, _eaten)
 	_sounds.play(&"heal")

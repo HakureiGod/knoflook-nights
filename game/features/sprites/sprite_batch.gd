@@ -35,6 +35,12 @@ func bring_forward(metres: float) -> void:
 	look.set_shader_parameter("forward", metres)
 
 
+## A green wave that runs up over these pictures: 0 is at their feet, 1 is past their top. Below 0: none.
+func show_heal_wave(part: float) -> void:
+	var look := (multimesh.mesh as QuadMesh).material as ShaderMaterial
+	look.set_shader_parameter("heal_wave", part)
+
+
 ## Lets these pictures keep part of their own colour in the dark: 0 is none, 1 is all of it.
 func let_glow(part: float) -> void:
 	var look := (multimesh.mesh as QuadMesh).material as ShaderMaterial

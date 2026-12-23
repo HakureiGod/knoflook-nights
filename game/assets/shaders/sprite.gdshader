@@ -18,6 +18,12 @@ uniform float forward = 0.0;  // drawn as if this many metres nearer: keeps the 
 uniform float glow : hint_range(0.0, 1.0) = 0.0;  // how much of its own colour stays in the dark
 uniform float fog_anger : hint_range(0.0, 1.0) = 0.0;  // the colour of fog: from purple to red
 
+// A green wave that runs up over the picture itself: 0 is at its feet, 1 is gone past its top. Below 0: none.
+uniform float heal_wave = -1.0;
+
+const float WAVE_WIDE = 9.0;  // pixels, from its light front to the end of its tail
+const vec3 WAVE_FRONT = vec3(0.90, 1.0, 0.76);
+const vec3 WAVE_GREEN = vec3(0.42, 0.88, 0.36);
 const float PIXELS_PER_METRE = 16.0;
 const float FLASH = 1024.0;
 const float CLEAR = 1.0;  // how much of its own colour that is
@@ -89,4 +95,12 @@ void fragment() {
 	// Pixels that are a little see-through in the picture shine by themselves, like the eyes in the dark.
 	float shines = max(max(glow, is_clear * CLEAR), 1.0 - step(0.9, color.a));
 	ALBEDO = mix(mix(lit(color.rgb, foot), color.rgb, shines), vec3(1.0), is_white * (1.0 - is_outline));
+	if (heal_wave >= 0.0) {
+		float tall = picture_size.y;
+		float behind = floor(heal_wave * (tall + WAVE_WIDE)) - floor(tall - in_picture.y);
+		if (behind >= 0.0 && behind < WAVE_WIDE) {
+			float fades = 1.0 - behind / WAVE_WIDE;
+			ALBEDO = behind < 2.0 ? WAVE_FRONT : mix(ALBEDO, WAVE_GREEN, 0.9 * fades);
+		}
+	}
 }
