@@ -1,11 +1,14 @@
 class_name GarlicCloud
 extends Weapon
-## A cloud round the hero that hurts everything inside it, again and again.
+## A cloud round the hero that hurts everything inside it, again and again. One that heals is golden.
 
 const CLOUD_SHADER := preload("res://assets/shaders/cloud.gdshader")
 const ABOVE_GROUND := 0.02
 const ROOM := 1.3  # the mesh is larger than the cloud, for its uneven edge
 
+const GOLDEN := Vector3(1.0, 0.8, 0.25)
+
+var _killed: int = 0  # since the last health it gave
 var _plane := PlaneMesh.new()
 var _look := ShaderMaterial.new()
 
@@ -23,10 +26,16 @@ func use(new_kind: WeaponKind) -> void:
 	super(new_kind)
 	_plane.size = Vector2.ONE * kind.reach * 2.0 * ROOM
 	_look.set_shader_parameter("reach", kind.reach)
+	if kind.kills_to_heal > 0:
+		_look.set_shader_parameter("puff", GOLDEN)
+		_look.set_shader_parameter("own_light", 0.55)
 
 
 func tick(horde: Horde, hero: Vector2) -> void:
-	horde.hurt_round(hero, kind)
+	_killed += horde.hurt_round(hero, kind)
+	if kind.kills_to_heal > 0 and _killed >= kind.kills_to_heal:
+		healed.emit(_killed / kind.kills_to_heal)
+		_killed %= kind.kills_to_heal
 
 
 func show_weapon(foot: Vector3, _between: float) -> void:

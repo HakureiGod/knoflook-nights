@@ -4,9 +4,11 @@ extends Node3D
 ## that is. A new weapon with an attack that exists needs only data and a picture.
 
 static var attacks: Dictionary = {
-	&"cloud": GarlicCloud, &"thrown": ThrownWeapon, &"swung": SwungWeapon, &"cast": CastWeapon}
+	&"cloud": GarlicCloud, &"thrown": ThrownWeapon, &"swung": SwungWeapon, &"cast": CastWeapon,
+	&"circling": CirclingWeapon}
 
 signal struck(sound: StringName)
+signal healed(health: int)
 
 var _weapons: Dictionary = {}  # id to Weapon
 
@@ -22,6 +24,7 @@ func use(kinds: Array[WeaponKind]) -> void:
 		if not _weapons.has(kind.id):
 			var weapon: Weapon = attacks[kind.attack].new()
 			weapon.struck.connect(struck.emit)
+			weapon.healed.connect(healed.emit)
 			_weapons[kind.id] = weapon
 			add_child(weapon)
 		_weapons[kind.id].use(kind)

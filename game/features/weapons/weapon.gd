@@ -7,6 +7,9 @@ const ART := "res://assets/art/weapons/"
 ## It did something you should hear.
 signal struck(sound: StringName)
 
+## It gives the hero this much health back.
+signal healed(health: int)
+
 var kind: WeaponKind
 
 
@@ -54,6 +57,13 @@ func turned_pictures(extra: String) -> Dictionary:
 		pictures[picture_name(extra, quarter)] = ImageTexture.create_from_image(image)
 		image.rotate_90(CLOCKWISE)
 	return pictures
+
+
+## The picture that points this way, out of eight: extra is one that points right, diagonal one that points
+## right and down.
+func picture_towards(angle: float, extra: String = "", diagonal: String = "_diagonal") -> StringName:
+	var eighth := posmod(roundi(angle / TAU * 8.0), 8)
+	return picture_name(extra if eighth % 2 == 0 else diagonal, eighth / 2)
 
 
 func picture_name(extra: String, quarter: int) -> StringName:

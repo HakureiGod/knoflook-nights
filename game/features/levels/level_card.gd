@@ -99,7 +99,14 @@ func _add_front(card: Build.Card) -> void:
 	lines.add_child(make_line(card.name, NAME_SIZE, Color.WHITE))
 	if card.level > 0:
 		var level_text := "New!" if card.level == 1 else "Level %d" % card.level
-		lines.add_child(make_line(level_text + (" · complete!" if card.is_last else ""), TEXT_SIZE, GOLD))
+		var level_line := HBoxContainer.new()
+		level_line.add_theme_constant_override("separation", 10)
+		level_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		level_line.add_child(_make_short_line(level_text + (" · complete!" if card.is_last else ""), TEXT_SIZE, GOLD))
+		if card.evolves != &"" and card.level == 1:
+			level_line.add_child(_make_short_line(" Evolves:", SMALL_SIZE, Color("ffb35c")))
+			level_line.add_child(make_icon(card.evolves, SMALL_ICON))
+		lines.add_child(level_line)
 	lines.add_child(make_line(card.text, TEXT_SIZE, Color("c8d3e0")))
 	if not card.works_with.is_empty():
 		lines.add_child(_make_works_with(card.works_with))
@@ -129,12 +136,16 @@ func _make_works_with(weapons: Array[StringName]) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var words := make_line("Works with:", SMALL_SIZE, Color("9fd18e"))
-	words.autowrap_mode = TextServer.AUTOWRAP_OFF
-	row.add_child(words)
+	row.add_child(_make_short_line("Works with:", SMALL_SIZE, Color("9fd18e")))
 	for weapon: StringName in weapons:
 		row.add_child(make_icon(weapon, SMALL_ICON))
 	return row
+
+
+func _make_short_line(text: String, font_size: int, colour: Color) -> Label:
+	var line := make_line(text, font_size, colour)
+	line.autowrap_mode = TextServer.AUTOWRAP_OFF
+	return line
 
 
 ## A line of text that wraps.

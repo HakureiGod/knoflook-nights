@@ -10,7 +10,7 @@ const FALL_SECONDS := 0.8  # from dying to the result
 const FADE_SECONDS := 0.2
 const DIM := 0.9
 const GUARD_SECONDS := 0.35  # you are still steering: a tap only counts after this
-const ICON_SIZE := 80.0
+const ICON_SIZE := 96.0
 
 var _show: Tween
 var _open_since: int = 0
@@ -77,7 +77,7 @@ func _fill(row: HBoxContainer, ids: Array, build: Build) -> void:
 		var one := VBoxContainer.new()
 		one.add_child(LevelCard.make_icon(id, ICON_SIZE))
 		var level := Label.new()
-		level.text = str(build.level_of(id))
+		level.text = "Max" if build.is_evolution(id) else str(build.level_of(id))
 		level.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		level.add_theme_font_size_override("font_size", 30)
 		level.add_theme_color_override("font_color", LevelCard.GOLD)

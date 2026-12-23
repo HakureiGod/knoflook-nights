@@ -161,5 +161,27 @@ def main():
     tone(item, 0.05, 0.4, note(14), 0.5, attack=0.002, shape="bell")
     save("item", item, 0.45)
 
+    gather = silence(1.3)  # rising, with quicker and quicker beats
+    tone(gather, 0, 1.6, note(-12), 0.5, to_pitch=note(16), attack=0.3, shape="retro")
+    hiss(gather, 0, 1.3, 1.0, 0.97, 0.6, swell=True)
+    at = 0.0
+    for number in range(16):
+        tone(gather, at, 0.09, note(number + 4), 0.5, shape="bell")
+        at += 0.15 * 0.93 ** number
+    save("gather", gather, 0.45)
+
+    evolve = silence(1.9)  # a big bright chord with a low hit under it
+    tone(evolve, 0, 0.6, note(-10), 1.2, to_pitch=note(-27), attack=0.001)
+    hiss(evolve, 0, 0.6, 1.5, 0.3, 0.95)
+    for number, steps in enumerate([-12, 0, 7, 12, 16, 19, 24]):
+        tone(evolve, 0.03 + number * 0.03, 1.7, note(steps), 0.55, shape="bell")
+        tone(evolve, 0.03 + number * 0.03, 0.9, note(steps), 0.2, shape="retro")
+    save("evolve", evolve, 0.65)
+
+    drill = silence(0.35)  # a short, soft whirr
+    for number in range(9):
+        tone(drill, number * 0.03, 0.06, note(-9 + number % 2 * 3), 0.6, attack=0.006, shape="retro")
+    save("drill", drill, 0.12)
+
 
 main()

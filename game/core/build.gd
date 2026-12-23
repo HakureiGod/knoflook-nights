@@ -23,6 +23,8 @@ class Card:
 	var text: String
 	var level: int  ## the level it would get; 0 for the extra card, which has none
 	var is_last: bool  ## complete with this one
+	var is_evolution: bool = false
+	var evolves: StringName = &""  ## for charms: the carried weapon that needs it to evolve
 	var works_with: Array[StringName] = []  ## for charms: the carried weapons it helps
 
 var level: int = 1
@@ -130,12 +132,58 @@ func improve(times: int) -> Array[Card]:
 	return improved
 
 
+## The weapons that will evolve in the next chests: complete, and with their charm.
+func ready_to_evolve() -> Array[StringName]:
+	var ready: Array[StringName] = []
+	for one: WeaponKind in _weapons:
+		if one.evolves_from != &"" and level_of(one.needs) > 0 and _is_complete(one.evolves_from):
+			ready.append(one.evolves_from)
+	return ready
+
+
+## Turns the first weapon that is ready into its evolution, in the same slot. Returns what it became, or null.
+func evolve() -> Card:
+	var ready := ready_to_evolve()
+	if ready.is_empty():
+		return null
+	var evolution := evolution_of(ready[0])
+	_levels.erase(evolution.evolves_from)
+	_levels[evolution.id] = 1
+	var card := _card({"id": evolution.id, "name": evolution.name, "text": evolution.text}, 1, true)
+	card.is_evolution = true
+	return card
+
+
+func evolution_of(id: StringName) -> WeaponKind:
+	for one: WeaponKind in _weapons:
+		if one.evolves_from == id:
+			return one
+	return null
+
+
+func is_evolution(id: StringName) -> bool:
+	return _weapons.any(func(one: WeaponKind) -> bool: return one.id == id and one.evolves_from != &"")
+
+
+func _is_complete(id: StringName) -> bool:
+	for one: WeaponKind in _weapons:
+		if one.id == id:
+			return level_of(id) == one.most_levels()
+	return false
+
+
+## Evolutions only come out of chests, and a weapon that has evolved doesn't come back.
+func _comes_as_card(one: WeaponKind) -> bool:
+	var evolution := evolution_of(one.id)
+	return one.evolves_from == &"" and (evolution == null or level_of(evolution.id) == 0)
+
+
 func _possible() -> Array[Card]:
 	var cards: Array[Card] = []
 	var armed := weapons().size()
 	for one: WeaponKind in _weapons:
 		var next := level_of(one.id) + 1
-		if next <= one.most_levels() and (next > 1 or armed < WEAPON_SLOTS):
+		if _comes_as_card(one) and next <= one.most_levels() and (next > 1 or armed < WEAPON_SLOTS):
 			var text: String = one.text if next == 1 else one.levels[next - 2].text
 			cards.append(_card({"id": one.id, "name": one.name, "text": text}, next, next == one.most_levels()))
 	var owned := _charms.filter(func(charm: Dictionary) -> bool: return level_of(charm.id) > 0).size()
@@ -157,4 +205,7 @@ func _card(from: Dictionary, card_level: int, is_last: bool = false) -> Card:
 		for one: WeaponKind in weapons():
 			if from.boosts in one.helped_by:
 				card.works_with.append(one.id)
+	for one: WeaponKind in _weapons:
+		if one.needs == card.id and level_of(one.evolves_from) > 0:
+			card.evolves = one.evolves_from
 	return card

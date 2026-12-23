@@ -55,6 +55,7 @@ var _push_z := PackedFloat32Array()
 var _odd_turn: int = 0
 var _ticks: int = 0
 var _hurt_again := PackedInt32Array()  # the tick from which the cloud can hurt it again
+var _bored_again := PackedInt32Array()  # the same for things that circle
 var _hero_direction := Vector2.ZERO
 var _flight: Flight
 
@@ -105,7 +106,7 @@ func add(new_kind: int, new_health: int, hero: Vector2, hero_direction: Vector2)
 func _make_room(room: int) -> void:
 	for list: PackedFloat32Array in [x, z, old_x, old_z, phase, flash, aim_x, aim_z, timer, _push_x, _push_z]:
 		list.resize(room)
-	for list: PackedInt32Array in [kind, health, mood, _hurt_again, _next, _square]:
+	for list: PackedInt32Array in [kind, health, mood, _hurt_again, _bored_again, _next, _square]:
 		list.resize(room)
 
 
@@ -135,7 +136,7 @@ func _remove(i: int) -> void:
 	count -= 1
 	for list: PackedFloat32Array in [x, z, old_x, old_z, phase, flash, aim_x, aim_z, timer, _push_x, _push_z]:
 		list[i] = list[count]
-	for list: PackedInt32Array in [kind, health, mood, _hurt_again]:
+	for list: PackedInt32Array in [kind, health, mood, _hurt_again, _bored_again]:
 		list[i] = list[count]
 
 
@@ -153,7 +154,9 @@ func radius_of(i: int) -> float:
 
 ## Hurts everyone in this weapon's reach, each at its own moment: right away, then again about
 ## every weapon.seconds, never all in step: a whole crowd flashing together hurts the eyes. Call it every tick.
-func hurt_round(hero: Vector2, weapon: WeaponKind) -> void:
+## Returns how many died.
+func hurt_round(hero: Vector2, weapon: WeaponKind) -> int:
+	var killed := 0
 	var widest := weapon.reach + SQUARE * 0.5
 	for i: int in range(count - 1, -1, -1):  # backwards, because the dead leave the lists
 		var away_x := x[i] - hero.x
@@ -164,7 +167,25 @@ func hurt_round(hero: Vector2, weapon: WeaponKind) -> void:
 		if away_x * away_x + away_z * away_z > reach * reach:
 			continue
 		_hurt_again[i] = _ticks + roundi(weapon.seconds * TICKS_PER_SECOND) + _luck.randi_range(-2, 2)
-		hurt_one(i, hero, weapon)
+		killed += int(hurt_one(i, hero, weapon))
+	return killed
+
+
+## Hurts everyone touched by things that keep moving through the horde, each enemy again only after this
+## many ticks. Call it every tick.
+func hurt_along(places: PackedVector2Array, hero: Vector2, weapon: WeaponKind, again: int) -> void:
+	var widest := weapon.reach + weapon.splash + SQUARE * 0.5
+	for i: int in range(count - 1, -1, -1):
+		if _ticks < _bored_again[i] or absf(x[i] - hero.x) > widest or absf(z[i] - hero.y) > widest:
+			continue
+		var near := weapon.splash + _kinds[kind[i]].radius
+		for place: Vector2 in places:
+			var away_x := x[i] - place.x
+			var away_z := z[i] - place.y
+			if away_x * away_x + away_z * away_z < near * near:
+				_bored_again[i] = _ticks + again
+				hurt_one(i, hero, weapon)
+				break
 
 
 ## Hurts everyone round this place at once, for things that land or explode there.
@@ -176,7 +197,8 @@ func hurt_at(place: Vector2, weapon: WeaponKind, hero: Vector2) -> void:
 
 
 ## Hurts one enemy and pushes it away from the hero. When it dies, another takes its number.
-func hurt_one(i: int, hero: Vector2, weapon: WeaponKind) -> void:
+## Returns whether it died.
+func hurt_one(i: int, hero: Vector2, weapon: WeaponKind) -> bool:
 	var away := Vector2(x[i], z[i]) - hero
 	var damage := weapon.damage + _luck.randi_range(-weapon.damage_spread, weapon.damage_spread)
 	hurt.emit(hero + away, damage)
@@ -188,11 +210,12 @@ func hurt_one(i: int, hero: Vector2, weapon: WeaponKind) -> void:
 			_begin(i, picked, _kinds[picked].health, hero, _hero_direction)
 		else:
 			_remove(i)
-		return
+		return true
 	flash[i] = FLASH_SECONDS
 	var push := away.normalized() * weapon.knockback * (1.0 - PUSH_KEPT) * _kinds[kind[i]].pushed
 	_push_x[i] += push.x
 	_push_z[i] += push.y
+	return false
 
 
 ## The damage of the strongest enemy that touches the hero, or 0. Only the strongest counts: a big crowd
@@ -227,6 +250,7 @@ func _begin(i: int, new_kind: int, new_health: int, hero: Vector2, hero_directio
 	phase[i] = _luck.randf()
 	flash[i] = 0.0
 	_hurt_again[i] = 0
+	_bored_again[i] = 0
 	_push_x[i] = 0.0
 	_push_z[i] = 0.0
 	mood[i] = Flight.CIRCLE

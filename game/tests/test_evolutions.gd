@@ -1,0 +1,121 @@
+extends TestCase
+## Weapons that evolve: what it takes, and what they become.
+
+const HERO := Vector2(20.0, 20.0)
+
+
+func _complete(build: Build, weapon: StringName) -> void:
+	while build.level_of(weapon) < 6:
+		build.choose(weapon)
+
+
+func _slimes(places: Array[Vector2], health: int) -> Horde:
+	var horde := Horde.new(EnemyKind.load_all(), GroundMap.from_rows(["."]), 7)
+	horde.clear()
+	for i: int in places.size():
+		horde.add(0, health, HERO, Vector2.ZERO)
+		horde.x[i] = HERO.x + places[i].x
+		horde.z[i] = HERO.y + places[i].y
+	return horde
+
+
+func test_it_takes_a_complete_weapon_and_its_charm() -> void:
+	var build := Build.new()
+	_complete(build, &"garlic_cloud")
+	check(build.ready_to_evolve().is_empty() and build.evolve() == null, "not without the charm")
+	build.choose(&"whetstone")
+	check(build.ready_to_evolve().is_empty(), "nor with another charm")
+	build.choose(&"olive_oil")
+	check_equal(build.ready_to_evolve(), [&"garlic_cloud"] as Array[StringName], "ready")
+	var card := build.evolve()
+	check(card != null and card.id == &"golden_aioli" and card.is_evolution, "evolved")
+	check_equal(build.level_of(&"garlic_cloud"), 0, "the old weapon is gone")
+	check_equal(build.weapons().size(), 1, "in the same slot")
+	check(build.evolve() == null, "only once")
+
+
+func test_evolutions_never_come_as_cards() -> void:
+	var build := Build.new()
+	_complete(build, &"garlic_cloud")
+	build.choose(&"olive_oil")
+	build.evolve()
+	for card: Build.Card in build._possible():
+		check(card.id not in [&"garlic_cloud", &"golden_aioli", &"drill_storm"], "%s is a normal card" % card.id)
+	for card: Build.Card in build.improve(50):
+		check(card.id != &"golden_aioli", "chests don't improve it either")
+
+
+func test_a_charm_shows_what_it_evolves() -> void:
+	var build := Build.new()
+	for card: Build.Card in build._possible():
+		check_equal(card.evolves, &"garlic_cloud" if card.id == &"olive_oil" else &"", "%s" % card.id)
+
+
+func test_an_evolution_is_stronger() -> void:
+	for evolution: WeaponKind in WeaponKind.load_all():
+		if evolution.evolves_from == &"":
+			continue
+		for old: WeaponKind in WeaponKind.load_all():
+			if old.id == evolution.evolves_from:
+				var best := old.at_level(old.most_levels())
+				check(evolution.damage > best.damage, "%s hits harder" % evolution.id)
+		check(ResourceLoader.exists("res://assets/art/icons/" + evolution.needs + ".png"), "%s needs a charm that exists" % evolution.id)
+
+
+func test_golden_aioli_heals_for_kills_inside() -> void:
+	var places: Array[Vector2] = []
+	for i: int in 25:
+		places.append(Vector2.from_angle(i) * 2.5)
+	places.append(Vector2(9.0, 0.0))
+	var horde := _slimes(places, 1)
+	var cloud := GarlicCloud.new()
+	var build := Build.new()
+	cloud.use(build.evolution_of(&"garlic_cloud"))
+	var healed: Array[int] = [0]
+	cloud.healed.connect(func(health: int) -> void: healed[0] += health)
+	for tick: int in 3:
+		horde._ticks += 1
+		cloud.tick(horde, HERO)
+	check_equal(horde.count, 1, "all inside are gone")
+	check_equal(healed[0], 2, "one health for every twelve")
+	cloud.free()
+
+
+func test_drills_reach_everyone_around() -> void:
+	var places: Array[Vector2] = []
+	for i: int in 16:
+		places.append(Vector2.from_angle(TAU * i / 16.0) * (2.3 if i % 2 else 4.0))
+	var horde := _slimes(places, 100000)
+	var drills := CirclingWeapon.new()
+	drills.use(Build.new().evolution_of(&"pickaxe"))
+	for tick: int in 30 * 6:
+		horde._ticks += 1
+		drills.tick(horde, HERO)
+	for i: int in 16:
+		check(horde.health[i] < 100000, "enemy %d is hit" % i)
+	check(horde.health.slice(0, 16).count(100000) == 0 and 100000 - horde.health[0] < 34 * 40, "but not every tick")
+	drills.free()
+
+
+func test_the_show_is_shorter_the_second_time() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var sounds := Sounds.new()
+	tree.root.add_child(sounds)
+	var evolution := Build.new().evolution_of(&"pickaxe")
+	var show := EvolutionShow.new(sounds)
+	tree.root.add_child(show)
+	EvolutionShow.seen.clear()
+	show.begin(evolution)
+	check_near(show._end() - show._age, 4.0, 0.01, "seconds, the first time")
+	show.stop()
+	show.begin(evolution)
+	check_near(show._end() - show._age, 2.0, 0.01, "seconds, the second time")
+	show._skip()
+	check_near(show._age, EvolutionShow.BURST, 0.01, "a tap goes to the new form")
+	show._skip()
+	var ended: Array[bool] = [false]
+	show.finished.connect(func() -> void: ended[0] = true)
+	await tree.create_timer(0.4, true, false, true).timeout
+	check(ended[0] and not show.visible, "and another one ends it")
+	show.free()
+	sounds.free()

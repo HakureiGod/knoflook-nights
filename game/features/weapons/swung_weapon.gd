@@ -10,7 +10,6 @@ const FADE_SECONDS := 0.14
 const ABOVE_GROUND := 0.05
 const HAND := 0.25  # metres above the ground
 const HELD_AT := 0.72  # the part of the reach where the picture is
-const DIRECTIONS := 8
 const GLOW := 0.5  # so you see it at night
 
 var _wait: float = 0.0  # seconds until the next swing
@@ -97,9 +96,3 @@ func _warm_up(foot: Vector3) -> void:
 	_trail.position = foot + Vector3(0.0, ABOVE_GROUND, 0.0)
 	_look.set_shader_parameter("strength", 0.0)
 	_trail.show()
-
-
-## The picture that points this way, out of eight.
-func picture_towards(angle: float) -> StringName:
-	var eighth := posmod(roundi(angle / TAU * DIRECTIONS), DIRECTIONS)
-	return picture_name("" if eighth % 2 == 0 else "_diagonal", eighth / 2)

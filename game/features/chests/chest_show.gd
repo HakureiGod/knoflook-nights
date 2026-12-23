@@ -1,12 +1,11 @@
 class_name ChestShow
-extends ColorRect
+extends TimedShow
 ## Opening a chest, while the game stands still: it lands, shakes three times with more and more light
 ## leaking out, bursts open, and the upgrades rise out of it one by one. The light's colour tells how
 ## many there are. A tap skips to the end, another one closes it; it also closes by itself.
-##
-## Everything on screen follows from _age, the seconds since the start, so skipping is just a jump in time.
 
-signal finished
+## The chest is open and there is an evolution in it: show that first, then call go_on().
+signal evolving
 
 const ART := "res://assets/art/chests/"
 const LAND := 0.28  # all these moments in seconds
@@ -18,8 +17,7 @@ const NEXT_ITEM := 0.42
 const RISE_SECONDS := 0.35
 const STAY := 1.7  # after the last item
 const STAY_PER_ITEM := 0.15
-const CLOSE_SECONDS := 0.15
-const GUARD_SECONDS := 0.35  # you are still steering: a tap only counts after this
+const EVOLVES := 1.9  # the open chest waits here while a weapon evolves
 
 const DIM := 0.82
 const PIXEL := 12.0  # the chest's own pixels on the screen
@@ -33,14 +31,11 @@ const ROW_GAP := 14.0
 const LIGHTS: Dictionary = {1: Color("f4f6ff"), 3: Color("5cb4ff"), 5: Color("ffd541")}
 const NOTES: Array[int] = [0, 4, 7, 12, 16]  # half steps: each item sounds higher
 
-var _sounds: Sounds
-var _age: float = 0.0
 var _items: int = 0
 var _gold: int = 0
 var _light := Color.WHITE
-var _cues: Array[Dictionary] = []  # at, sound, pitch, buzz
+var _will_evolve: bool = false
 var _rows: Array[Control] = []
-var _stage := Control.new()
 var _gold_label := Label.new()
 var _chest: Texture2D = load(ART + "chest.png")
 var _lid: Texture2D = load(ART + "chest_lid.png")
@@ -49,15 +44,7 @@ var _coin: Texture2D = load(ART + "coin.png")
 
 
 func _init(sounds: Sounds) -> void:
-	_sounds = sounds
-	process_mode = Node.PROCESS_MODE_ALWAYS
-	hide()
-	set_anchors_preset(Control.PRESET_FULL_RECT)
-	_stage.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_stage.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_stage.draw.connect(_draw_stage)
-	add_child(_stage)
+	super(sounds)
 	_gold_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_gold_label.add_theme_font_size_override("font_size", 52)
 	_gold_label.add_theme_color_override("font_color", LevelCard.GOLD)
@@ -70,7 +57,9 @@ func begin(items: int, upgrades: Array[Build.Card], gold: int) -> void:
 	_items = items
 	_gold = gold
 	_light = LIGHTS[items]
-	_age = 0.0
+	_will_evolve = not upgrades.is_empty() and upgrades[0].is_evolution
+	if _will_evolve:
+		_light = LIGHTS[5]
 	for old: Control in _rows:
 		old.queue_free()
 	_rows.clear()
@@ -79,12 +68,11 @@ func begin(items: int, upgrades: Array[Build.Card], gold: int) -> void:
 		add_child(row)
 		_rows.append(row)
 	_plan_cues()
-	show()
-	_show_moment()
+	_start()
 
 
-func stop() -> void:
-	hide()
+func go_on() -> void:
+	_is_held = false
 
 
 ## When the last upgrade has risen.
@@ -97,66 +85,61 @@ static func ends_at(upgrades: int) -> float:
 
 
 func _plan_cues() -> void:
-	_cues = [{"at": LAND, "sound": &"thud", "pitch": 1.0, "buzz": 30}]
+	_cues.clear()
+	_add_cue(LAND, &"thud", 1.0, 30)
 	for number: int in SHAKES.size():
-		_cues.append({"at": SHAKES[number], "sound": &"rattle", "pitch": 1.0 + 0.15 * number, "buzz": 15 + 10 * number})
-	_cues.append({"at": OPEN, "sound": &"chest", "pitch": 1.0, "buzz": 60})
+		_add_cue(SHAKES[number], &"rattle", 1.0 + 0.15 * number, 15 + 10 * number)
+	_add_cue(OPEN, &"chest", 1.0, 60)
 	for number: int in _rows.size():
-		_cues.append({"at": FIRST_ITEM + number * NEXT_ITEM, "sound": &"item",
-			"pitch": pow(2.0, NOTES[number] / 12.0), "buzz": 15})
+		_add_cue(FIRST_ITEM + number * NEXT_ITEM, &"item", _note(number), 15)
 
 
-func _process(delta: float) -> void:
-	if not visible:
-		return
-	_age += delta / Engine.time_scale
-	while not _cues.is_empty() and _cues[0].at <= _age:
-		var cue: Dictionary = _cues.pop_front()
-		_sounds.play(cue.sound, cue.pitch)
-		_sounds.buzz(cue.buzz)
-	if _age >= ends_at(_rows.size()) + CLOSE_SECONDS:
-		hide()
-		finished.emit()
-		return
-	_show_moment()
+func _note(number: int) -> float:
+	return pow(2.0, NOTES[clampi(number, 0, NOTES.size() - 1)] / 12.0)
 
 
-func _input(event: InputEvent) -> void:
-	var touch := event as InputEventScreenTouch
-	if not visible or touch == null or not touch.pressed:
-		return
-	get_viewport().set_input_as_handled()
-	if _age < GUARD_SECONDS:
-		return
+func _end() -> float:
+	return ends_at(_rows.size())
+
+
+func _skip() -> void:
 	var complete := complete_at(_rows.size())
-	if _age < complete:
+	if _will_evolve:
+		_age = maxf(_age, OPEN)
+		_cues = _cues.filter(func(cue: Dictionary) -> bool: return cue.at >= OPEN)
+	elif _age < complete:
 		if _age < OPEN:
 			_sounds.play(&"chest")
-		_sounds.play(&"item", pow(2.0, NOTES[maxi(0, _rows.size() - 1)] / 12.0))
+		_sounds.play(&"item", _note(_rows.size() - 1))
 		_cues.clear()
 		_age = complete
 	else:
-		_age = maxf(_age, ends_at(_rows.size()))
+		_age = maxf(_age, _end())
 
 
 func _show_moment() -> void:
-	modulate.a = 1.0 - clampf((_age - ends_at(_rows.size())) / CLOSE_SECONDS, 0.0, 1.0)
+	if _will_evolve and _age >= EVOLVES:
+		_will_evolve = false
+		_age = EVOLVES
+		_is_held = true
+		evolving.emit()
 	color = Color(0.04, 0.07, 0.09, DIM * clampf(_age / 0.15, 0.0, 1.0))
 	var mouth := _foot() - Vector2(0.0, _body.get_height() * PIXEL)
-	var top := mouth.y - LID_UP * PIXEL - 60.0 - _rows.size() * (ROW.y + ROW_GAP)
+	var bottom := mouth.y - LID_UP * PIXEL - 60.0
+	var fit := minf(1.0, (bottom - 40.0) / (_rows.size() * (ROW.y + ROW_GAP)))  # six on a short screen are smaller
+	var top := bottom - _rows.size() * (ROW.y + ROW_GAP) * fit
 	for number: int in _rows.size():
 		var row := _rows[number]
 		var part := clampf((_age - FIRST_ITEM - number * NEXT_ITEM) / RISE_SECONDS, 0.0, 1.0)
-		var place := Vector2((size.x - ROW.x) / 2.0, top + number * (ROW.y + ROW_GAP))
+		var place := Vector2((size.x - ROW.x) / 2.0, top + (number * (ROW.y + ROW_GAP) - ROW.y / 2.0) * fit + ROW.y / 2.0 * (2.0 * fit - 1.0))
 		row.visible = part > 0.0
-		row.scale = Vector2.ONE * lerpf(0.15, 1.0, ease(part, 0.35))
+		row.scale = Vector2.ONE * lerpf(0.15, fit, ease(part, 0.35))
 		row.position = (mouth - ROW / 2.0).lerp(place, ease(part, 0.35)) + Vector2(0.0, -40.0 * sin(part * PI))
 	var counted := clampf((_age - OPEN) / 0.8, 0.0, 1.0)
 	_gold_label.visible = counted > 0.0
 	_gold_label.text = "+%d gold" % roundi(_gold * counted)
 	_gold_label.size = Vector2(size.x, 70.0)
 	_gold_label.position = Vector2(0.0, _foot().y + 40.0)
-	_stage.queue_redraw()
 
 
 ## The middle of the chest's underside.
@@ -175,7 +158,7 @@ func _draw_stage() -> void:
 	var up := ease(clampf(since / 0.18, 0.0, 1.0), 0.4)
 	var mouth := foot - Vector2(0.0, (_body.get_height() - 3.0) * PIXEL)
 	if _items > 1:
-		_draw_rays(mouth, up)
+		_draw_rays(mouth, 1500.0 * up, Color(_light, 0.1 if _items < 5 else 0.17))
 	var lid := Vector2(_lid.get_width(), _lid.get_height() * lerpf(1.0, 0.75, up)) * PIXEL
 	_stage.draw_texture_rect(_lid, Rect2(mouth - Vector2(lid.x / 2.0, lid.y + (LID_UP * up - 2.0) * PIXEL), lid), false)
 	_draw_beam(mouth, up, 0.34 + 0.4 * maxf(0.0, 1.0 - since / 0.5))
@@ -228,14 +211,6 @@ func _draw_beam(mouth: Vector2, up: float, strength: float) -> void:
 			Vector2(mouth.x + high, top), Vector2(mouth.x - high, top)], Color(_light, strength * 0.45))
 
 
-## Slowly turning, only for the better chests.
-func _draw_rays(middle: Vector2, up: float) -> void:
-	for number: int in 10:
-		var way := Vector2.from_angle(_age * 0.5 + TAU * number / 10.0)
-		_stage.draw_colored_polygon([middle, middle + way.rotated(0.13) * 1500.0 * up, middle + way.rotated(-0.13) * 1500.0 * up],
-			Color(_light, 0.1 if _items < 5 else 0.17))
-
-
 func _draw_coins(mouth: Vector2, since: float) -> void:
 	var drawn := _coin.get_size() * COIN_PIXEL
 	for number: int in _items * COINS:
@@ -257,9 +232,9 @@ func _make_row(card: Build.Card) -> Panel:
 	row.pivot_offset = ROW / 2.0
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_stylebox_override("panel", LevelCard.make_box(Color(0.1, 0.15, 0.2, 0.96), LevelCard.GOLD if card.is_last else _light))
-	var icon := LevelCard.make_icon(card.id, 80.0)
-	icon.position = Vector2(24.0, 24.0)
-	icon.size = Vector2.ONE * 80.0
+	var icon := LevelCard.make_icon(card.id, 96.0)
+	icon.position = Vector2(16.0, 16.0)
+	icon.size = Vector2.ONE * 96.0
 	row.add_child(icon)
 	var lines := VBoxContainer.new()
 	lines.position = Vector2(128.0, 0.0)
@@ -269,6 +244,7 @@ func _make_row(card: Build.Card) -> Panel:
 	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(lines)
 	lines.add_child(LevelCard.make_line(card.name, 34, Color.WHITE))
-	lines.add_child(LevelCard.make_line("Level %d%s" % [card.level, " · complete!" if card.is_last else ""], 26, LevelCard.GOLD))
+	var level_text := "Level %d%s" % [card.level, " · complete!" if card.is_last else ""]
+	lines.add_child(LevelCard.make_line("Evolved!" if card.is_evolution else level_text, 26, LevelCard.GOLD))
 	lines.add_child(LevelCard.make_line(card.text, 26, Color("c8d3e0")))
 	return row

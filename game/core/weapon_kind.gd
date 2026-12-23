@@ -17,13 +17,16 @@ var splash: float = 0.0  ## metres round the place where something thrown lands
 var width: float = 0.0  ## of a swing in degrees, or of a line in metres to each side
 var count: int = 1  ## how many are thrown or cast at once
 var knockback: float = 0.0  ## metres
+var kills_to_heal: int = 0  ## this many kills give one health back; 0 is never
+var evolves_from: StringName = &""  ## the weapon it was, for an evolution
+var needs: StringName = &""  ## the charm that takes
 var levels: Array = []  ## what level 2, 3 and so on add, each with a text for its card
 
 
 static func load_all() -> Array[WeaponKind]:
 	var weapons: Array[WeaponKind] = []
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FILE))
-	for entry: Dictionary in data.weapons:
+	for entry: Dictionary in data.weapons + data.evolutions:
 		var weapon := WeaponKind.new()
 		weapon.id = StringName(entry.id)
 		weapon.name = entry.name
@@ -38,7 +41,10 @@ static func load_all() -> Array[WeaponKind]:
 		weapon.width = entry.get("width", 0.0)
 		weapon.count = int(entry.get("count", 1))
 		weapon.knockback = entry.knockback
-		weapon.levels = entry.levels
+		weapon.kills_to_heal = int(entry.get("kills_to_heal", 0))
+		weapon.evolves_from = StringName(entry.get("from", ""))
+		weapon.needs = StringName(entry.get("needs", ""))
+		weapon.levels = entry.get("levels", [])
 		weapons.append(weapon)
 	return weapons
 
@@ -56,6 +62,9 @@ func at_level(level: int, damage_part: float = 1.0, reach_part: float = 1.0, pac
 	better.levels = levels
 	better.attack = attack
 	better.helped_by = helped_by
+	better.kills_to_heal = kills_to_heal
+	better.evolves_from = evolves_from
+	better.needs = needs
 	better.splash = splash
 	better.width = width
 	better.count = count

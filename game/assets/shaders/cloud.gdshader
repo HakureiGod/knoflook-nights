@@ -6,10 +6,11 @@ render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never;
 #include "res://assets/shaders/night.gdshaderinc"
 
 uniform float reach = 2.6;
+uniform vec3 puff = vec3(0.90, 0.96, 0.72);
+uniform float own_light = 0.0;  // how much of its colour stays in the dark
 
 const float PIXELS_PER_METRE = 16.0;
 const float RING_SECONDS = 1.2;
-const vec3 PUFF = vec3(0.90, 0.96, 0.72);
 
 varying vec3 place;
 
@@ -39,6 +40,6 @@ void fragment() {
 	if (abs(away - reach * ring) < 0.1) {
 		strength = 0.45;
 	}
-	ALBEDO = lit(PUFF, place);
+	ALBEDO = mix(lit(puff, place), puff, own_light);
 	ALPHA = strength;
 }

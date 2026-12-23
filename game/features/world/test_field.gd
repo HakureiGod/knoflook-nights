@@ -55,6 +55,8 @@ var _chests := Chests.new()
 var _chest_view := ChestView.new()
 var _chest_pointer := ChestPointer.new(_camera)
 var _chest_show := ChestShow.new(_sounds)
+var _evolution_show := EvolutionShow.new(_sounds)
+var _evolve_hint := EvolveHint.new()
 var _chests_tried: int = 0
 var _foes_called: int = 0
 var _bursts: Bursts
@@ -81,6 +83,9 @@ func _ready() -> void:
 		_level_healed = _level_up.build.level
 		_health.keep_safe(Health.LEVEL_SAFE_SECONDS))
 	add_child(_chest_show)
+	add_child(_evolution_show)
+	_evolution_show.finished.connect(_chest_show.go_on)
+	%Stats.add_sibling(_evolve_hint)
 	_chest_show.finished.connect(func() -> void:
 		_use_build()
 		_sounds.play(&"power")
@@ -132,6 +137,7 @@ func _build_world() -> void:
 	world.add_child(_chest_view)
 	world.add_child(_arsenal)
 	_arsenal.struck.connect(func(sound: StringName) -> void: _sounds.play(sound, randf_range(0.9, 1.1)))
+	_arsenal.healed.connect(func(health: int) -> void: _health.heal(health))
 	_level_up.add_to_world(world, _hero, _horde)
 	world.add_child(_camera)
 	var looks: Array[Texture2D] = []
@@ -222,8 +228,12 @@ func _look_for_chest() -> void:
 	if chest == null:
 		return
 	var build := _level_up.build
+	var evolved := build.evolve()  # always first, on top of the rest
 	var upgrades := build.improve(chest.items)
 	var gold := _chests.gold_in(chest.items, upgrades.size())
+	if evolved != null:
+		upgrades.push_front(evolved)
+		_chest_show.evolving.connect(func() -> void: _evolution_show.begin(build.weapon(evolved.id)), CONNECT_ONE_SHOT)
 	build.gold += gold
 	_level_up.stand_still()
 	_chest_show.begin(chest.items, upgrades, gold)
@@ -232,6 +242,8 @@ func _look_for_chest() -> void:
 func _use_build() -> void:
 	_arsenal.use(_level_up.build.weapons())
 	_hero.speed = Hero.SPEED * _level_up.build.boost(&"walking")
+	if _evolve_hint.show_ready(_level_up.build.ready_to_evolve()):
+		_sounds.play(&"item", 1.5)
 
 
 ## Measured from frame to frame by the clock: Godot's own delta is smoothed and would hide hiccups.
@@ -309,13 +321,26 @@ func _drop_chest() -> void:
 	_chests_tried += 1
 
 
-## The next weapon the hero doesn't have yet, to try it right away.
+## The next weapon the hero doesn't have yet, to try it right away. After that, each tap makes one ready to
+## evolve in the next chest.
 func _give_weapon() -> void:
-	for kind: WeaponKind in WeaponKind.load_all():
-		if _level_up.build.level_of(kind.id) == 0:
-			_level_up.build.choose(kind.id)
+	var build := _level_up.build
+	var kinds := WeaponKind.load_all()
+	for kind: WeaponKind in kinds:
+		var evolution := build.evolution_of(kind.id)
+		if kind.evolves_from == &"" and build.level_of(kind.id) == 0 and (evolution == null or build.level_of(evolution.id) == 0):
+			build.choose(kind.id)
 			_use_build()
 			return
+	for kind: WeaponKind in kinds:
+		if kind.evolves_from == &"" or build.level_of(kind.id) > 0 or kind.evolves_from in build.ready_to_evolve():
+			continue
+		while build.level_of(kind.evolves_from) < build.weapon(kind.evolves_from).most_levels():
+			build.choose(kind.evolves_from)
+		if build.level_of(kind.needs) == 0:
+			build.choose(kind.needs)
+		_use_build()
+		return
 
 
 func _begin_night() -> void:
@@ -331,6 +356,7 @@ func _start_over() -> void:
 	_night_end.stop()
 	_flock_warning.clear()
 	_chest_show.stop()
+	_evolution_show.stop()
 	_chests = Chests.new(randi())
 	_chest_view.use(_chests)
 	_chest_pointer.use(_chests)

@@ -81,5 +81,38 @@
         { "text": "One more, and 6 more damage", "count": 1, "damage": 6 }
       ]
     }
+  ],
+  "evolutions": [
+    {
+      "id": "golden_aioli",
+      "from": "garlic_cloud",
+      "needs": "olive_oil",
+      "name": "Golden Aioli",
+      "text": "Kills inside it heal you",
+      "attack": "cloud",
+      "helped_by": ["damage", "reach", "pace"],
+      "damage": 21,
+      "damage_spread": 3,
+      "seconds": 0.4,
+      "reach": 3.6,
+      "knockback": 0.4,
+      "kills_to_heal": 12
+    },
+    {
+      "id": "drill_storm",
+      "from": "pickaxe",
+      "needs": "whetstone",
+      "name": "Drill Storm",
+      "text": "Bores through everything",
+      "attack": "circling",
+      "helped_by": ["damage", "reach", "pace"],
+      "damage": 34,
+      "damage_spread": 4,
+      "seconds": 1.9,
+      "reach": 4.2,
+      "splash": 0.6,
+      "count": 4,
+      "knockback": 0.5
+    }
   ]
 }
