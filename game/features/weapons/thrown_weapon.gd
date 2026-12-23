@@ -3,7 +3,6 @@ extends Weapon
 ## Thrown in an arc at the nearest enemies, one at each. It hurts everyone round the place where it lands.
 ## Its picture is assets/art/weapons/<id>.png.
 
-const ART := "res://assets/art/weapons/"
 const THROW_WAIT := 3  # ticks between two throws of the same round
 const FLIGHT := 0.32  # seconds, plus a bit for every metre
 const FLIGHT_PER_METRE := 0.035
@@ -13,6 +12,9 @@ const STUCK := 0.18  # seconds it stays in the ground
 const TURNS_PER_SECOND := 3.0
 const MOST := 40  # in the air at once
 const GLOW := 0.5  # so you see it at night
+
+## It came down here.
+signal landed(place: Vector2)
 
 var _wait: float = 0.0  # seconds until the next round
 var _to_throw: int = 0
@@ -24,7 +26,7 @@ var _batch: SpriteBatch
 func use(new_kind: WeaponKind) -> void:
 	super(new_kind)
 	if _batch == null:
-		_batch = SpriteBatch.new(SpriteSheet.new(_turned_pictures()), MOST)
+		_batch = SpriteBatch.new(SpriteSheet.new(turned_pictures("")), MOST)
 		_batch.let_glow(GLOW)
 		add_child(_batch)
 
@@ -32,7 +34,7 @@ func use(new_kind: WeaponKind) -> void:
 func tick(horde: Horde, hero: Vector2) -> void:
 	_wait -= Horde.TICK
 	if _wait <= 0.0 and _to_throw == 0:
-		if targets(horde, hero, 1).is_empty():
+		if nearest(horde, hero, 1).is_empty():
 			_wait = 0.0  # ready, as soon as someone comes near
 		else:
 			_wait += kind.seconds
@@ -57,31 +59,12 @@ func show_weapon(_foot: Vector3, between: float) -> void:
 		var quarter := int(age * TURNS_PER_SECOND * 4.0) % 4
 		if one.to.x < one.from.x:
 			quarter = 3 - quarter  # to the left it turns the other way
-		_batch.add(_picture(quarter), Vector3(ground.x, height, ground.y))
-
-
-## The enemies nearest to the hero and in reach, nearest first.
-func targets(horde: Horde, hero: Vector2, wanted: int) -> PackedInt32Array:
-	var found := PackedInt32Array()
-	for number: int in wanted:
-		var nearest := -1
-		var least := kind.reach * kind.reach
-		for i: int in horde.count:
-			var away_x := horde.x[i] - hero.x
-			var away_z := horde.z[i] - hero.y
-			var squared := away_x * away_x + away_z * away_z
-			if squared < least and i not in found:
-				least = squared
-				nearest = i
-		if nearest < 0:
-			break
-		found.append(nearest)
-	return found
+		_batch.add(picture_name("", quarter), Vector3(ground.x, height, ground.y))
 
 
 ## number: which one of this round; each goes to another enemy, if there are enough.
 func _throw(horde: Horde, hero: Vector2, number: int) -> void:
-	var found := targets(horde, hero, number + 1)
+	var found := nearest(horde, hero, number + 1)
 	if found.is_empty() or _flying.size() >= MOST:
 		return
 	var target := found[found.size() - 1]
@@ -100,19 +83,5 @@ func _fly(horde: Horde, hero: Vector2) -> void:
 			one.has_landed = true
 			horde.hurt_at(one.to, kind, hero)
 			landed.emit(one.to)
+			struck.emit(&"land")
 	_flying = _flying.filter(func(one: Dictionary) -> bool: return one.age < one.flight + STUCK)
-
-
-func _picture(quarter: int) -> StringName:
-	return StringName("%s_%d" % [kind.id, quarter])
-
-
-## The picture in four directions. Quarter turns keep every pixel square.
-func _turned_pictures() -> Dictionary:
-	var pictures: Dictionary = {}
-	var image := (load(ART + kind.id + ".png") as Texture2D).get_image()
-	image.convert(Image.FORMAT_RGBA8)
-	for quarter: int in 4:
-		pictures[_picture(quarter)] = ImageTexture.create_from_image(image)
-		image.rotate_90(CLOCKWISE)
-	return pictures

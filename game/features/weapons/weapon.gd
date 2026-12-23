@@ -2,8 +2,10 @@ class_name Weapon
 extends Node3D
 ## One way to attack. Its numbers come from data/weapons.json, and get better with every level.
 
-## Something thrown came down here.
-signal landed(place: Vector2)
+const ART := "res://assets/art/weapons/"
+
+## It did something you should hear.
+signal struck(sound: StringName)
 
 var kind: WeaponKind
 
@@ -21,3 +23,38 @@ func tick(_horde: Horde, _hero: Vector2) -> void:
 ## Call once a frame. between: how far we are from the last tick (0) to the next (1).
 func show_weapon(_foot: Vector3, _between: float) -> void:
 	pass
+
+
+## The enemies nearest to the hero and in reach, nearest first.
+func nearest(horde: Horde, hero: Vector2, wanted: int) -> PackedInt32Array:
+	var found := PackedInt32Array()
+	for number: int in wanted:
+		var closest := -1
+		var least := kind.reach * kind.reach
+		for i: int in horde.count:
+			var away_x := horde.x[i] - hero.x
+			var away_z := horde.z[i] - hero.y
+			var squared := away_x * away_x + away_z * away_z
+			if squared < least and i not in found:
+				least = squared
+				closest = i
+		if closest < 0:
+			break
+		found.append(closest)
+	return found
+
+
+## One of the weapon's pictures (extra is added to its file name) in four directions, as name to texture.
+## Quarter turns keep every pixel square.
+func turned_pictures(extra: String) -> Dictionary:
+	var pictures: Dictionary = {}
+	var image := (load(ART + kind.id + extra + ".png") as Texture2D).get_image()
+	image.convert(Image.FORMAT_RGBA8)
+	for quarter: int in 4:
+		pictures[picture_name(extra, quarter)] = ImageTexture.create_from_image(image)
+		image.rotate_90(CLOCKWISE)
+	return pictures
+
+
+func picture_name(extra: String, quarter: int) -> StringName:
+	return StringName("%s%s_%d" % [kind.id, extra, quarter])

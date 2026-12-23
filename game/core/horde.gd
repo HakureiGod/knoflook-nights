@@ -120,6 +120,10 @@ func tick(hero: Vector2, hero_direction: Vector2) -> void:
 	_move(hero, hero_direction)
 
 
+func radius_of(i: int) -> float:
+	return _kinds[kind[i]].radius
+
+
 ## Hurts everyone in this weapon's reach, each at its own moment: right away, then again about
 ## every weapon.seconds, never all in step: a whole crowd flashing together hurts the eyes. Call it every tick.
 func hurt_round(hero: Vector2, weapon: WeaponKind) -> void:
@@ -133,7 +137,7 @@ func hurt_round(hero: Vector2, weapon: WeaponKind) -> void:
 		if away_x * away_x + away_z * away_z > reach * reach:
 			continue
 		_hurt_again[i] = _ticks + roundi(weapon.seconds * TICKS_PER_SECOND) + _luck.randi_range(-2, 2)
-		_hurt_one(i, Vector2(away_x, away_z), hero, weapon)
+		hurt_one(i, hero, weapon)
 
 
 ## Hurts everyone round this place at once, for things that land or explode there.
@@ -141,11 +145,12 @@ func hurt_at(place: Vector2, weapon: WeaponKind, hero: Vector2) -> void:
 	for i: int in range(count - 1, -1, -1):
 		var away := Vector2(x[i], z[i]) - place
 		if away.length() < weapon.splash + _kinds[kind[i]].radius:
-			_hurt_one(i, Vector2(x[i], z[i]) - hero, hero, weapon)
+			hurt_one(i, hero, weapon)
 
 
-## away: from the hero, who it is pushed away from.
-func _hurt_one(i: int, away: Vector2, hero: Vector2, weapon: WeaponKind) -> void:
+## Hurts one enemy and pushes it away from the hero. When it dies, another takes its number.
+func hurt_one(i: int, hero: Vector2, weapon: WeaponKind) -> void:
+	var away := Vector2(x[i], z[i]) - hero
 	var damage := weapon.damage + _luck.randi_range(-weapon.damage_spread, weapon.damage_spread)
 	hurt.emit(hero + away, damage)
 	health[i] -= damage

@@ -14,7 +14,8 @@ var damage_spread: int = 0  ## the damage is up to this much lower or higher
 var seconds: float = 1.0  ## from one hit to the next
 var reach: float = 1.0  ## metres
 var splash: float = 0.0  ## metres round the place where something thrown lands
-var count: int = 1  ## how many are thrown at once
+var width: float = 0.0  ## of a swing in degrees, or of a line in metres to each side
+var count: int = 1  ## how many are thrown or cast at once
 var knockback: float = 0.0  ## metres
 var levels: Array = []  ## what level 2, 3 and so on add, each with a text for its card
 
@@ -34,6 +35,7 @@ static func load_all() -> Array[WeaponKind]:
 		weapon.seconds = entry.seconds
 		weapon.reach = entry.reach
 		weapon.splash = entry.get("splash", 0.0)
+		weapon.width = entry.get("width", 0.0)
 		weapon.count = int(entry.get("count", 1))
 		weapon.knockback = entry.knockback
 		weapon.levels = entry.levels
@@ -55,6 +57,7 @@ func at_level(level: int, damage_part: float = 1.0, reach_part: float = 1.0, pac
 	better.attack = attack
 	better.helped_by = helped_by
 	better.splash = splash
+	better.width = width
 	better.count = count
 	better.damage_spread = damage_spread
 	better.knockback = knockback
@@ -65,6 +68,8 @@ func at_level(level: int, damage_part: float = 1.0, reach_part: float = 1.0, pac
 		full_damage += added.get("damage", 0.0)
 		better.reach += added.get("reach", 0.0)
 		better.splash += added.get("splash", 0.0)
+		better.width += added.get("width", 0.0)
+		better.knockback += added.get("knockback", 0.0)
 		better.count += int(added.get("count", 0))
 		better.seconds += added.get("seconds", 0.0)
 	better.damage = roundi(full_damage * damage_part)

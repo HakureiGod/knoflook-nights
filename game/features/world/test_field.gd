@@ -10,6 +10,7 @@ const NIGHTFALL_SECONDS := 4.0
 const LUCK_SEED := 4242
 const MOST_TICKS := 3  # in one frame; after a hiccup the horde skips the rest instead of racing
 const STATS_SECONDS := 0.5
+const TEST_CROWD := 300
 const HIT_PUSH_REACH := 2.5  # metres; a hit pushes the slimes away, so you can escape
 const HIT_PUSH := 0.9
 
@@ -19,7 +20,8 @@ const HIT_PUSH := 0.9
 @onready var _light_button: Button = %LightButton
 @onready var _back_button: Button = %BackButton
 @onready var _stats_label: Label = %Stats
-@onready var _size_buttons: HBoxContainer = %SizeButtons
+@onready var _crowd_button: Button = %CrowdButton
+@onready var _weapon_button: Button = %WeaponButton
 @onready var _clock: Label = %Clock
 @onready var _new_night_button: Button = %NewNightButton
 @onready var _minute_button: Button = %MinuteButton
@@ -116,7 +118,7 @@ func _build_world() -> void:
 	world.add_child(_horde_view)
 	world.add_child(_clove_view)
 	world.add_child(_arsenal)
-	_arsenal.landed.connect(func(_place: Vector2) -> void: _sounds.play(&"land", randf_range(0.9, 1.1)))
+	_arsenal.struck.connect(func(sound: StringName) -> void: _sounds.play(sound, randf_range(0.9, 1.1)))
 	_level_up.add_to_world(world, _hero, _horde)
 	world.add_child(_camera)
 	var looks: Array[Texture2D] = []
@@ -224,15 +226,11 @@ func _add_part(part: StringName, milliseconds: float) -> void:
 
 
 func _set_up_horde_buttons() -> void:
-	for wanted: int in HordeMeasure.SIZES:
-		var button := Button.new()
-		button.text = str(wanted)
-		button.focus_mode = Control.FOCUS_NONE
-		button.pressed.connect(func() -> void:
-			_measure.stop()
-			_set_horde_size(wanted))
-		_size_buttons.add_child(button)
-	_size_buttons.move_child(_sound_button, -1)
+	_crowd_button.text = str(TEST_CROWD)
+	_crowd_button.pressed.connect(func() -> void:
+		_measure.stop()
+		_set_horde_size(TEST_CROWD))
+	_weapon_button.pressed.connect(_give_weapon)
 	_sound_button.pressed.connect(func() -> void:
 		_sounds.is_on = not _sounds.is_on
 		_sound_button.text = "Mute" if _sounds.is_on else "Sound")
@@ -254,6 +252,15 @@ func _set_up_horde_buttons() -> void:
 		DisplayServer.clipboard_set(_report.text)
 		_copy_button.text = "Copied")
 	_close_button.pressed.connect(_report_panel.hide)
+
+
+## The next weapon the hero doesn't have yet, to try it right away.
+func _give_weapon() -> void:
+	for kind: WeaponKind in WeaponKind.load_all():
+		if _level_up.build.level_of(kind.id) == 0:
+			_level_up.build.choose(kind.id)
+			_use_build()
+			return
 
 
 func _begin_night() -> void:

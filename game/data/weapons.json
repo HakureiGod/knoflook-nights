@@ -40,6 +40,46 @@
         { "text": "Throws faster", "seconds": -0.3 },
         { "text": "One more, and 8 more damage", "count": 1, "damage": 8 }
       ]
+    },
+    {
+      "id": "frying_pan",
+      "name": "Frying Pan",
+      "text": "Swings and knocks enemies back",
+      "attack": "swung",
+      "helped_by": ["damage", "reach", "pace"],
+      "damage": 13,
+      "damage_spread": 2,
+      "seconds": 1.35,
+      "reach": 2.5,
+      "width": 110,
+      "knockback": 1.6,
+      "levels": [
+        { "text": "6 more damage", "damage": 6 },
+        { "text": "A wider swing", "width": 40 },
+        { "text": "Swings behind you too", "count": 1 },
+        { "text": "Swings faster", "seconds": -0.35 },
+        { "text": "Longer, and 10 more damage", "reach": 0.5, "damage": 10 }
+      ]
+    },
+    {
+      "id": "fishing_line",
+      "name": "Fishing Line",
+      "text": "Whips the farthest enemy, and all in between",
+      "attack": "cast",
+      "helped_by": ["damage", "reach", "pace"],
+      "damage": 14,
+      "damage_spread": 2,
+      "seconds": 1.25,
+      "reach": 6.5,
+      "width": 0.3,
+      "knockback": 0.2,
+      "levels": [
+        { "text": "7 more damage", "damage": 7 },
+        { "text": "Hits further beside the line", "width": 0.25 },
+        { "text": "One more line", "count": 1 },
+        { "text": "Casts faster", "seconds": -0.35 },
+        { "text": "One more, and 10 more damage", "count": 1, "damage": 10 }
+      ]
     }
   ]
 }

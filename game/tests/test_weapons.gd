@@ -40,7 +40,8 @@ func test_every_weapon_is_complete() -> void:
 		check(Arsenal.attacks.has(kind.attack), "%s has an attack that exists" % kind.id)
 		check_equal(kind.most_levels(), 6, "%s has six levels" % kind.id)
 		check(kind.at_level(6).seconds > 0.1, "%s never gets absurdly fast" % kind.id)
-		if kind.attack == &"thrown":
+		check(ResourceLoader.exists("res://assets/art/icons/" + kind.id + ".png"), "%s has an icon" % kind.id)
+		if kind.attack in [&"thrown", &"swung"]:
 			check(ResourceLoader.exists(ThrownWeapon.ART + kind.id + ".png"), "%s has a picture" % kind.id)
 
 
@@ -68,6 +69,73 @@ func test_one_landing_hurts_the_group() -> void:
 	_throw(_kind(&"pickaxe"), horde, 1.0)
 	check(horde.health[0] < 1000 and horde.health[1] < 1000, "both in the group")
 	check_equal(horde.health[2], 1000, "not the one further on")
+
+
+func test_frying_pan_hits_in_front_and_knocks_back() -> void:
+	var horde := _horde([1.5, 2.2, -2.0, 5.0])
+	var weapon := SwungWeapon.new()
+	weapon.use(_kind(&"frying_pan"))
+	weapon.tick(horde, HERO)
+	check(horde.health[0] < 1000 and horde.health[1] < 1000, "both in front")
+	check_equal(horde.health[2], 1000, "not behind")
+	check_equal(horde.health[3], 1000, "not far away")
+	var from := horde.x[0]
+	horde.tick(HERO, Vector2.ZERO)
+	horde.tick(HERO, Vector2.ZERO)
+	check(horde.x[0] > from + 0.5, "it flies back")
+	weapon.free()
+
+
+func test_a_better_pan_swings_behind_too() -> void:
+	var horde := _horde([1.5, -2.0])
+	var weapon := SwungWeapon.new()
+	weapon.use(_kind(&"frying_pan").at_level(4))
+	weapon.tick(horde, HERO)
+	check(horde.health[0] < 1000 and horde.health[1] < 1000, "on both sides")
+	weapon.free()
+
+
+func test_pan_points_where_it_goes() -> void:
+	var weapon := SwungWeapon.new()
+	weapon.use(_kind(&"frying_pan"))
+	check_equal(weapon.picture_towards(0.0), &"frying_pan_0", "right")
+	check_equal(weapon.picture_towards(TAU / 8.0), &"frying_pan_diagonal_0", "right and down")
+	check_equal(weapon.picture_towards(-TAU / 4.0), &"frying_pan_3", "up")
+	weapon.free()
+
+
+func test_fishing_line_hits_all_up_to_the_farthest() -> void:
+	var horde := _horde([2.0, 4.0, 6.0, 9.0, -3.0])
+	var weapon := CastWeapon.new()
+	weapon.use(_kind(&"fishing_line"))
+	for tick: int in 8:
+		weapon.tick(horde, HERO)
+	for i: int in 3:
+		check(horde.health[i] < 1000, "enemy %d is on the way" % i)
+	check_equal(horde.health[3], 1000, "out of reach")
+	check_equal(horde.health[4], 1000, "on the other side")
+	weapon.free()
+
+
+func test_more_lines_go_other_ways() -> void:
+	var horde := _horde([4.0, 6.0, -3.0])
+	var weapon := CastWeapon.new()
+	weapon.use(_kind(&"fishing_line").at_level(4))
+	check_equal(weapon.farthest(horde, HERO, 2).size(), 2, "two directions")
+	check_equal(weapon.farthest(horde, HERO, 3).size(), 2, "there is no third")
+	weapon.free()
+
+
+func test_the_dead_do_not_confuse_a_strike() -> void:
+	for id: StringName in [&"frying_pan", &"fishing_line"]:
+		var horde := _horde([1.0, 1.5, 2.0, 2.4])
+		for i: int in 4:
+			horde.health[i] = 1
+		var kind := _kind(id)
+		var hits := Strikes.fan(horde, HERO, 0.0, kind) if id == &"frying_pan" \
+				else Strikes.line(horde, HERO, HERO + Vector2(4.0, 0.0), kind)
+		check_equal(hits, 4, "%s hits each once" % id)
+		check_equal(horde.count, 0, "all gone")
 
 
 func test_arsenal_takes_up_and_puts_away() -> void:

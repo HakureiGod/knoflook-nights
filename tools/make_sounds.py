@@ -110,5 +110,20 @@ def main():
         tone(fall, start, 0.6, note(steps - 12), 0.5)
     save("fall", fall, 0.55)
 
+    swing = silence(0.16)
+    hiss(swing, 0, 0.16, 1.0, 0.75, 0.4, swell=True)
+    save("swing", swing, 0.22)
+
+    pan = silence(0.4)  # a small gong
+    hiss(pan, 0, 0.09, 0.5, 0.6, 0.3, swell=True)
+    for pitch, loud, seconds in ((note(4), 1.0, 0.3), (note(4) * 2.76, 0.5, 0.18), (note(4) * 5.4, 0.25, 0.08)):
+        tone(pan, 0.03, seconds, pitch, loud, attack=0.001)
+    save("pan", pan, 0.35)
+
+    whip = silence(0.14)
+    hiss(whip, 0, 0.05, 1.0, 0.1, 0.5)
+    tone(whip, 0, 0.1, note(26), 0.5, to_pitch=note(14), attack=0.001)
+    save("whip", whip, 0.24)
+
 
 main()

@@ -3,9 +3,10 @@ extends Node3D
 ## All weapons the hero carries. A weapon in data/weapons.json names its attack; here you see which script
 ## that is. A new weapon with an attack that exists needs only data and a picture.
 
-static var attacks: Dictionary = {&"cloud": GarlicCloud, &"thrown": ThrownWeapon}
+static var attacks: Dictionary = {
+	&"cloud": GarlicCloud, &"thrown": ThrownWeapon, &"swung": SwungWeapon, &"cast": CastWeapon}
 
-signal landed(place: Vector2)
+signal struck(sound: StringName)
 
 var _weapons: Dictionary = {}  # id to Weapon
 
@@ -20,7 +21,7 @@ func use(kinds: Array[WeaponKind]) -> void:
 	for kind: WeaponKind in kinds:
 		if not _weapons.has(kind.id):
 			var weapon: Weapon = attacks[kind.attack].new()
-			weapon.landed.connect(landed.emit)
+			weapon.struck.connect(struck.emit)
 			_weapons[kind.id] = weapon
 			add_child(weapon)
 		_weapons[kind.id].use(kind)
