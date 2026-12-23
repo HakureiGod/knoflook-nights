@@ -32,8 +32,10 @@ func is_there() -> bool:
 	return place != Vector2.INF
 
 
+## Comes to the front, but stays just behind a hero who stands before it.
 func make_way(hero: Vector2) -> void:
-	bring_forward(IN_FRONT if place.distance_to(hero) > IN_FRONT else 0.0)
+	var behind := hero.y + Hero.FORWARD - place.y
+	bring_forward(clampf(behind - 0.1, 0.0, IN_FRONT) if place.distance_to(hero) < IN_FRONT and hero.y >= place.y else IN_FRONT)
 
 
 func has_landed() -> bool:
