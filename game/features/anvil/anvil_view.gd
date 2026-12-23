@@ -3,6 +3,7 @@ extends SpriteBatch
 ## The Anvil the boss leaves behind. It drops from the sky and stays until the end of the night.
 
 const DROP_SECONDS := 0.35
+const IN_FRONT := 2.5  # metres; a tree must not hide it, but it must not hide the hero either
 const DROP_HEIGHT := 9.0
 
 var place := Vector2.INF  ## INF while there is none
@@ -29,6 +30,10 @@ func clear() -> void:
 
 func is_there() -> bool:
 	return place != Vector2.INF
+
+
+func make_way(hero: Vector2) -> void:
+	bring_forward(IN_FRONT if place.distance_to(hero) > IN_FRONT else 0.0)
 
 
 func has_landed() -> bool:

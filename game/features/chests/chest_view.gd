@@ -4,6 +4,7 @@ extends SpriteBatch
 
 const ART := "res://assets/art/chests/"
 const MOST := 12
+const IN_FRONT := 2.5  # metres; a tree must not hide it
 const HOP_HEIGHT := 1.6
 
 var _chests: Chests
@@ -12,6 +13,7 @@ var _chests: Chests
 func _init() -> void:
 	super(SpriteSheet.new({&"chest": load(ART + "chest.png")}), MOST)
 	let_glow(1.0)
+	bring_forward(IN_FRONT)
 
 
 func use(chests: Chests) -> void:

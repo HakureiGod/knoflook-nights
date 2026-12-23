@@ -317,6 +317,7 @@ func _point() -> void:
 		wanted.append(chest.place)
 	if _anvil.is_there():
 		wanted.append(_anvil.place)
+		_anvil.make_way(_hero.place)
 	var feared := PackedVector2Array()
 	var boss := _boss.find(_horde) if _boss != null else -1
 	if boss >= 0:
