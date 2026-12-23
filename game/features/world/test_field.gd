@@ -43,7 +43,8 @@ const HIT_PUSH := 0.9
 @onready var _copy_button: Button = %CopyButton
 @onready var _close_button: Button = %CloseButton
 
-var _map: GroundMap
+var _map: EndlessMap
+var _land: Land
 var _camera := FieldCamera.new()
 var _hero: Hero
 var _light: Color
@@ -98,7 +99,8 @@ var _measure := HordeMeasure.new()
 
 
 func _ready() -> void:
-	_map = GroundMap.from_file(PLACE)
+	_map = GroundMap.from_file(PLACE) as EndlessMap
+	_map.begin(randi())
 	for problem: String in _map.errors:
 		push_error("%s: %s" % [PLACE, problem])
 	add_child(_sounds)
@@ -185,12 +187,8 @@ func _leave() -> void:
 
 func _build_world() -> void:
 	var world := Node3D.new()
-	world.add_child(Ground.new(_map))
-	var scenery := Scenery.new(_map, LUCK_SEED)
-	var things := SpriteBatch.new(SpriteSheet.new(Scenery.pictures()), scenery.items.size())
-	for item: Dictionary in scenery.items:
-		things.add(item.picture, item.foot)
-	world.add_child(things)
+	_land = Land.new(_map, _camera)
+	world.add_child(_land)
 	_hero = Hero.new(_map)
 	world.add_child(_hero)
 	var kinds := EnemyKind.load_all()
@@ -620,7 +618,9 @@ func _start_over() -> void:
 	_chest_view.use(_chests)
 	_health = Health.new()
 	_level_healed = 1
+	_map.begin(randi())  # every night another world
 	_hero.start_over()
+	_land.start_over(_hero.place)
 	_arsenal.show()
 	_last_frame_usec = 0
 	_killed = 0
@@ -637,6 +637,7 @@ func _set_horde_size(wanted: int) -> void:
 
 
 func _follow_hero() -> void:
+	_land.follow(_hero.place)
 	RenderingServer.global_shader_parameter_set("hero_position", _hero.foot())
 	_camera.follow(_hero.foot())
 

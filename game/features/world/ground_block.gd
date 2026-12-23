@@ -1,41 +1,73 @@
-class_name Ground
+class_name GroundBlock
 extends Node3D
-## The ground of a place in 3D: land, banks down to the water, bridges, and the water itself.
+## One block of a place in 3D: land, banks down to the water, bridges, the water itself, and what stands on it.
 
 const GROUND_SHADER := preload("res://assets/shaders/ground.gdshader")
 const WATER_SHADER := preload("res://assets/shaders/water.gdshader")
 const METRE := 1.0 / GroundPicture.TILE
 const WATER_DEPTH := GroundPicture.BANK_HEIGHT * METRE
 const EDGE_DEPTH := GroundPicture.EDGE_HEIGHT * METRE
-## How far plain grass goes on around the map, in metres.
-const FIELD_AROUND := 60.0
 ## At this many squares from the shore the water is at its darkest.
-const DEEPEST := 5.0
+const DEEPEST := 5
+const TALLEST := 8.0  # metres that a tree can stick out of the block
 
 var _map: GroundMap
+var _area: Rect2i
 var _picture: GroundPicture
 var _tool := SurfaceTool.new()
 
 
-func _init(map: GroundMap) -> void:
+## block: its number, counted in blocks.
+func _init(map: GroundMap, block: Vector2i) -> void:
 	_map = map
-	_picture = GroundPicture.new(map)
-	_add_land()
-	_add_water()
+	_area = Rect2i(block * EndlessMap.BLOCK, Vector2i.ONE * EndlessMap.BLOCK)
+
+
+## Made in small parts, one per frame, so walking never stutters. Returns whether there is more to do.
+func build(step: int, sheet: SpriteSheet) -> bool:
+	match step:
+		0:
+			_map.ground_at(_area.position.x, _area.position.y)  # the map works out this block
+		1:
+			_map.thing_at(_area.position.x, _area.position.y)
+		2:
+			_picture = GroundPicture.new(_map, _area)
+		3:
+			_add_land()
+			_picture = null
+		4:
+			_add_water()
+		5:
+			_add_things(sheet)
+	return step < 5
+
+
+func _add_things(sheet: SpriteSheet) -> void:
+	var items := Scenery.items_in(_map, _area)
+	var things := SpriteBatch.new(sheet, maxi(1, items.size()))
+	for item: Dictionary in items:
+		things.add(item.picture, item.foot)
+	things.custom_aabb = AABB(Vector3(_area.position.x, 0.0, _area.position.y),
+		Vector3(_area.size.x, 0.1, _area.size.y)).grow(TALLEST)
+	add_child(things)
 
 
 func _add_land() -> void:
 	_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for row: int in _map.rows:
-		for column: int in _map.columns:
-			var ground := _map.ground_at(column, row)
-			if ground == GroundMap.WATER:
+	for row: int in range(_area.position.y, _area.end.y):
+		var from := _area.position.x  # land beside each other becomes one long strip
+		for column: int in range(_area.position.x, _area.end.x + 1):
+			var is_end := column == _area.end.x
+			if is_end or _map.is_water(column, row):
+				if column > from:
+					_flat(Rect2(from, row, column - from, 1.0), _picture.squares(from, row, column - from))
+				from = column + 1
+			if is_end:
+				break
+			if _map.is_water(column, row):
 				_add_banks(column, row)
-				continue
-			_flat(Rect2(column, row, 1.0, 1.0), _picture.square(column, row))
-			if ground == GroundMap.PLANKS and _map.ground_at(column, row + 1) == GroundMap.WATER:
+			elif _map.is_wet(column, row) and _map.is_water(column, row + 1):
 				_wall(Vector2(column, row + 1), Vector2(column + 1, row + 1), EDGE_DEPTH, _picture.bridge_edge())
-	_add_field_around()
 	var look := ShaderMaterial.new()
 	look.shader = GROUND_SHADER
 	look.set_shader_parameter("picture", ImageTexture.create_from_image(_picture.image))
@@ -54,48 +86,34 @@ func _add_banks(column: int, row: int) -> void:
 		_wall(Vector2(left + 1.0, back), Vector2(left + 1.0, back + 1.0), WATER_DEPTH, _picture.bank())
 
 
-func _add_field_around() -> void:
-	var grass := Rect2(Vector2(_plain_grass()) * GroundPicture.TILE / Vector2(_picture.image.get_size())
-		+ Vector2(0.5, 0.5) / Vector2(_picture.image.get_size()), Vector2.ZERO)
-	var wide := _map.columns + FIELD_AROUND * 2.0
-	_flat(Rect2(-FIELD_AROUND, -FIELD_AROUND, wide, FIELD_AROUND), grass)
-	_flat(Rect2(-FIELD_AROUND, _map.rows, wide, FIELD_AROUND), grass)
-	_flat(Rect2(-FIELD_AROUND, 0.0, FIELD_AROUND, _map.rows), grass)
-	_flat(Rect2(_map.columns, 0.0, FIELD_AROUND, _map.rows), grass)
-
-
-func _plain_grass() -> Vector2i:
-	for row: int in _map.rows:
-		for column: int in _map.columns:
-			if _map.ground_at(column, row) == GroundMap.GRASS:
-				return Vector2i(column, row)
-	return Vector2i.ZERO
-
-
+## Its maps are one square larger on every side, so the colours run on into the next block.
 func _add_water() -> void:
-	var distance := _map.shore_distance()
-	var depth := Image.create_empty(_map.columns, _map.rows, false, Image.FORMAT_R8)
-	var bridges := Image.create_empty(_map.columns, _map.rows, false, Image.FORMAT_R8)
 	var wet := Rect2i()
-	for row: int in _map.rows:
-		for column: int in _map.columns:
-			if not _map.is_wet(column, row):
-				continue
-			var deep := maxi(0, distance[row * _map.columns + column] - 1) / DEEPEST
-			depth.set_pixel(column, row, Color(minf(1.0, deep), 0.0, 0.0))
-			if _map.ground_at(column, row) == GroundMap.PLANKS:
-				bridges.set_pixel(column, row, Color.RED)
-			var here := Rect2i(column, row, 1, 1)
-			wet = wet.merge(here) if wet.has_area() else here
+	for row: int in range(_area.position.y, _area.end.y):
+		for column: int in range(_area.position.x, _area.end.x):
+			if _map.is_wet(column, row):
+				var here := Rect2i(column, row, 1, 1)
+				wet = wet.merge(here) if wet.has_area() else here
 	if not wet.has_area():
 		return
+	var around := wet.grow(1)
+	var depth := Image.create_empty(around.size.x, around.size.y, false, Image.FORMAT_R8)
+	var bridges := Image.create_empty(around.size.x, around.size.y, false, Image.FORMAT_R8)
+	for row: int in around.size.y:
+		for column: int in around.size.x:
+			var square := around.position + Vector2i(column, row)
+			var deep := maxi(0, _map.depth_at(square.x, square.y, DEEPEST + 1) - 1) / float(DEEPEST)
+			depth.set_pixel(column, row, Color(deep, 0.0, 0.0))
+			if _map.ground_at(square.x, square.y) == GroundMap.PLANKS:
+				bridges.set_pixel(column, row, Color.RED)
 	_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	_flat(Rect2(wet), Rect2())
 	var look := ShaderMaterial.new()
 	look.shader = WATER_SHADER
 	look.set_shader_parameter("depth_map", ImageTexture.create_from_image(depth))
 	look.set_shader_parameter("bridge_map", ImageTexture.create_from_image(bridges))
-	look.set_shader_parameter("map_size", Vector2(_map.columns, _map.rows))
+	look.set_shader_parameter("map_corner", Vector2(around.position))
+	look.set_shader_parameter("map_size", Vector2(around.size))
 	_show(_tool.commit(), look, -WATER_DEPTH)
 
 

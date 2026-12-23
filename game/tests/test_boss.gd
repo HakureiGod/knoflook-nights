@@ -100,8 +100,9 @@ func test_it_stands_still_while_it_attacks_and_roots_end_with_it() -> void:
 
 
 func test_what_it_leaves_can_be_reached() -> void:
-	var map := GroundMap.from_file("res://data/places/greenwood.json")
-	for point: Vector2 in [Vector2(-8.0, -8.0), Vector2(map.columns + 9.0, 5.0), Vector2(3.0, map.rows + 4.0)]:
+	var rows: PackedStringArray = ["......", ".~~~~.", ".~~~~.", ".~~~~.", "......"]
+	var map := GroundMap.from_rows(rows)
+	for point: Vector2 in [Vector2(-8.0, -8.0), Vector2(15.0, 3.0), Vector2(3.0, 2.5)]:
 		check(map.can_walk(map.nearest_walkable(point)), "%s ends up on the ground" % point)
 
 

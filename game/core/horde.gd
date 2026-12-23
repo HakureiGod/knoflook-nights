@@ -51,7 +51,6 @@ var _kinds: Array[EnemyKind]
 var _map: GroundMap
 var _luck := RandomNumberGenerator.new()
 var _sight := Sight.new()
-var _wet := PackedByteArray()
 var _first := PackedInt32Array()  # the first enemy in each square, or -1
 var _next := PackedInt32Array()  # the next enemy in the same square, or -1
 var _square := PackedInt32Array()
@@ -70,9 +69,6 @@ func _init(kinds: Array[EnemyKind], map: GroundMap, luck_seed: int) -> void:
 	_luck.seed = luck_seed
 	_flight = Flight.new(_sight, _luck)
 	_first.resize(GRID * GRID)
-	for row: int in map.rows:
-		for column: int in map.columns:
-			_wet.append(1 if map.ground_at(column, row) == GroundMap.WATER else 0)
 
 
 ## What the camera can see, in metres: half the width at the hero, how much of that is added per metre
@@ -437,11 +433,7 @@ func _remove_gone(gone: PackedInt32Array) -> void:
 
 
 func _wet_at(at_x: float, at_z: float) -> bool:
-	var column := floori(at_x)
-	var row := floori(at_z)
-	if column < 0 or row < 0 or column >= _map.columns or row >= _map.rows:
-		return false
-	return _wet[row * _map.columns + column] == 1
+	return _map.is_water(floori(at_x), floori(at_z))
 
 
 ## Puts an enemy just out of sight, ahead of the hero when they're walking.

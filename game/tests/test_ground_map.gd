@@ -12,12 +12,19 @@ func test_walking_stops_at_water_and_edges() -> void:
 	check_equal(map.walk(Vector2(0.1, 0.1), Vector2(-0.2, -0.2)), Vector2(0.1, 0.1), "you stop in a corner")
 
 
-func test_shore_distance() -> void:
+func test_deep_water_is_far_from_the_shore() -> void:
 	var map := GroundMap.from_rows([".....", ".~~~.", ".~~~.", ".~~~.", "....."])
-	var distance := map.shore_distance()
-	check_equal(distance[0], 0, "land")
-	check_equal(distance[1 * 5 + 1], 1, "next to land")
-	check_equal(distance[2 * 5 + 2], 2, "the middle")
+	check_equal(map.depth_at(0, 0, 6), 0, "land")
+	check_equal(map.depth_at(1, 1, 6), 1, "next to land")
+	check_equal(map.depth_at(2, 2, 6), 2, "the middle")
+	check_equal(map.depth_at(2, 2, 1), 1, "never more than you ask for")
+
+
+func test_planks_lie_across_the_way() -> void:
+	var map := GroundMap.from_rows(["..:..", "~~=~~", "~~=~~", "..:.."])
+	check(map.bridge_runs_down(2, 1), "from top to bottom")
+	map = GroundMap.from_rows([".~~.", ":==:", ".~~."])
+	check(not map.bridge_runs_down(1, 1), "from left to right")
 
 
 func test_uneven_maps_are_refused() -> void:
@@ -26,17 +33,10 @@ func test_uneven_maps_are_refused() -> void:
 
 
 func test_every_place_is_fine() -> void:
-	var letters := GroundMap.GRASS + GroundMap.DIRT + GroundMap.WATER + GroundMap.PLANKS
 	var found := 0
 	for file: String in DirAccess.get_files_at("res://data/places"):
-		if file.get_extension() != "json":
-			continue
-		found += 1
-		var map := GroundMap.from_file("res://data/places/" + file)
-		check(map.errors.is_empty(), "%s: %s" % [file, map.errors])
-		for row: int in map.rows:
-			for column: int in map.columns:
-				check(letters.contains(map.ground_at(column, row)), "%s: known ground at %d, %d" % [file, column, row])
-				if not map.thing_at(column, row).is_empty():
-					check(map.ground_at(column, row) == GroundMap.GRASS, "%s: thing on grass at %d, %d" % [file, column, row])
+		if file.get_extension() == "json":
+			found += 1
+			var map := GroundMap.from_file("res://data/places/" + file)
+			check(map.errors.is_empty(), "%s: %s" % [file, map.errors])
 	check(found > 0, "found the places")

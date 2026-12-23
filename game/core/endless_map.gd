@@ -1,0 +1,317 @@
+class_name EndlessMap
+extends GroundMap
+## A place without an end, made from a recipe (data/places/*.json) and a seed. What is on a square depends only
+## on those two, so a block you left behind comes back exactly the same.
+##
+## Paths run between crossings, one in every cell of a wide grid. Every pond stays inside its own cell of
+## another grid, so ponds never touch: there is always a way around.
+
+const BLOCK := 16  # squares on each side
+const KEPT := 7  # blocks from the hero; further ones are forgotten
+const POND_ROUNDS := 3  # a pond is a few circles in a row
+const POND_EDGE := 1.0  # squares that stay free inside a pond's cell
+const RAGGED := 0.7  # squares; how uneven the shore is
+const FREE_START := 4.0  # squares round the start without trees
+
+var _recipe: Dictionary
+var _seed: int = 1
+var _grounds: Dictionary[Vector2i, PackedByteArray] = {}
+var _covers: Dictionary[Vector2i, PackedByteArray] = {}
+var _ponds: Dictionary[Vector2i, PackedVector3Array] = {}  # circles: x, y and radius
+var _groves := FastNoiseLite.new()
+var _flowers := FastNoiseLite.new()
+var _shore := FastNoiseLite.new()
+var _last_block := Vector2i(1 << 30, 0)  # asking about the same block again is the usual case
+var _last_ground := PackedByteArray()
+
+
+## Another world from the same recipe.
+func begin(new_seed: int) -> void:
+	_seed = new_seed
+	_grounds.clear()
+	_covers.clear()
+	_ponds.clear()
+	_last_block = Vector2i(1 << 30, 0)
+	for noise: FastNoiseLite in [_groves, _flowers, _shore]:
+		noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		noise.fractal_type = FastNoiseLite.FRACTAL_NONE
+	_groves.seed = hash([_seed, "groves"])
+	_groves.frequency = 1.0 / float(_recipe.groves.size)
+	_flowers.seed = hash([_seed, "flowers"])
+	_flowers.frequency = 0.09
+	_shore.seed = hash([_seed, "shore"])
+	_shore.frequency = 0.22
+
+
+static func block_of(place: Vector2) -> Vector2i:
+	return Vector2i((place / BLOCK).floor())
+
+
+## Forgets the blocks far away from here, so a long walk doesn't fill the memory.
+func forget_far(from: Vector2) -> void:
+	var here := block_of(from)
+	for blocks: Dictionary in [_grounds, _covers]:
+		for block: Vector2i in blocks.keys():
+			if maxi(absi(block.x - here.x), absi(block.y - here.y)) > KEPT:
+				blocks.erase(block)
+
+
+func is_inside(_column: int, _row: int) -> bool:
+	return true
+
+
+func ground_at(column: int, row: int) -> String:
+	return String.chr(_ground_code(column, row))
+
+
+func is_water(column: int, row: int) -> bool:
+	return _ground_code(column, row) == WATER_CODE
+
+
+func is_wet(column: int, row: int) -> bool:
+	var code := _ground_code(column, row)
+	return code == WATER_CODE or code == PLANKS_CODE
+
+
+func is_path(column: int, row: int) -> bool:
+	var code := _ground_code(column, row)
+	return code == DIRT_CODE or code == PLANKS_CODE
+
+
+func thing_at(column: int, row: int) -> String:
+	var block := Vector2i(floori(column / float(BLOCK)), floori(row / float(BLOCK)))
+	if not _covers.has(block):
+		_covers[block] = _make_cover(block)
+	var code := _covers[block][(row - block.y * BLOCK) * BLOCK + column - block.x * BLOCK]
+	return String.chr(code) if code > 0 else ""
+
+
+const WATER_CODE := 126  # the letters of GroundMap as numbers, for speed
+const PLANKS_CODE := 61
+const DIRT_CODE := 58
+const GRASS_CODE := 46
+
+
+func _ground_code(column: int, row: int) -> int:
+	var block := Vector2i(floori(column / float(BLOCK)), floori(row / float(BLOCK)))
+	if block != _last_block:
+		if not _grounds.has(block):
+			_grounds[block] = _make_ground(block)
+		_last_block = block
+		_last_ground = _grounds[block]
+	return _last_ground[(row - block.y * BLOCK) * BLOCK + column - block.x * BLOCK]
+
+
+func _read(data: Dictionary) -> void:
+	for part: String in ["paths", "ponds", "groves", "trees", "small"]:
+		if not data.get(part) is Dictionary:
+			errors.append("the recipe has no \"%s\"" % part)
+	if not errors.is_empty():
+		return
+	_recipe = data
+	for part: String in ["trees", "small"]:
+		for letter: String in _recipe[part]:
+			if not THINGS.has(letter):
+				errors.append("\"%s\" has an unknown letter: %s" % [part, letter])
+	if _pond_room() < float(_recipe.ponds.largest) + 1.0:
+		errors.append("the largest pond doesn't fit in its cell")
+	begin(1)
+
+
+func _luck_for(what: String, cell: Vector2i) -> RandomNumberGenerator:
+	var luck := RandomNumberGenerator.new()
+	luck.seed = hash([_seed, what, cell.x, cell.y])
+	return luck
+
+
+## --- Ground ---
+
+func _make_ground(block: Vector2i) -> PackedByteArray:
+	var ground := PackedByteArray()
+	ground.resize(BLOCK * BLOCK)
+	ground.fill(GRASS_CODE)
+	var corner := block * BLOCK
+	var area := Rect2i(corner, Vector2i(BLOCK, BLOCK))
+	_fill_ponds(ground, area)
+	var apart := int(_recipe.paths.apart)
+	var first := Vector2i((Vector2(corner) / apart).floor()) - Vector2i.ONE
+	var last := Vector2i((Vector2(corner + area.size) / apart).floor()) + Vector2i.ONE
+	for y: int in range(first.y, last.y + 1):
+		for x: int in range(first.x, last.x + 1):
+			var cell := Vector2i(x, y)
+			var luck := _luck_for("paths", cell)
+			if luck.randf() < float(_recipe.paths.right) or cell == Vector2i.ZERO:
+				_lay_path(ground, area, _crossing(cell), _crossing(cell + Vector2i.RIGHT), false)
+			if luck.randf() < float(_recipe.paths.down):
+				_lay_path(ground, area, _crossing(cell), _crossing(cell + Vector2i.DOWN), true)
+	return ground
+
+
+func _fill_ponds(ground: PackedByteArray, area: Rect2i) -> void:
+	for x: int in [area.position.x, area.end.x - 1]:
+		for y: int in [area.position.y, area.end.y - 1]:
+			for circle: Vector3 in _pond_at(x, y):
+				var reach := Vector2.ONE * (circle.z + RAGGED)
+				var middle := Vector2(circle.x, circle.y)
+				var near := Rect2i(Rect2(middle - reach, reach * 2.0).grow(1.0)).intersection(area)
+				for row: int in range(near.position.y, near.end.y):
+					for column: int in range(near.position.x, near.end.x):
+						if _is_pond(column, row):
+							ground[(row - area.position.y) * BLOCK + column - area.position.x] = WATER_CODE
+
+
+## Where the paths of this cell meet. The hero starts on the one in the middle.
+func _crossing(cell: Vector2i) -> Vector2i:
+	if cell == Vector2i.ZERO:
+		return start
+	var luck := _luck_for("crossing", cell)
+	var apart := float(_recipe.paths.apart)
+	return cell * int(apart) + Vector2i(roundi(luck.randf_range(-0.28, 0.28) * apart), roundi(luck.randf_range(-0.28, 0.28) * apart))
+
+
+## A winding path from one crossing to the next. It goes straight over water, so a bridge is never crooked.
+func _lay_path(ground: PackedByteArray, area: Rect2i, from: Vector2i, to: Vector2i, goes_down: bool) -> void:
+	var wide := int(_recipe.paths.wide)
+	var bend := int(_recipe.paths.bend)
+	if not Rect2i(from, Vector2i.ZERO).expand(to).grow(bend + wide + 1).intersects(area):
+		return
+	# Along the path, and across it.
+	var a := Vector2i(from.y, from.x) if goes_down else from
+	var b := Vector2i(to.y, to.x) if goes_down else to
+	var across := a.y
+	for along: int in range(a.x, b.x + 1):
+		var part := float(along - a.x) / maxi(1, b.x - a.x)
+		var wave := _shore.get_noise_2d(along * 0.35, a.x * 7.0 + a.y * 13.0) * bend * sin(PI * part) * 1.6
+		var wanted := roundi(lerpf(a.y, b.y, smoothstep(0.1, 0.9, part)) + wave)
+		var is_bridge := _crosses_water(along, across, wide, goes_down)
+		if not is_bridge and not _crosses_water(along + 1, across, wide, goes_down):
+			var next := across + clampi(wanted - across, -1, 1)
+			if next != across and not _crosses_water(along, next, wide, goes_down):
+				_lay_step(ground, area, along, across, wide, goes_down, false)  # as wide where it bends
+				across = next
+		_lay_step(ground, area, along, across, wide, goes_down, is_bridge)
+	while across != b.y:
+		across += signi(b.y - across)
+		_lay_step(ground, area, b.x, across, wide, goes_down, _crosses_water(b.x, across, wide, goes_down))
+
+
+func _crosses_water(along: int, across: int, wide: int, goes_down: bool) -> bool:
+	for side: int in wide:
+		if _is_pond(across + side, along) if goes_down else _is_pond(along, across + side):
+			return true
+	return false
+
+
+func _lay_step(
+		ground: PackedByteArray, area: Rect2i, along: int, across: int, wide: int, goes_down: bool, is_bridge: bool) -> void:
+	for side: int in wide:
+		var square := Vector2i(across + side, along) if goes_down else Vector2i(along, across + side)
+		if area.has_point(square):
+			var number := (square.y - area.position.y) * BLOCK + square.x - area.position.x
+			if is_bridge:
+				ground[number] = PLANKS_CODE
+			elif ground[number] == GRASS_CODE:
+				ground[number] = DIRT_CODE
+
+
+## --- Ponds ---
+
+## How far a pond's circles can reach from the middle of its cell.
+func _pond_room() -> float:
+	return float(_recipe.ponds.apart) * 0.5 - POND_EDGE - RAGGED
+
+
+## The circles of the only pond that can reach this square.
+func _pond_at(column: int, row: int) -> PackedVector3Array:
+	var apart := float(_recipe.ponds.apart)
+	var cell := Vector2i(floori(column / apart), floori(row / apart))
+	if not _ponds.has(cell):
+		_ponds[cell] = _make_pond(cell)
+	return _ponds[cell]
+
+
+func _is_pond(column: int, row: int) -> bool:
+	for circle: Vector3 in _pond_at(column, row):
+		var away := Vector2(column + 0.5 - circle.x, row + 0.5 - circle.y).length()
+		if away < circle.z - RAGGED or (away < circle.z + RAGGED
+				and away < circle.z + _shore.get_noise_2d(column, row) * RAGGED):
+			return true
+	return false
+
+
+func _make_pond(cell: Vector2i) -> PackedVector3Array:
+	var luck := _luck_for("pond", cell)
+	var circles := PackedVector3Array()
+	if luck.randf() >= float(_recipe.ponds.share):
+		return circles
+	var middle := (Vector2(cell) + Vector2(0.5, 0.5)) * float(_recipe.ponds.apart)
+	var way := Vector2.from_angle(luck.randf_range(-0.6, 0.6))  # rather wide than tall
+	var largest := luck.randf_range(float(_recipe.ponds.smallest), float(_recipe.ponds.largest))
+	var shift := Vector2.from_angle(luck.randf() * TAU) * sqrt(luck.randf()) * (_pond_room() - largest)
+	for number: int in POND_ROUNDS:
+		var radius := largest * (1.0 if number == 1 else luck.randf_range(0.55, 0.85))
+		var spot := shift + way * (number - 1) * luck.randf_range(0.8, 1.2) * largest
+		spot = spot.limit_length(_pond_room() - radius)
+		circles.append(Vector3(middle.x + spot.x, middle.y + spot.y, radius))
+	# No pond on a crossing: paths begin and end on land.
+	var paths := float(_recipe.paths.apart)
+	var near := Vector2i((middle / paths).round())
+	for y: int in range(near.y - 1, near.y + 2):
+		for x: int in range(near.x - 1, near.x + 2):
+			var crossing := Vector2(_crossing(Vector2i(x, y)))
+			for circle: Vector3 in circles:
+				if crossing.distance_to(Vector2(circle.x, circle.y)) < circle.z + 4.0:
+					return PackedVector3Array()
+	return circles
+
+
+## --- What stands on it ---
+
+func _make_cover(block: Vector2i) -> PackedByteArray:
+	var cover := PackedByteArray()
+	cover.resize(BLOCK * BLOCK)
+	var luck := _luck_for("cover", block)
+	var most_trees := float(_recipe.groves.inside)
+	var few_trees := float(_recipe.groves.outside)
+	var grove_from := float(_recipe.groves.from)
+	var small_from := 1.0 - float(_recipe.small_share)
+	_ground_code(block.x * BLOCK, block.y * BLOCK)
+	var ground := _grounds[block]
+	for number: int in BLOCK * BLOCK:
+		var ticket := luck.randf()  # low: a tree, high: something small
+		if (ticket >= most_trees and ticket < small_from) or ground[number] != GRASS_CODE:
+			continue
+		var column := block.x * BLOCK + number % BLOCK
+		var row := block.y * BLOCK + number / BLOCK
+		if ticket < most_trees:
+			if ((ticket < few_trees or _groves.get_noise_2d(column, row) > grove_from) and _has_room(column, row)):
+				cover[number] = _pick(_recipe.trees, luck.randf())
+		else:
+			var letter := _pick(_recipe.small, luck.randf())
+			if letter == "f".unicode_at(0) and _flowers.get_noise_2d(column, row) < 0.0:
+				continue  # flowers stand together
+			cover[number] = letter
+	return cover
+
+
+## Trees keep off the paths, and don't stand where the hero begins.
+func _has_room(column: int, row: int) -> bool:
+	if Vector2(column - start.x, row - start.y).length() < FREE_START:
+		return false
+	for side: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+		if is_path(column + side.x, row + side.y):
+			return false
+	return true
+
+
+## shares: a letter and how often it comes.
+func _pick(shares: Dictionary, ticket: float) -> int:
+	var total := 0.0
+	for share: float in shares.values():
+		total += share
+	var left := ticket * total
+	for letter: String in shares:
+		left -= float(shares[letter])
+		if left < 0.0:
+			return letter.unicode_at(0)
+	return 0

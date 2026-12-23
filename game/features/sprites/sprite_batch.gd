@@ -4,6 +4,8 @@ extends MultiMeshInstance3D
 
 const SPRITE_SHADER := preload("res://assets/shaders/sprite.gdshader")
 
+const FAR := 50000.0  # metres; further than anyone walks in a night
+
 var _sheet: SpriteSheet
 
 
@@ -23,7 +25,7 @@ func _init(sheet: SpriteSheet, room: int) -> void:
 	multimesh.instance_count = room
 	multimesh.visible_instance_count = 0
 	# The shader places the pictures, so Godot can't work out by itself where they are.
-	custom_aabb = AABB(Vector3(-1000.0, -10.0, -1000.0), Vector3(2000.0, 20.0, 2000.0))
+	custom_aabb = AABB(Vector3(-FAR, -10.0, -FAR), Vector3(FAR * 2.0, 20.0, FAR * 2.0))
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 

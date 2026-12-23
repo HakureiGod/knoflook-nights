@@ -7,6 +7,7 @@ render_mode unshaded, shadows_disabled;
 
 uniform sampler2D depth_map : filter_linear, repeat_disable;  // red: distance from the shore
 uniform sampler2D bridge_map : filter_nearest, repeat_disable;  // red: a bridge above this square
+uniform vec2 map_corner;  // the first square of both maps, in metres
 uniform vec2 map_size;
 
 const vec3 WATER = vec3(0.141, 0.624, 0.871);
@@ -24,7 +25,7 @@ void vertex() {
 
 void fragment() {
 	vec2 pixel = floor(place.xz * 16.0);
-	vec2 square = (pixel + 0.5) / 16.0 / map_size;
+	vec2 square = ((pixel + 0.5) / 16.0 - map_corner) / map_size;
 	float time = mod(TIME, 3600.0);
 	vec3 color = mix(WATER, DEEP, texture(depth_map, square).r * 0.45);
 

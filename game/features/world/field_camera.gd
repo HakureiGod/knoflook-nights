@@ -7,6 +7,7 @@ extends Camera3D
 
 const TILT := deg_to_rad(50.0)
 const DISTANCE := 25.0
+const MOST_ABOVE := 70.0  # metres
 const PIXELS_PER_METRE := 16.0
 ## The camera looks a little above the feet, at the hero's middle.
 const LOOK_AT := Vector3(0.0, 0.6, 0.0)
@@ -46,6 +47,12 @@ func widening() -> float:
 func sight_below() -> float:
 	var height := sin(TILT) * DISTANCE + LOOK_AT.y
 	return cos(TILT) * DISTANCE - height / tan(TILT + _half_angle())
+
+
+## And how far above the hero.
+func sight_above() -> float:
+	var height := sin(TILT) * DISTANCE + LOOK_AT.y
+	return minf(MOST_ABOVE, height / tan(maxf(0.05, TILT - _half_angle())) - cos(TILT) * DISTANCE)
 
 
 func _half_angle() -> float:

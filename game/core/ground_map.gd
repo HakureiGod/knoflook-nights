@@ -1,12 +1,13 @@
 class_name GroundMap
 extends RefCounted
 ## A place as squares: what the ground is, what stands on it, and where you can walk.
-## Read from data/places/*.json. One square is one metre in the 3D world, 16 pixels in the art.
+## This one is drawn square by square; EndlessMap makes them up as you go. One square is one metre in the 3D world, 16 pixels in the art.
 
 const GRASS := "."
 const DIRT := ":"
 const WATER := "~"
 const PLANKS := "="
+const LONGEST_BRIDGE := 24  # squares
 
 ## What each letter in "things" stands for: the pictures it can use (assets/art/greenwood).
 const THINGS: Dictionary = {
@@ -26,7 +27,7 @@ var _things: PackedStringArray = []
 
 static func from_file(path: String) -> GroundMap:
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-	var map := GroundMap.new()
+	var map := EndlessMap.new() if data is Dictionary and data.has("paths") else GroundMap.new()
 	if data is Dictionary:
 		map._read(data)
 	else:
@@ -84,27 +85,34 @@ func walk(from: Vector2, step: Vector2) -> Vector2:
 	return from
 
 
-## For every square, how many squares it is from the shore (0 on land), row by row.
-func shore_distance() -> PackedInt32Array:
-	var distance := PackedInt32Array()
-	distance.resize(columns * rows)
-	distance.fill(-1)
-	var queue: Array[Vector2i] = []
-	for row: int in rows:
-		for column: int in columns:
-			if not is_wet(column, row):
-				distance[row * columns + column] = 0
-				queue.append(Vector2i(column, row))
-	var next := 0
-	while next < queue.size():
-		var cell := queue[next]
-		next += 1
-		for side: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
-			var other := cell + side
-			if is_inside(other.x, other.y) and distance[other.y * columns + other.x] < 0:
-				distance[other.y * columns + other.x] = distance[cell.y * columns + cell.x] + 1
-				queue.append(other)
-	return distance
+func is_water(column: int, row: int) -> bool:
+	return is_inside(column, row) and ground_at(column, row) == WATER
+
+
+## How many squares a wet square is from the shore: 0 on land, never more than most.
+func depth_at(column: int, row: int, most: int) -> int:
+	for away: int in most:
+		for side: int in range(-away, away + 1):
+			var rest := away - absi(side)
+			if not is_wet(column + side, row + rest) or not is_wet(column + side, row - rest):
+				return away
+	return most
+
+
+## Whether you cross this bridge from top to bottom: then the path goes on above or below it.
+func bridge_runs_down(column: int, row: int) -> bool:
+	for side: int in [-1, 1]:
+		var at := row
+		while ground_at(column, at) == PLANKS and absi(at - row) < LONGEST_BRIDGE:
+			at += side
+		if ground_at(column, at) == DIRT:
+			return true
+	return false
+
+
+## A path or a bridge.
+func is_path(column: int, row: int) -> bool:
+	return ground_at(column, row) in [DIRT, PLANKS]
 
 
 ## Water, or water under a bridge.
