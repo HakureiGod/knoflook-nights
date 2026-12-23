@@ -7,6 +7,8 @@ const SPEED := 4.0  # metres per second
 const QUICKNESS := 40.0  # how fast it starts, stops and turns, in metres per second, per second
 const HOPS_PER_SECOND := 3.0
 const HOP_HEIGHT := 0.16
+const JUMP_SECONDS := 0.34
+const JUMP_HEIGHT := 0.75
 const FLASH_SECONDS := 0.12
 const BLINKS_PER_SECOND := 9.0
 const FORWARD := 2.0  # metres: slimes this close in front don't cover the hero
@@ -25,6 +27,7 @@ var _walked: float = 0.0
 var _batch: SpriteBatch
 var _lift: float = 0.0  # metres above the ground
 var _hop: float = 0.0
+var _jump_left: float = 0.0
 var _flash_left: float = 0.0
 var _blink_left: float = 0.0
 
@@ -56,7 +59,9 @@ func walk(wanted: Vector2, delta: float) -> void:
 		_walked += delta * heading.length()
 		if absf(wanted.x) > 0.1:
 			_picture = &"garlic_blue_left" if wanted.x < 0.0 else &"garlic_blue_right"
+	_jump_left = maxf(0.0, _jump_left - delta)
 	_hop = absf(sin(_walked * HOPS_PER_SECOND * PI)) * HOP_HEIGHT
+	_hop = maxf(_hop, sin(_jump_left / JUMP_SECONDS * PI) * JUMP_HEIGHT)
 	_flash_left = maxf(0.0, _flash_left - delta)
 	_blink_left = maxf(0.0, _blink_left - delta)
 	_batch.visible = fmod(_blink_left * BLINKS_PER_SECOND, 1.0) < 0.5
@@ -75,6 +80,11 @@ func flash() -> void:
 	_draw_hero()
 
 
+## A jump for joy, while walking on.
+func jump() -> void:
+	_jump_left = JUMP_SECONDS
+
+
 ## Blinks for this long: nobody can hurt the hero meanwhile.
 func blink(seconds: float) -> void:
 	_blink_left = seconds
@@ -84,6 +94,7 @@ func blink(seconds: float) -> void:
 func start_over() -> void:
 	place = Vector2(_map.start) + Vector2(0.5, 0.5)
 	heading = Vector2.ZERO
+	_jump_left = 0.0
 	_flash_left = 0.0
 	_blink_left = 0.0
 	_lift = 0.0

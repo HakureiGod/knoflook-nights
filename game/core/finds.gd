@@ -1,7 +1,7 @@
 class_name Finds
 extends RefCounted
-## What can lie on the ground after something breaks: food, the magnet and the golden garlic bomb. They stay until the hero walks
-## over them, and food also waits until it's needed.
+## What can lie on the ground after something breaks: food, the magnet and the golden garlic bomb. They stay
+## until the hero walks over them, and food also waits until it's needed.
 
 const FOOD := &"food"
 const MAGNET := &"magnet"
@@ -23,6 +23,7 @@ class Find:
 	var age: float = 0.0  ## seconds
 
 var lying: Array[Find] = []
+var taken_from := Vector2.ZERO  ## where the last one lay
 
 var _luck := RandomNumberGenerator.new()
 
@@ -63,4 +64,5 @@ func tick(hero: Vector2, is_hurt: bool) -> StringName:
 	if taken == null:
 		return &""
 	lying.erase(taken)
+	taken_from = taken.place
 	return taken.kind

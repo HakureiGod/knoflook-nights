@@ -69,6 +69,9 @@ var _chests := Chests.new()
 var _breakables: Breakables
 var _finds := Finds.new()
 var _find_view := FindView.new()
+var _eat_show := EatShow.new()
+var _eaten: int = 0  # the health that the last food gave
+var _numbers := DamageNumbers.new(_camera)
 var _bomb: Bomb  # null while there is none
 var _bomb_ring := BombRing.new()
 var _finds_tried: int = 0
@@ -209,6 +212,8 @@ func _build_world() -> void:
 	world.add_child(_coin_view)
 	world.add_child(_chest_view)
 	world.add_child(_find_view)
+	world.add_child(_eat_show)
+	_eat_show.bitten.connect(_bite)
 	world.add_child(_bomb_ring)
 	_bomb_ring.warm_up(_hero.foot())
 	world.add_child(_root_view)
@@ -227,13 +232,12 @@ func _build_world() -> void:
 	_hero_look = looks.size()
 	looks.append(load(Hero.ART + "garlic_blue_left.png"))
 	_bursts = Bursts.new(looks)
-	var numbers := DamageNumbers.new(_camera)
 	world.add_child(_bursts)
 	world.add_child(_health_bar)
-	world.add_child(numbers)
+	world.add_child(_numbers)
 	world.add_child(_flock_warning)
 	world.add_child(_pointers)
-	_horde.hurt.connect(numbers.add)
+	_horde.hurt.connect(_numbers.add)
 	_horde.died.connect(func(place: Vector2, kind: int) -> void:
 		if kinds[kind].stands():
 			_break(place, kind)
@@ -291,7 +295,11 @@ func _move_horde(delta: float) -> void:
 	_flock_warning.follow(_hero.foot())
 	_root_view.show_roots()
 	_point()
-	_health_bar.show_health(_hero.foot(), _health.part())
+	if _health.left > 0:
+		_eat_show.show_eating(_hero.foot(), delta)
+	# The health is there at once, but the bar fills bite by bite.
+	var to_come := _eat_show.left_to_eat() * _eaten / _health.most
+	_health_bar.show_health(_hero.foot(), minf(_health.part(), maxf(0.02, _health.part() - to_come)), delta)
 	_arsenal.show_weapons(_hero.foot(), _tick_time / Horde.TICK)
 	var shown := Time.get_ticks_usec()
 	_add_part(&"move", (moved - started) / 1000.0)
@@ -478,6 +486,18 @@ func _break(place: Vector2, kind: int) -> void:
 		_cloves.drop(spot, Breakables.clove_worth(seconds), _hero.place)
 
 
+func _bite(number: int) -> void:
+	_sounds.play(&"bite", 0.9 + 0.12 * number)
+	_sounds.buzz(15)
+	if number < EatShow.BITES:
+		return
+	_hero.jump()
+	_health_bar.light_up()
+	_numbers.add_healing(_hero.place, _eaten)
+	_sounds.play(&"heal")
+	_sounds.buzz(35)
+
+
 func _earn(gold: int) -> void:
 	if gold > 0 and _health.left > 0:
 		_level_up.build.gold += gold
@@ -489,9 +509,10 @@ func _look_for_finds() -> void:
 		return
 	match _finds.tick(_hero.place, _health.left < _health.most):
 		Finds.FOOD:
+			var before := _health.left
 			_health.heal(Finds.FOOD_HEALS)
-			_sounds.play(&"eat")
-			_sounds.buzz(20)
+			_eaten = _health.left - before
+			_eat_show.begin(_finds.taken_from)
 		Finds.MAGNET:
 			_cloves.call_all()
 			_coins.call_all()
@@ -700,6 +721,7 @@ func _start_over() -> void:
 	_horde.clear()
 	_cloves.clear()
 	_coins.clear()
+	_eat_show.stop()
 	_bomb = null
 	_level_up.start_over(Build.new(randi()))
 
