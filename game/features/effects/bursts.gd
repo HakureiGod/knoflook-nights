@@ -8,16 +8,20 @@ const BITS := 9  # per enemy
 const BIT_SIZE := 2  # art pixels
 const COLOURS := 3  # per kind
 const MOST_DEAD := 60
-const MOST_BITS := 400
+const MOST_BITS := 500
+const CRUMBS := 520
+const CRUMBLE_SECONDS := 0.6
 const GRAVITY := 14.0
 
 var _dead: Array[Dictionary] = []  # place, kind, age
 var _bits: Array[Dictionary] = []  # at, speed, age, picture
+var _looks: Array[Texture2D] = []
 var _luck := RandomNumberGenerator.new()
 
 
 ## looks: a picture of everyone who can die here; add_dead() takes its number.
 func _init(looks: Array[Texture2D]) -> void:
+	_looks = looks
 	var pictures: Dictionary = {}
 	for index: int in looks.size():
 		var image := looks[index].get_image()
@@ -46,6 +50,33 @@ static func main_colours(image: Image) -> Array[Color]:
 	return colours.slice(0, COLOURS) if not colours.is_empty() else [Color.WHITE] as Array[Color]
 
 
+## Someone big crumbles from the top down: pixels in the shape and the colours of its picture.
+func crumble(place: Vector2, kind: int) -> void:
+	var look := _looks[kind].get_image()
+	look.convert(Image.FORMAT_RGBA8)
+	var colours := main_colours(look)
+	var tall := look.get_height()
+	for number: int in CRUMBS:
+		var x := _luck.randi() % look.get_width()
+		var y := _luck.randi() % tall
+		var colour := look.get_pixel(x, y)
+		if colour.a < 0.5 or _bits.size() >= MOST_BITS:
+			continue
+		var nearest := 0
+		for other: int in colours.size():
+			if _apart(colour, colours[other]) < _apart(colour, colours[nearest]):
+				nearest = other
+		_bits.append({
+			"at": Vector3(place.x + (x - look.get_width() * 0.5) / 16.0, (tall - y) / 16.0, place.y),
+			"speed": Vector3(_luck.randf_range(-1.5, 1.5), _luck.randf_range(0.0, 2.5), _luck.randf_range(-0.8, 0.8)),
+			"age": -CRUMBLE_SECONDS * y / tall - _luck.randf() * 0.15 - 0.35,
+			"picture": _bit_name(kind, nearest)})
+
+
+static func _apart(one: Color, other: Color) -> float:
+	return absf(one.r - other.r) + absf(one.g - other.g) + absf(one.b - other.b)
+
+
 ## kind: the number of its picture.
 func add_dead(place: Vector2, kind: int) -> void:
 	if _dead.size() < MOST_DEAD:
@@ -62,6 +93,8 @@ func _process(delta: float) -> void:
 	_dead = _dead.filter(func(one: Dictionary) -> bool: return one.age < FLAT_SECONDS)
 	for bit: Dictionary in _bits:
 		bit.age += delta
+		if bit.age < -0.35:  # its turn to fall comes later
+			continue
 		bit.speed.y -= GRAVITY * delta
 		bit.at += bit.speed * delta
 		bit.at.y = maxf(bit.at.y, 0.0)

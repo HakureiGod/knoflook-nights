@@ -68,7 +68,7 @@ func _send(flock: Dictionary, horde: Horde, hero: Vector2, waves: Waves) -> void
 		var side := row * LOOSE * 0.6 * (1.0 if number % 2 else -1.0)
 		var place := middle + from * row * LOOSE * 0.7 + beside * side
 		place += Vector2(_luck.randf_range(-0.4, 0.4), _luck.randf_range(-0.4, 0.4))
-		horde.add_flying(kind, health, place, -from)
+		horde.add_at(kind, health, place, -from)
 
 
 func _line_at(seconds: float) -> Dictionary:

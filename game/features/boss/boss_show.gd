@@ -1,0 +1,76 @@
+class_name BossShow
+extends TimedShow
+## A boss arrives: it gets dark, two eyes light up, the ground shakes, and there it is with its name.
+## A tap ends it.
+
+const EYES := 0.35  # seconds, like the others
+const RISE := 0.95
+const NAME := 1.25
+const END := 2.6
+const ZOOM := 6.0
+const LIGHT := Color(0.45, 0.75, 0.5, 0.14)
+
+var _calm: Texture2D
+var _angry: Texture2D
+var _name := Label.new()
+
+
+func _init(sounds: Sounds) -> void:
+	super(sounds)
+	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_name.add_theme_font_size_override("font_size", 96)
+	_name.add_theme_color_override("font_color", Color("ff5a4a"))
+	add_child(_name)
+
+
+func begin(kind: EnemyKind) -> void:
+	_calm = load(HordeView.ART + kind.pictures[0] + ".png")
+	_angry = load(HordeView.ART + kind.ready_picture + ".png")
+	_name.text = kind.name
+	_cues.clear()
+	_add_cue(0.05, &"rumble", 1.0, 40)
+	_add_cue(RISE, &"boss", 1.0, 120)
+	_start()
+
+
+func _end() -> float:
+	return END
+
+
+func _skip() -> void:
+	_age = maxf(_age, END)
+
+
+func _show_moment() -> void:
+	color = Color(0.02, 0.03, 0.05, 0.94 * minf(1.0, _age / 0.25))
+	var shown := clampf((_age - NAME) / 0.15, 0.0, 1.0)
+	_name.modulate.a = shown
+	_name.size = Vector2(size.x, 120.0)
+	_name.pivot_offset = _name.size / 2.0
+	_name.scale = Vector2.ONE * lerpf(2.2, 1.0, ease(shown, 0.4))
+	_name.position = Vector2(0.0, size.y * 0.66)
+
+
+func _draw_stage() -> void:
+	var drawn := _calm.get_size() * ZOOM
+	var foot := Vector2(size.x / 2.0, size.y * 0.62)
+	if _age < RISE:
+		# Only its eyes: the pixels round them stay black.
+		if _age > EYES:
+			var open := clampf((_age - EYES) / 0.2, 0.0, 1.0)
+			for side: float in [-1.0, 1.0]:
+				var eye := foot + Vector2(side * 6.0 - 0.5, -31.0) * ZOOM
+				var high := 4.0 * ZOOM * open
+				_stage.draw_rect(Rect2(eye - Vector2(2.0 * ZOOM, high / 2.0), Vector2(4.0 * ZOOM, high)), Color("ffc446"))
+		return
+	var since := _age - RISE
+	_draw_rays(foot - Vector2(0.0, drawn.y * 0.5), 1200.0 * minf(1.0, since / 0.3), LIGHT)
+	var shake := Vector2(sin(_age * 71.0), sin(_age * 53.0)) * 16.0 * maxf(0.0, 1.0 - since / 0.45)
+	var pop := 1.0 + 0.2 * maxf(0.0, 1.0 - since / 0.2)
+	var picture := _angry if since < 0.9 else _calm
+	var now := drawn * pop
+	_stage.draw_texture_rect(picture, Rect2(foot + shake - Vector2(now.x / 2.0, now.y), now), false)
+	var flash := 1.0 - since / 0.2
+	if flash > 0.0:
+		_stage.draw_rect(Rect2(Vector2.ZERO, size), Color(1.0, 1.0, 1.0, 0.7 * flash))

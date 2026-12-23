@@ -197,5 +197,34 @@ def main():
     hiss(leviathan, 0.3, 0.05, 1.0, 0.2, 0.6)
     save("leviathan", leviathan, 0.42)
 
+    rumble = silence(0.9)  # something moves under the ground
+    hiss(rumble, 0, 0.9, 1.4, 0.95, 0.985, swell=True)
+    for number in range(7):
+        tone(rumble, number * 0.11, 0.14, note(-29 + number % 2 * 2), 0.9, attack=0.01, shape="retro")
+    save("rumble", rumble, 0.4)
+
+    boss = silence(1.8)  # a hit, and a deep horn of three notes that don't like each other
+    tone(boss, 0, 0.5, note(-10), 1.4, to_pitch=note(-30), attack=0.001)
+    hiss(boss, 0, 0.5, 1.6, 0.4, 0.96)
+    for number, steps in enumerate([-24, -17, -11]):
+        tone(boss, 0.05 + number * 0.02, 1.6, note(steps), 0.7, to_pitch=note(steps - 1), attack=0.05, shape="retro")
+    save("boss", boss, 0.6)
+
+    roots = silence(0.45)  # wood that breaks through the ground
+    hiss(roots, 0, 0.2, 1.4, 0.3, 0.92)
+    tone(roots, 0, 0.2, note(-22), 1.1, to_pitch=note(-10), attack=0.002, shape="retro")
+    for number in range(4):
+        hiss(roots, 0.05 + number * 0.06, 0.02, 1.0, 0.1, 0.4)
+    save("roots", roots, 0.4)
+
+    falls = silence(1.7)  # a tree comes down, and a bright chord because you did it
+    for number in range(9):
+        hiss(falls, number * 0.05, 0.03, 1.2, 0.1, 0.5)
+    tone(falls, 0.45, 0.6, note(-12), 1.4, to_pitch=note(-32), attack=0.001)
+    hiss(falls, 0.45, 0.6, 1.5, 0.4, 0.96)
+    for number, steps in enumerate([0, 7, 12, 16]):
+        tone(falls, 0.6 + number * 0.07, 1.0, note(steps), 0.5, shape="bell")
+    save("boss_falls", falls, 0.6)
+
 
 main()

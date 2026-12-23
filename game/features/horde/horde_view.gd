@@ -38,8 +38,8 @@ func _init(horde: Horde, kinds: Array[EnemyKind], room: int) -> void:
 		_picture_count.append(kind.pictures.size())
 		for picture: StringName in kind.pictures:
 			var place := _sheet.shader_place(picture)
-			if kind.flies():
-				place.a += SpriteSheet.FLASH  # clear in the dark: they come fast
+			if kind.flies() or kind.is_boss:
+				place.a += SpriteSheet.FLASH  # clear in the dark: they come fast, or are the one to watch
 			_pictures.append(place)
 	_numbers.resize(room * FLOATS)
 	for i: int in room:  # no turning or scaling; that never changes

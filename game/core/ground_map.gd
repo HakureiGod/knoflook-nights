@@ -64,6 +64,18 @@ func can_walk(point: Vector2) -> bool:
 	return is_inside(column, row) and ground_at(column, row) != WATER
 
 
+## The nearest place the hero can walk to, so nothing worth having ends up in the water or the forest.
+func nearest_walkable(point: Vector2) -> Vector2:
+	if can_walk(point):
+		return point
+	for ring: int in range(1, 60):
+		for part: int in 16:
+			var spot := point + Vector2.from_angle(TAU * part / 16.0) * ring * 0.5
+			if can_walk(spot):
+				return spot
+	return Vector2(start) + Vector2(0.5, 0.5)
+
+
 ## Moves from a point, sliding along water and the map's edge instead of stopping dead.
 func walk(from: Vector2, step: Vector2) -> Vector2:
 	for try_step: Vector2 in [step, Vector2(step.x, 0.0), Vector2(0.0, step.y)]:

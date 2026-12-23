@@ -12,6 +12,7 @@ signal died(place: Vector2, kind: int)
 const TICKS_PER_SECOND := 30.0
 const TICK := 1.0 / TICKS_PER_SECOND
 const ROOM_STEP := 100
+const BOSS_FURTHEST := 13.0  # metres from the hero
 const GROUND_PART := 0.35  # the part of a hop spent on the ground
 
 const HERO_RADIUS := 0.45
@@ -113,8 +114,8 @@ func _make_room(room: int) -> void:
 		list.resize(room)
 
 
-## A new enemy at this place, flying this way.
-func add_flying(new_kind: int, new_health: int, place: Vector2, way: Vector2) -> void:
+## A new enemy at this place. Those that fly go this way.
+func add_at(new_kind: int, new_health: int, place: Vector2, way: Vector2) -> void:
 	add(new_kind, new_health, place, Vector2.ZERO)
 	var i := count - 1
 	x[i] = place.x
@@ -128,6 +129,11 @@ func add_flying(new_kind: int, new_health: int, place: Vector2, way: Vector2) ->
 ## How far from the hero the ground is just out of sight, in this direction.
 func out_of_sight(way: Vector2) -> float:
 	return _sight.edge(way)
+
+
+func has_kind(wanted: int) -> bool:
+	var found := kind.find(wanted)
+	return found >= 0 and found < count
 
 
 func blocks(i: int) -> bool:
@@ -349,6 +355,9 @@ func _move(hero: Vector2, hero_direction: Vector2) -> void:
 			continue
 		var to_x := hero.x - from_x
 		var to_z := hero.y - from_z
+		if my_kind.is_boss:
+			_move_boss(i, my_kind, Vector2(to_x, to_z))
+			continue
 		if _sight.is_left_behind(to_x, to_z):
 			_appear(i, hero, hero_direction)
 			continue
@@ -395,6 +404,24 @@ func _move(hero: Vector2, hero_direction: Vector2) -> void:
 			x[i] = from_x
 			z[i] = from_z
 	_remove_gone(gone)
+
+
+## Slowly, but always on: no crowd and no water stops it, and it's never further away than just out of sight.
+func _move_boss(i: int, my_kind: EnemyKind, to_hero: Vector2) -> void:
+	_push_x[i] = 0.0
+	_push_z[i] = 0.0
+	if mood[i] == Flight.READY:
+		return
+	phase[i] = fmod(phase[i] + TICK / my_kind.step_seconds, 1.0)
+	var distance := to_hero.length()
+	var step := my_kind.speed * speed_part * TICK
+	var furthest := minf(BOSS_FURTHEST, _sight.edge(-to_hero / maxf(distance, 0.01)) + 1.0)
+	if distance > furthest:
+		step = distance - furthest
+	elif distance < HERO_RADIUS + my_kind.radius:
+		return
+	x[i] += to_hero.x / distance * step
+	z[i] += to_hero.y / distance * step
 
 
 func _remove_gone(gone: PackedInt32Array) -> void:

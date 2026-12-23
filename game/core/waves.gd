@@ -6,7 +6,11 @@ extends RefCounted
 ## give their health to the next ones that do: it gets harder, not slower. After the last wave the night
 ## goes on without end and gets tougher every minute.
 
+const BOSS_AWAY := 8.0  # metres
 const CATCH_UP := 3.0  # how much faster they come while there are fewer than the wave wants
+
+## It's time for the boss. Answer with send_boss(), after its show.
+signal boss_due
 
 class Wave:
 	var minute: int
@@ -28,6 +32,10 @@ var _luck := RandomNumberGenerator.new()
 var _carrier: int = -1  # the kind that brings a chest
 var _next_carrier: float = 0.0  # seconds
 var _carrier_every: float = 0.0
+var _boss: int = -1  # the kind, or -1
+var _boss_at: float = 0.0  # seconds
+var _boss_calm: float = 1.0  # the part of the others that comes while the boss is there
+var _boss_called: bool = false
 var _due: float = 0.0
 var _endless_from: float = 0.0
 var _endless_health: float = 0.0
@@ -53,6 +61,12 @@ func _init(data: Dictionary, kinds: Array[EnemyKind], luck_seed: int = 1) -> voi
 		_carrier_every = data.carrier.every
 		if _carrier < 0:
 			errors.append("carrier: there is no enemy called %s" % data.carrier.enemy)
+	if data.has("boss"):
+		_boss = EnemyKind.find(kinds, StringName(data.boss.enemy))
+		_boss_at = data.boss.at
+		_boss_calm = data.boss.calm
+		if _boss < 0:
+			errors.append("boss: there is no enemy called %s" % data.boss.enemy)
 	flocks = Flocks.new(data.get("flocks", []), kinds, luck_seed)
 	for entry: Dictionary in data.waves:
 		waves.append(_read_wave(entry))
@@ -63,12 +77,16 @@ func tick(horde: Horde, hero: Vector2, hero_direction: Vector2) -> void:
 	seconds += Horde.TICK
 	var wave := now()
 	horde.speed_part = speed_part()
-	flocks.tick(horde, hero, self)
-	if _carrier >= 0 and seconds >= _next_carrier:  # also when the field is full
+	if _boss >= 0 and not _boss_called and seconds >= _boss_at:
+		call_boss()
+	var calm := _boss_calm if boss_is_here(horde) else 1.0
+	if calm == 1.0:
+		flocks.tick(horde, hero, self)
+	if calm == 1.0 and _carrier >= 0 and seconds >= _next_carrier:  # also when the field is full
 		_next_carrier = seconds + _carrier_every
 		horde.add(_carrier, roundi(_kinds[_carrier].health * health_part()), hero, hero_direction)
-	var hurry := CATCH_UP if horde.count < wave.crowd else 1.0
-	_due += wave.per_second * hurry * Horde.TICK
+	var hurry := CATCH_UP if horde.count < wave.crowd * calm else 1.0
+	_due += wave.per_second * hurry * calm * Horde.TICK
 	while _due >= 1.0:
 		_due -= 1.0
 		if horde.count >= ceiling:
@@ -80,6 +98,27 @@ func tick(horde: Horde, hero: Vector2, hero_direction: Vector2) -> void:
 			waiting -= 1
 			health *= 2.0
 		horde.add(kind, roundi(health), hero, hero_direction)
+
+
+## Now, instead of at its own time.
+func call_boss() -> void:
+	_boss_called = true
+	boss_due.emit()
+
+
+func boss_kind() -> int:
+	return _boss
+
+
+func boss_is_here(horde: Horde) -> bool:
+	return _boss >= 0 and horde.has_kind(_boss)
+
+
+## The boss stands at the top of the screen, as its show ends. Returns its health.
+func send_boss(horde: Horde, hero: Vector2) -> int:
+	var health := roundi(_kinds[_boss].health * health_part())
+	horde.add_at(_boss, health, hero + Vector2(0.0, -BOSS_AWAY), Vector2.ZERO)
+	return health
 
 
 func now() -> Wave:

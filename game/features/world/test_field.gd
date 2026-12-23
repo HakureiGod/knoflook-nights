@@ -11,6 +11,7 @@ const LUCK_SEED := 4242
 const MOST_TICKS := 3  # in one frame; after a hiccup the horde skips the rest instead of racing
 const STATS_SECONDS := 0.5
 const HIT_PUSH_REACH := 2.5  # metres; a hit pushes the slimes away, so you can escape
+const BOSS_CHEST := 3  # upgrades
 const HIT_PUSH := 0.9
 
 @onready var _screen: RetroScreen = %RetroScreen
@@ -53,7 +54,13 @@ var _health_bar := HealthBar.new(_camera)
 var _flock_warning := FlockWarning.new(_camera)
 var _chests := Chests.new()
 var _chest_view := ChestView.new()
-var _chest_pointer := ChestPointer.new(_camera)
+var _pointers := Pointers.new(_camera)
+var _boss: Boss  # null while there is none
+var _boss_waits: bool = false  # its show begins as soon as nothing else is going on
+var _boss_show := BossShow.new(_sounds)
+var _boss_bar := BossBar.new()
+var _root_view := RootView.new(_camera)
+var _anvil := AnvilView.new(_sounds)
 var _chest_show := ChestShow.new(_sounds)
 var _evolution_show := EvolutionShow.new(_sounds)
 var _evolve_hint := EvolveHint.new()
@@ -84,8 +91,11 @@ func _ready() -> void:
 		_health.keep_safe(Health.LEVEL_SAFE_SECONDS))
 	add_child(_chest_show)
 	add_child(_evolution_show)
+	add_child(_boss_show)
+	_boss_show.finished.connect(_send_boss)
 	_evolution_show.finished.connect(_chest_show.go_on)
 	%Stats.add_sibling(_evolve_hint)
+	_evolve_hint.add_sibling(_boss_bar)
 	_chest_show.finished.connect(func() -> void:
 		_use_build()
 		_sounds.play(&"power")
@@ -135,6 +145,9 @@ func _build_world() -> void:
 	world.add_child(_horde_view)
 	world.add_child(_clove_view)
 	world.add_child(_chest_view)
+	world.add_child(_root_view)
+	world.add_child(_anvil)
+	world.add_child(_root_view.red_spots)
 	world.add_child(_arsenal)
 	_arsenal.struck.connect(func(sound: StringName) -> void: _sounds.play(sound, randf_range(0.9, 1.1)))
 	_arsenal.healed.connect(func(health: int) -> void: _health.heal(health))
@@ -151,14 +164,17 @@ func _build_world() -> void:
 	world.add_child(_health_bar)
 	world.add_child(numbers)
 	world.add_child(_flock_warning)
-	world.add_child(_chest_pointer)
+	world.add_child(_pointers)
 	_horde.hurt.connect(numbers.add)
 	_horde.died.connect(func(place: Vector2, kind: int) -> void:
 		_killed += 1
-		_bursts.add_dead(place, kind)
+		if not kinds[kind].is_boss:
+			_bursts.add_dead(place, kind)
 		_cloves.drop(place, kinds[kind].cloves, _hero.place)
 		if kinds[kind].has_chest:
-			_chests.drop(place))
+			_chests.drop(_map.nearest_walkable(place))
+		if _boss != null and kind == _boss.kind:
+			_end_boss(place))
 	_screen.add_world(world)
 
 
@@ -178,6 +194,7 @@ func _move_horde(delta: float) -> void:
 		if _health.left > 0:
 			_arsenal.tick(_horde, _hero.place)
 			_touch_hero()
+		_look_for_boss()
 		_look_for_chest()
 		_gather(_cloves.tick(_hero.place, _level_up.build.boost(&"pickup")))
 	var moved := Time.get_ticks_usec()
@@ -186,7 +203,8 @@ func _move_horde(delta: float) -> void:
 	_clove_view.show_cloves(_tick_time / Horde.TICK)
 	_chest_view.show_chests()
 	_flock_warning.follow(_hero.foot())
-	_chest_pointer.follow(_hero.foot())
+	_root_view.show_roots()
+	_point()
 	_health_bar.show_health(_hero.foot(), _health.part())
 	_arsenal.show_weapons(_hero.foot(), _tick_time / Horde.TICK)
 	var shown := Time.get_ticks_usec()
@@ -197,9 +215,10 @@ func _move_horde(delta: float) -> void:
 ## Slimes hurt by touching. Not in a test crowd: there the hero has to stay for the measuring.
 func _touch_hero() -> void:
 	_health.tick()
+	var roots := _boss.tick(_horde, _hero.place) if _boss != null else 0  # also while nothing can hurt
 	if _waves == null or _health.is_safe() or _level_up.is_busy():
 		return
-	if not _health.hurt(_horde.touch_damage(_hero.place)):
+	if not _health.hurt(maxi(roots, _horde.touch_damage(_hero.place))):
 		return
 	_horde.push_back(_hero.place, HIT_PUSH_REACH, HIT_PUSH)
 	_hero.blink(Health.SAFE_SECONDS)
@@ -207,12 +226,66 @@ func _touch_hero() -> void:
 	if _health.left > 0:
 		_sounds.play(&"hurt")
 		return
+	if _boss != null:
+		_boss.roots.clear()
 	_hero.hide()
 	_arsenal.hide()
 	_bursts.add_dead(_hero.place, _hero_look)
 	_sounds.play(&"fall")
 	_steering.release()
 	_night_end.begin(_waves.clock_text(), _killed, _level_up.build)
+
+
+func _look_for_boss() -> void:
+	if not _boss_waits or _health.left <= 0 or _level_up.is_busy() or _chest_show.visible:
+		return
+	_boss_waits = false
+	_level_up.stand_still()
+	_boss_show.begin(EnemyKind.load_all()[_waves.boss_kind()])
+
+
+func _send_boss() -> void:
+	_boss = Boss.new(_waves.boss_kind())
+	_boss.most_health = _waves.send_boss(_horde, _hero.place)
+	_boss.warned.connect(func() -> void: _sounds.play(&"rumble", randf_range(0.95, 1.05)))
+	_boss.burst.connect(func() -> void: _sounds.play(&"roots", randf_range(0.9, 1.1)))
+	_root_view.use(_boss)
+	_boss_bar.begin(EnemyKind.load_all()[_boss.kind].name)
+	_level_up.go_on()
+
+
+## It falls apart, pushes everyone away, and leaves a good chest and the Anvil.
+func _end_boss(place: Vector2) -> void:
+	_bursts.crumble(place, _boss.kind)
+	_horde.push_back(place, 8.0, 3.0)
+	_health.keep_safe(1.5)
+	_sounds.play(&"boss_falls")
+	_sounds.buzz(200)
+	_chests.drop(_map.nearest_walkable(place + Vector2(-1.4, 0.0)), BOSS_CHEST)
+	if not _anvil.is_there():
+		_anvil.put(_map.nearest_walkable(place + Vector2(1.4, 0.0)))
+	_forget_boss()
+
+
+func _forget_boss() -> void:
+	_boss = null
+	_root_view.use(null)
+	_boss_bar.hide()
+
+
+## Arrows to what is out of sight.
+func _point() -> void:
+	var wanted := PackedVector2Array()
+	for chest: Chests.Chest in _chests.lying:
+		wanted.append(chest.place)
+	if _anvil.is_there():
+		wanted.append(_anvil.place)
+	var feared := PackedVector2Array()
+	var boss := _boss.find(_horde) if _boss != null else -1
+	if boss >= 0:
+		feared.append(Vector2(_horde.x[boss], _horde.z[boss]))
+		_boss_bar.show_health(_boss.health_part(_horde))
+	_pointers.follow(_hero.foot(), wanted, feared)
 
 
 func _gather(worth: int) -> void:
@@ -300,15 +373,19 @@ func _set_up_horde_buttons() -> void:
 	_close_button.pressed.connect(_report_panel.hide)
 
 
-## Calls the new enemies in turn: a flock that flies over, one that stays, a ghoul, and a slime king.
+## Calls the new enemies in turn: the boss, a flock that flies over, one that stays, a ghoul, and a slime king.
 func _call_foe() -> void:
 	if _waves == null:
 		return
-	if _foes_called % 4 < 2:
-		_waves.flocks.call_flock(_foes_called % 4 == 1)
+	var turn := _foes_called % 5
+	if turn == 0:
+		if _boss == null:
+			_waves.call_boss()
+	elif turn < 3:
+		_waves.flocks.call_flock(turn == 2)
 	else:
 		var kinds := EnemyKind.load_all()
-		var foe := EnemyKind.find(kinds, &"ghoul" if _foes_called % 4 == 2 else &"slime_king")
+		var foe := EnemyKind.find(kinds, &"ghoul" if turn == 3 else &"slime_king")
 		_horde.add(foe, roundi(kinds[foe].health * _waves.health_part()), _hero.place, _hero.heading)
 	_foes_called += 1
 
@@ -347,6 +424,7 @@ func _begin_night() -> void:
 	_measure.stop()
 	_start_over()
 	_waves = Waves.from_file(WAVES, EnemyKind.load_all(), randi())
+	_waves.boss_due.connect(func() -> void: _boss_waits = true)
 	_waves.flocks.coming.connect(func(way: Vector2) -> void:
 		_flock_warning.warn(way)
 		_sounds.play(&"squeak", randf_range(0.95, 1.05)))
@@ -357,9 +435,12 @@ func _start_over() -> void:
 	_flock_warning.clear()
 	_chest_show.stop()
 	_evolution_show.stop()
+	_boss_show.stop()
+	_boss_waits = false
+	_forget_boss()
+	_anvil.clear()
 	_chests = Chests.new(randi())
 	_chest_view.use(_chests)
-	_chest_pointer.use(_chests)
 	_health = Health.new()
 	_level_healed = 1
 	_hero.start_over()
