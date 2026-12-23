@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "stay": 60,
+  "hurry": 15,
+  "away": [26, 34],
+  "moments": [
+    {"from": 120, "to": 210, "chance": 1.0},
+    {"from": 330, "to": 420, "chance": 1.0},
+    {"from": 630, "to": 750, "chance": 0.5}
+  ],
+  "visitors": [
+    {"id": "merchant", "looks": ["merchant_cap", "merchant_skull"], "gift": 25},
+    {"id": "stranger", "looks": ["stranger"], "gift": 25},
+    {"id": "worker", "looks": ["worker"], "gift": 25}
+  ]
+}

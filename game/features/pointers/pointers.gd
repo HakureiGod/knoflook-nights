@@ -1,9 +1,11 @@
 class_name Pointers
 extends Node2D
-## Arrows at the edge of the screen: golden ones for what you want, a red one for the boss. Only for what is
-## out of sight.
+## Arrows at the edge of the screen: golden ones for what you want, a white one for a visitor, a red one for the boss.
+## Only for what is out of sight.
 
 const GOLD := Color("ffd541")
+const WHITE := Color("f4f7ff")
+const BLINKS_PER_SECOND := 3.0
 const RED := Color("ff3b30")
 const DARK := Color("18142a")
 const LENGTH := 9.0
@@ -14,6 +16,8 @@ const NUDGE := 3.0  # pixels
 var _camera: Camera3D
 var _wanted := PackedVector2Array()
 var _feared := PackedVector2Array()
+var _friends := PackedVector2Array()
+var _blinks: bool = false
 var _foot := Vector3.ZERO
 var _seconds: float = 0.0
 
@@ -31,6 +35,15 @@ func follow(foot: Vector3, wanted: PackedVector2Array, feared: PackedVector2Arra
 		queue_redraw()
 
 
+## The visitors. in_a_hurry: they are about to go, so it blinks.
+func follow_friends(friends: PackedVector2Array, in_a_hurry: bool) -> void:
+	_friends = friends
+	_blinks = in_a_hurry
+	if not friends.is_empty():
+		visible = true
+		queue_redraw()
+
+
 func _process(delta: float) -> void:
 	_seconds += delta
 
@@ -38,6 +51,8 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	_draw_arrows(_wanted, GOLD)
 	_draw_arrows(_feared, RED)
+	if not _blinks or fmod(_seconds * BLINKS_PER_SECOND, 1.0) < 0.6:
+		_draw_arrows(_friends, WHITE)
 
 
 func _draw_arrows(places: PackedVector2Array, colour: Color) -> void:

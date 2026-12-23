@@ -17,6 +17,7 @@ const LAST_CHEST := 5
 const FALLS_APART := 1.3  # seconds, before the sun comes up over a beaten Nightmare
 const RED_SUN := Color("ff5a3a")
 const GOLDEN_SUN := Color("ffd98a")
+const GIFT_COINS := 5
 const ANVIL_REACH := 1.5  # metres
 const ANVIL_NEAR := 4.0
 const HIT_PUSH := 0.9
@@ -31,6 +32,7 @@ const HIT_PUSH := 0.9
 @onready var _weapon_button: Button = %WeaponButton
 @onready var _chest_button: Button = %ChestButton
 @onready var _find_button: Button = %FindButton
+@onready var _visitor_button: Button = %VisitorButton
 @onready var _clock: Label = %Clock
 @onready var _gold: Label = %Gold
 @onready var _new_night_button: Button = %NewNightButton
@@ -77,6 +79,8 @@ var _bomb: Bomb  # null while there is none
 var _bomb_ring := BombRing.new()
 var _finds_tried: int = 0
 var _chest_view := ChestView.new()
+var _visitors := Visitors.new()
+var _visitor_view := VisitorView.new()
 var _pointers := Pointers.new(_camera)
 var _boss: Boss  # null while there is none
 var _anger: float = 0.0  # how red the Nightmare is; follows its health smoothly
@@ -213,6 +217,7 @@ func _build_world() -> void:
 	world.add_child(_coin_view)
 	world.add_child(_chest_view)
 	world.add_child(_find_view)
+	world.add_child(_visitor_view)
 	world.add_child(_eat_show)
 	world.add_child(_sparkles)
 	_eat_show.bitten.connect(_bite)
@@ -281,6 +286,7 @@ func _move_horde(delta: float) -> void:
 		_look_for_boss()
 		_look_for_dawn()
 		_look_for_finds()
+		_look_for_visitors()
 		_look_for_chest()
 		_look_for_anvil()
 		if get_tree().paused:  # a show has begun
@@ -294,6 +300,7 @@ func _move_horde(delta: float) -> void:
 	_gold.text = str(_level_up.build.gold)
 	_chest_view.show_chests()
 	_find_view.show_finds()
+	_visitor_view.show_visitors(delta)
 	_flock_warning.follow(_hero.foot())
 	_root_view.show_roots()
 	_point()
@@ -347,6 +354,7 @@ func _look_for_boss() -> void:
 	if _waves.is_last_boss(_boss_due) and not _is_dawn:
 		_is_dawn = true
 		_waves.is_quiet = true
+		_visitors.send_away()
 		_begin_sunrise(RED_SUN)
 		return
 	_level_up.stand_still()
@@ -468,6 +476,8 @@ func _point() -> void:
 		_horde_view.colour_fog(_anger)
 		_horde_view.boss_height = (_boss as Nightmare).height if _boss is Nightmare else 0.0
 	_pointers.follow(_hero.foot(), wanted, feared)
+	var guest := _visitors.guest
+	_pointers.follow_friends(PackedVector2Array([guest.place] if guest != null else []), _visitors.is_in_a_hurry())
 
 
 func _gather(worth: int) -> void:
@@ -489,6 +499,31 @@ func _break(place: Vector2, kind: int) -> void:
 		return
 	for spot: Vector2 in Breakables.places_round(place, Breakables.CLOVES):
 		_cloves.drop(spot, Breakables.clove_worth(seconds), _hero.place)
+
+
+func _use_visitors() -> void:
+	_visitors = Visitors.new(randi())
+	_visitor_view.use(_visitors)
+	_visitors.came.connect(func(guest: Visitors.Guest) -> void:
+		_visitor_view.puff(guest.place)
+		_sounds.play(&"visitor")
+		_sounds.buzz(25))
+	# Until they have more to offer, everyone gives some gold for finding them.
+	_visitors.was_met.connect(func(guest: Visitors.Guest) -> void:
+		_sounds.play(&"hello")
+		_sounds.buzz(25)
+		for spot: Vector2 in Breakables.places_round(guest.place, GIFT_COINS):
+			_coins.drop(spot, ceili(float(guest.kind.gift) / GIFT_COINS), _hero.place))
+	_visitors.went.connect(func(guest: Visitors.Guest) -> void:
+		_visitor_view.puff(guest.place)
+		_sounds.play(&"poof"))
+
+
+func _look_for_visitors() -> void:
+	if _waves == null or _health.left <= 0:
+		return
+	var is_calm := _boss == null and _boss_due < 0 and not _waves.is_quiet and not _is_dawn
+	_visitors.tick(_waves.seconds, _hero.place, _map, is_calm and _is_free())
 
 
 func _bite(number: int) -> void:
@@ -598,6 +633,9 @@ func _set_up_horde_buttons() -> void:
 	_foe_button.pressed.connect(_call_foe)
 	_weapon_button.pressed.connect(_give_weapon)
 	_chest_button.pressed.connect(_drop_chest)
+	_visitor_button.pressed.connect(func() -> void:
+		if _waves != null and _is_free():
+			_visitors.invite(_hero.place, _map))
 	_find_button.pressed.connect(func() -> void:
 		_finds.drop([Finds.FOOD, Finds.MAGNET, Finds.BOMB][_finds_tried % 3], _hero.place + Vector2(2.5, 0.0))
 		_finds_tried += 1)
@@ -713,6 +751,7 @@ func _start_over() -> void:
 	_fusion_show.stop()
 	_chests = Chests.new(randi())
 	_chest_view.use(_chests)
+	_use_visitors()
 	_finds = Finds.new(randi())
 	_find_view.use(_finds)
 	_health = Health.new()

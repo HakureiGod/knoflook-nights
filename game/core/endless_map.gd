@@ -15,6 +15,8 @@ const CROSSING_FREE := 3.0  # squares of land round a crossing
 const POND_EDGE := 1.0  # squares that stay free inside a pond's cell
 const RAGGED := 0.7  # squares; how uneven the shore is
 const OBJECT_ATTEMPTS := 40
+const OPEN_ATTEMPTS := 60
+const OBJECT_ROOM := 2.5  # metres
 const FREE_START := 4.0  # squares round the start without trees
 
 var _recipe: Dictionary
@@ -336,6 +338,35 @@ func _is_open(square: Vector2i) -> bool:
 			if _recipe.trees.has(thing_at(square.x + column, square.y + row)):
 				return false
 	return true
+
+
+## A random open place this far from here, with room to stand all round it.
+func open_place(from: Vector2, nearest: float, farthest: float, luck: RandomNumberGenerator) -> Vector2:
+	for attempt: int in OPEN_ATTEMPTS:
+		var way := Vector2.from_angle(luck.randf() * TAU) * luck.randf_range(nearest, farthest)
+		var square := Vector2i((from + way).floor())
+		var place := Vector2(square) + Vector2(0.5, 0.5)
+		if _is_open(square) and _has_dry_edge(square) and not _is_near_object(place):
+			return place
+	return nearest_walkable(from + Vector2(nearest, 0.0))
+
+
+func _has_dry_edge(square: Vector2i) -> bool:
+	for row: int in range(-1, 2):
+		for column: int in range(-1, 2):
+			if is_wet(square.x + column, square.y + row):
+				return false
+	return true
+
+
+func _is_near_object(place: Vector2) -> bool:
+	var cell := object_cell(place)
+	for row: int in range(-1, 2):
+		for column: int in range(-1, 2):
+			var object := object_in(cell + Vector2i(column, row))
+			if not object.is_empty() and place.distance_to(object.place) < OBJECT_ROOM:
+				return true
+	return false
 
 
 func _is_beside_path(square: Vector2i) -> bool:
