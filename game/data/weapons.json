@@ -137,7 +137,7 @@
       "from": "fishing_line",
       "needs": "lucky_lure",
       "name": "Leviathan Lash",
-      "text": "A monster leaps after the line",
+      "text": "A monster hunts for you",
       "attack": "leaping",
       "helped_by": ["damage", "reach", "pace"],
       "damage": 58,
