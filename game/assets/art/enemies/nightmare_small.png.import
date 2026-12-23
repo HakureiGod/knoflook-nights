@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bypgbd3a6isnx"
-path="res://.godot/imported/nightmare_b.png-9f661831b51c47a9907d0aa0bd30766b.ctex"
+uid="uid://ct3yih6iujf3h"
+path="res://.godot/imported/nightmare_small.png-6f42e4ae3eff7e7de8d6a85251699854.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/art/enemies/nightmare_b.png"
-dest_files=["res://.godot/imported/nightmare_b.png-9f661831b51c47a9907d0aa0bd30766b.ctex"]
+source_file="res://assets/art/enemies/nightmare_small.png"
+dest_files=["res://.godot/imported/nightmare_small.png-6f42e4ae3eff7e7de8d6a85251699854.ctex"]
 
 [params]
 

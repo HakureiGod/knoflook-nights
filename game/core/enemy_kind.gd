@@ -20,6 +20,7 @@ var step_seconds: float = 1.0  ## how long one hop or one round of pictures take
 var has_chest: bool = false  ## leaves a chest when it dies
 var name: String = ""  ## only bosses have one
 var is_boss: bool = false  ## nobody can push it aside, it wades through water, and it never loses the hero
+var has_fog: bool = false  ## fog flows round its face
 var pictures: Array[StringName] = []
 var ready_picture: StringName = &""  ## shown just before it dives, or while a boss attacks
 
@@ -49,6 +50,7 @@ static func load_all() -> Array[EnemyKind]:
 		kind.name = entry.get("name", "")
 		kind.is_boss = entry.get("is_boss", false)
 		kind.hops = entry.hops
+		kind.has_fog = entry.get("has_fog", false)
 		kind.floats = entry.get("floats", false)
 		kind.step_seconds = entry.step_seconds
 		for picture: String in entry.pictures:

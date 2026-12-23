@@ -108,7 +108,8 @@
       "moves": "cross",
       "hops": false,
       "step_seconds": 0.35,
-      "pictures": ["nightmare_small_a", "nightmare_small_b"]
+      "pictures": ["nightmare_small"],
+      "has_fog": true
     },
     {
       "id": "nightmare",
@@ -124,7 +125,8 @@
       "is_boss": true,
       "hops": false,
       "step_seconds": 0.9,
-      "pictures": ["nightmare_a", "nightmare_b", "nightmare_c"],
+      "pictures": ["nightmare"],
+      "has_fog": true,
       "ready_picture": "nightmare_ready"
     }
   ]

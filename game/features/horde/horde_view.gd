@@ -37,12 +37,15 @@ func _init(horde: Horde, kinds: Array[EnemyKind], room: int) -> void:
 		_flies.append(kind.flies())
 		_floats.append(kind.floats)
 		_hovers.append(kind.moves == &"hover")
-		_ready.append(Color() if kind.ready_picture == &"" else _sheet.shader_place(kind.ready_picture))
+		var ready := Color() if kind.ready_picture == &"" else _sheet.shader_place(kind.ready_picture)
+		ready.r += SpriteSheet.FLASH * float(kind.has_fog)
+		_ready.append(ready)
 		_first_picture.append(_pictures.size())
 		_picture_count.append(kind.pictures.size())
 		for picture: StringName in kind.pictures:
 			var place := _sheet.shader_place(picture)
 			if kind.flies() or kind.is_boss:
+				place.r += SpriteSheet.FLASH * float(kind.has_fog)
 				place.a += SpriteSheet.FLASH  # clear in the dark: they come fast, or are the one to watch
 			_pictures.append(place)
 	_numbers.resize(room * FLOATS)

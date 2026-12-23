@@ -6,9 +6,11 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 // distance of its foot: whoever stands further back is drawn behind, without sorting.
 // INSTANCE_CUSTOM: where the picture is in the sheet, in pixels (x, y, width, height). With FLASH added
 // to the width it is drawn white, except for its outline, for enemies that are hit. With FLASH added to
-// the height it keeps its own colour in the dark, for small dark ones you have to see coming.
+// the height it keeps its own colour in the dark, for small dark ones you have to see coming. With FLASH
+// added to x, fog flows round it.
 
 #include "res://assets/shaders/night.gdshaderinc"
+#include "res://assets/shaders/fog.gdshaderinc"
 
 uniform sampler2D sheet : filter_nearest, repeat_disable;
 uniform float forward = 0.0;  // drawn as if this many metres nearer: keeps the hero visible in a crowd
@@ -28,6 +30,10 @@ varying flat vec3 foot;
 varying flat float hides_hero;
 varying flat float is_white;
 varying flat float is_clear;
+varying flat float has_fog;
+varying flat float fog_seconds;
+varying flat vec2 picture_size;
+varying vec2 in_picture;
 varying vec2 from_hero;
 
 void vertex() {
@@ -52,11 +58,20 @@ void vertex() {
 	vec4 nearer = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(foot, 1.0) + vec4(0.0, 0.0, forward + step(GIANT, size.x) * GIANT_FORWARD, 0.0));
 	POSITION = vec4(at / (0.5 * VIEWPORT_SIZE), nearer.z / nearer.w, 1.0);
 
-	UV = (INSTANCE_CUSTOM.xy + UV * size) / vec2(textureSize(sheet, 0));
+	vec2 start = INSTANCE_CUSTOM.xy;
+	has_fog = step(FLASH, start.x);
+	start.x -= has_fog * FLASH;
+	picture_size = size;
+	in_picture = UV * size;
+	fog_seconds = TIME + (size.x > GIANT ? 0.0 : mod(float(INSTANCE_ID) * 3.7, 40.0));  // each its own
+	UV = (start + UV * size) / vec2(textureSize(sheet, 0));
 }
 
 void fragment() {
 	vec4 color = texture(sheet, UV);
+	if (has_fog > 0.5 && !is_face(color)) {
+		color = fog(in_picture, picture_size, picture_size.x > GIANT ? 2.0 : 1.0, fog_seconds);
+	}
 	bool checker = mod(floor(FRAGCOORD.x) + floor(FRAGCOORD.y), 2.0) > 0.5;
 	if (color.a < 0.5 || (hides_hero > 0.5 && checker && length(from_hero) < SEE_THROUGH)) {
 		discard;

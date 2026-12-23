@@ -11,18 +11,26 @@ const END := 2.6
 const LOOKS := {
 	&"treant": {"zoom": 6.0, "eyes": Vector2(6.0, -31.0), "size": Vector2(4.0, 4.0), "eye_colour": Color("ffc446"),
 		"light": Color(0.45, 0.75, 0.5, 0.14)},
-	&"nightmare": {"zoom": 3.5, "eyes": Vector2(30.0, -110.5), "size": Vector2(6.0, 6.0), "eye_colour": Color("ff3b30"),
+	&"nightmare": {"zoom": 3.5, "eyes": Vector2(30.0, -108.5), "size": Vector2(6.0, 6.0), "eye_colour": Color("ff3b30"),
 		"light": Color(1.0, 0.25, 0.2, 0.16)},
 }
 
 var _look: Dictionary
+var _has_fog: bool = false
 var _calm: Texture2D
 var _angry: Texture2D
 var _name := Label.new()
+var _foggy := TextureRect.new()  # draws the picture instead, for one with fog
 
 
 func _init(sounds: Sounds) -> void:
 	super(sounds)
+	_foggy.material = ShaderMaterial.new()
+	(_foggy.material as ShaderMaterial).shader = preload("res://assets/shaders/foggy.gdshader")
+	_foggy.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_foggy.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_foggy.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_foggy)
 	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_name.add_theme_font_size_override("font_size", 80)
@@ -35,6 +43,7 @@ func begin(kind: EnemyKind) -> void:
 	_calm = load(HordeView.ART + kind.pictures[0] + ".png")
 	_angry = load(HordeView.ART + kind.ready_picture + ".png")
 	_name.text = kind.name
+	_has_fog = kind.has_fog
 	_cues.clear()
 	_add_cue(0.05, &"rumble", 1.0, 40)
 	_add_cue(RISE, &"boss", 1.0, 120)
@@ -50,6 +59,7 @@ func _skip() -> void:
 
 
 func _show_moment() -> void:
+	_foggy.visible = _has_fog and _age >= RISE
 	color = Color(0.02, 0.03, 0.05, 0.94 * minf(1.0, _age / 0.25))
 	var shown := clampf((_age - NAME) / 0.15, 0.0, 1.0)
 	_name.modulate.a = shown
@@ -78,7 +88,13 @@ func _draw_stage() -> void:
 	var shake := Vector2(sin(_age * 71.0), sin(_age * 53.0)) * 16.0 * maxf(0.0, 1.0 - since / 0.45)
 	var pop := 1.0 + 0.2 * maxf(0.0, 1.0 - since / 0.2)
 	var now := drawn * pop
-	_stage.draw_texture_rect(picture, Rect2(foot + shake - Vector2(now.x / 2.0, now.y), now), false)
+	var place := Rect2(foot + shake - Vector2(now.x / 2.0, now.y), now)
+	if _has_fog:
+		_foggy.texture = picture
+		_foggy.position = place.position
+		_foggy.size = place.size
+	else:
+		_stage.draw_texture_rect(picture, place, false)
 	var flash := 1.0 - since / 0.2
 	if flash > 0.0:
 		_stage.draw_rect(Rect2(Vector2.ZERO, size), Color(1.0, 1.0, 1.0, 0.7 * flash))
