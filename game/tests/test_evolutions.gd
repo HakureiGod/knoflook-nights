@@ -168,3 +168,16 @@ func test_the_monster_bites_everyone_on_its_way_once() -> void:
 		check(lost >= 52 and lost <= 64, "enemy %d is bitten once (%d)" % [i, lost])
 	check_equal(horde.health[3], 100000, "not the one in another direction")
 	line.free()
+
+
+func test_the_monster_turns_after_the_hero() -> void:
+	var leap := LeapingWeapon.Leap.new()
+	leap.from = Vector2(7.0, 0.0)
+	leap.side = 1.0
+	var hero := Vector2.ZERO
+	for tick: int in LeapingWeapon.WAIT + LeapingWeapon.LEAP:
+		hero.y += 0.1
+		leap.go_on(hero)
+	check(leap.mouth().distance_to(hero) < LeapingWeapon.BEFORE + 0.05, "it dives where the hero is now")
+	check_equal(leap.trail.size(), LeapingWeapon.LEAP + 1, "its body knows the whole way")
+	check(absf(leap.trail[-1].y) < 0.01, "its mouth is on the ground again")
