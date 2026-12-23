@@ -7,7 +7,8 @@ const MOST := 90
 const SPIKES := 3  # for every root
 const FADE_IN := 0.25  # seconds
 const FADE_OUT := 0.3
-const WHITE := 0.16  # before the roots come
+const TO_WHITE := 0.05
+const WHITE := 0.08  # it stays white this long, until the roots come
 const RED := Color("ff3b30")
 
 var red_spots := Node2D.new()
@@ -73,4 +74,4 @@ static func spot_strength(age: float) -> float:
 ## How white it is: quickly up just before the roots, and back to red while it fades out.
 static func spot_white(age: float) -> float:
 	var left := Boss.Root.WARNING - age
-	return 1.0 - smoothstep(0.0, WHITE, left) if left > 0.0 else 1.0 - smoothstep(0.0, FADE_OUT, -left)
+	return 1.0 - smoothstep(WHITE, WHITE + TO_WHITE, left) if left > 0.0 else 1.0 - smoothstep(0.0, FADE_OUT, -left)

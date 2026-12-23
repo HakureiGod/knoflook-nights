@@ -111,6 +111,7 @@ func test_red_spots_fade_and_turn_white_just_before_the_roots() -> void:
 	check(RootView.spot_strength(0.1) > 0.0 and RootView.spot_strength(0.1) < 1.0, "it fades in")
 	check_equal(RootView.spot_strength(0.5), 1.0, "then it's clear")
 	check_equal(RootView.spot_white(0.5), 0.0, "and red")
-	check(RootView.spot_white(comes - 0.02) > 0.9, "white just before the roots")
+	check_equal(RootView.spot_white(comes - 0.14), 0.0, "red until the last moment")
+	check_equal(RootView.spot_white(comes - 0.07), 1.0, "then quickly white")
 	check(RootView.spot_strength(comes + 0.15) > 0.0 and RootView.spot_strength(comes + 0.15) < 1.0, "it fades out")
 	check_equal(RootView.spot_strength(comes + 0.31), 0.0, "and is gone")
