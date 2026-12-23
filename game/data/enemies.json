@@ -94,7 +94,9 @@
       "is_boss": true,
       "hops": false,
       "step_seconds": 1.2,
-      "pictures": ["treant_a", "treant_b", "treant_c", "treant_d"],
+      "pictures": ["treant_walk_a", "treant", "treant_walk_b", "treant"],
+      "stomp": 3,
+      "hurt_picture": "treant_hurt",
       "ready_picture": "treant_ready"
     },
     {

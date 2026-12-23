@@ -116,3 +116,30 @@ func test_red_spots_fade_and_turn_white_just_before_the_roots() -> void:
 	check_equal(RootView.spot_white(comes - 0.07), 1.0, "then quickly white")
 	check(RootView.spot_strength(comes + 0.15) > 0.0 and RootView.spot_strength(comes + 0.15) < 1.0, "it fades out")
 	check_equal(RootView.spot_strength(comes + 0.31), 0.0, "and is gone")
+
+
+func test_heavy_steps_drop_at_once_and_rise_slowly() -> void:
+	var heights: Array[int] = []
+	for number: int in 12:
+		heights.append(HordeView.stomp_height((number + 0.5) / 12.0, 3))
+	check_equal(heights, [0, 1, 2, 3, 3, 3, 0, 1, 2, 3, 3, 3] as Array[int], "twice in a round")
+
+
+func test_a_fallen_boss_shakes_crumbles_and_is_gone() -> void:
+	var kinds := EnemyKind.load_all()
+	var treant := EnemyKind.find(kinds, &"treant")
+	var looks: Array[Texture2D] = []
+	for kind: EnemyKind in kinds:
+		looks.append(load(HordeView.ART + kind.last_picture() + ".png"))
+	var bursts := Bursts.new(looks)
+	var fall := BossFall.new(bursts, looks)
+	fall.begin(Vector2.ONE, treant)
+	fall._process(0.2)
+	check_equal(fall.multimesh.visible_instance_count, 1, "still there")
+	check(bursts._bits.is_empty(), "no pieces yet")
+	fall._process(0.4)
+	check(not bursts._bits.is_empty(), "it crumbles")
+	fall._process(0.6)
+	check_equal(fall.multimesh.visible_instance_count, 0, "gone")
+	fall.free()
+	bursts.free()

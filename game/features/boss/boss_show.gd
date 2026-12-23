@@ -9,7 +9,7 @@ const NAME := 1.25
 const END := 2.6
 ## How each one looks here: how much enlarged, its eyes (seen from its feet, in art pixels), and its light.
 const LOOKS := {
-	&"treant": {"zoom": 6.0, "eyes": Vector2(6.0, -31.0), "size": Vector2(4.0, 4.0), "eye_colour": Color("ffc446"),
+	&"treant": {"zoom": 9.0, "eyes": Vector2(4.0, -26.5), "size": Vector2(1.0, 1.0), "eye_colour": Color("ff7f27"),
 		"light": Color(0.45, 0.75, 0.5, 0.14)},
 	&"nightmare": {"zoom": 3.5, "eyes": Vector2(30.0, -108.5), "below": 42.0, "size": Vector2(6.0, 6.0), "eye_colour": Color("ff3b30"),
 		"light": Color(0.6, 0.3, 1.0, 0.16)},

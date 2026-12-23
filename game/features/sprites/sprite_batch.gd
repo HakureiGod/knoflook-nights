@@ -65,6 +65,14 @@ func show_picture(number: int, picture: StringName) -> void:
 	multimesh.set_instance_custom_data(number, _sheet.shader_place(picture))
 
 
+## Only the lower part of it, without this many rows of pixels at the top.
+func show_lower_part(number: int, picture: StringName, without: int) -> void:
+	var place := _sheet.shader_place(picture)
+	place.g += without
+	place.a = maxf(1.0, place.a - without)
+	multimesh.set_instance_custom_data(number, place)
+
+
 ## The same picture, but white inside its outline.
 func show_flash(number: int, picture: StringName) -> void:
 	var place := _sheet.shader_place(picture)

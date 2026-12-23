@@ -93,6 +93,7 @@ var _dawn_waits: bool = false  # its show begins as soon as nothing else is goin
 var _dawn_show := DawnShow.new(_sounds)
 var _dawn_choice := DawnChoice.new()
 var _boss_show := BossShow.new(_sounds)
+var _boss_fall: BossFall
 var _boss_bar := BossBar.new()
 var _root_view := RootView.new(_camera)
 var _anvil := AnvilView.new(_sounds)
@@ -235,11 +236,13 @@ func _build_world() -> void:
 	world.add_child(_camera)
 	var looks: Array[Texture2D] = []
 	for kind: EnemyKind in kinds:
-		looks.append(load(HordeView.ART + kind.pictures[0] + ".png"))
+		looks.append(load(HordeView.ART + kind.last_picture() + ".png"))
 	_hero_look = looks.size()
 	looks.append(load(Hero.ART + "garlic_blue_left.png"))
 	_bursts = Bursts.new(looks)
 	world.add_child(_bursts)
+	_boss_fall = BossFall.new(_bursts, looks)
+	world.add_child(_boss_fall)
 	world.add_child(_health_bar)
 	world.add_child(_numbers)
 	world.add_child(_flock_warning)
@@ -436,7 +439,10 @@ func _make_nightmare(kind: int) -> Nightmare:
 
 ## It falls apart, pushes everyone away, and leaves a good chest and the Anvil.
 func _end_boss(place: Vector2) -> void:
-	_bursts.crumble(place, _boss.kind, Nightmare.FOG_BELOW if _boss is Nightmare else 0.0)
+	if _boss is Nightmare:
+		_bursts.crumble(place, _boss.kind, Nightmare.FOG_BELOW)
+	else:
+		_boss_fall.begin(place, _boss.kind)
 	_horde.push_back(place, 8.0, 3.0)
 	_health.keep_safe(1.5)
 	_sounds.play(&"boss_falls")
@@ -735,6 +741,7 @@ func _start_over() -> void:
 	_chest_show.stop()
 	_evolution_show.stop()
 	_boss_show.stop()
+	_boss_fall.stop()
 	_boss_due = -1
 	_sunrise = null
 	_sun_view.use(null)

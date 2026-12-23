@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://quor1hs7bjd6"
-path="res://.godot/imported/treant_d.png-f3d1b41789c0aaff3a18bfb930a98834.ctex"
+uid="uid://uryu3om36ol6"
+path="res://.godot/imported/treant_hurt.png-bcc291c6ba62129c3e02edcbc880b632.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/art/enemies/treant_d.png"
-dest_files=["res://.godot/imported/treant_d.png-f3d1b41789c0aaff3a18bfb930a98834.ctex"]
+source_file="res://assets/art/enemies/treant_hurt.png"
+dest_files=["res://.godot/imported/treant_hurt.png-bcc291c6ba62129c3e02edcbc880b632.ctex"]
 
 [params]
 

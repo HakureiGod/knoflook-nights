@@ -22,6 +22,8 @@ var name: String = ""  ## only bosses have one
 var is_boss: bool = false  ## nobody can push it aside, it wades through water, and it never loses the hero
 var has_fog: bool = false  ## fog flows round its face
 var pictures: Array[StringName] = []
+var stomp: int = 0  ## heavy steps: how many pixels it drops as a foot lands, twice in every round of pictures
+var hurt_picture: StringName = &""  ## its face now and then when it is hit, instead of turning white, and when it falls
 var ready_picture: StringName = &""  ## shown just before it dives or bites, or while a boss attacks
 
 
@@ -46,6 +48,8 @@ static func load_all() -> Array[EnemyKind]:
 		kind.blocks = entry.get("blocks", false)
 		kind.pushed = entry.get("pushed", 1.0)
 		kind.ready_picture = StringName(entry.get("ready_picture", ""))
+		kind.stomp = int(entry.get("stomp", 0))
+		kind.hurt_picture = StringName(entry.get("hurt_picture", ""))
 		kind.has_chest = entry.get("has_chest", false)
 		kind.name = entry.get("name", "")
 		kind.is_boss = entry.get("is_boss", false)
@@ -61,6 +65,11 @@ static func load_all() -> Array[EnemyKind]:
 
 func flies() -> bool:
 	return moves != &"walk" and moves != &"stand"
+
+
+## What it looks like as it dies.
+func last_picture() -> StringName:
+	return hurt_picture if hurt_picture != &"" else pictures[0]
 
 
 ## Not an enemy, but a thing that breaks. It doesn't move, hurt or count, and nobody aims at it first.

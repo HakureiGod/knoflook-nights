@@ -8,10 +8,17 @@ const HOP_HEIGHT := 0.9
 const FLY_HEIGHT := 0.2
 const FLAP_HEIGHT := 0.15
 const FLOAT_HEIGHT := 0.12
+const PIXEL := 1.0 / 16.0  # metres
+const HURT_SECONDS := 0.2  # how long a hurt face stays
+const HURT_AGAIN := 1.1  # from one to the next: weapons hit so often that it would never go away
 
 var boss_height: float = 0.0  ## metres, for one that hovers
 
 var _horde: Horde
+var _stomps := PackedInt32Array()
+var _hurt: Array[Color] = []  # per kind: its hurt face
+var _has_hurt: Array[bool] = []
+var _since_hurt: float = INF  # only bosses have that face, and there is never more than one
 var _numbers := PackedFloat32Array()
 var _hops: Array[bool] = []
 var _flies: Array[bool] = []
@@ -30,6 +37,8 @@ func _init(horde: Horde, kinds: Array[EnemyKind], room: int) -> void:
 			textures[picture] = load(ART + picture + ".png")
 		if kind.ready_picture != &"":
 			textures[kind.ready_picture] = load(ART + kind.ready_picture + ".png")
+		if kind.hurt_picture != &"":
+			textures[kind.hurt_picture] = load(ART + kind.hurt_picture + ".png")
 	super(SpriteSheet.new(textures), room)
 	_horde = horde
 	for kind: EnemyKind in kinds:
@@ -37,6 +46,11 @@ func _init(horde: Horde, kinds: Array[EnemyKind], room: int) -> void:
 		_flies.append(kind.flies())
 		_floats.append(kind.floats)
 		_hovers.append(kind.moves == &"hover")
+		_stomps.append(kind.stomp)
+		_has_hurt.append(kind.hurt_picture != &"")
+		var hurt := Color() if kind.hurt_picture == &"" else _sheet.shader_place(kind.hurt_picture)
+		hurt.a += SpriteSheet.FLASH
+		_hurt.append(hurt)
 		var ready := Color() if kind.ready_picture == &"" else _sheet.shader_place(kind.ready_picture)
 		ready.r += SpriteSheet.FLASH * float(kind.has_fog)
 		_ready.append(ready)
@@ -60,6 +74,12 @@ func colour_fog(anger: float) -> void:
 	((multimesh.mesh as QuadMesh).material as ShaderMaterial).set_shader_parameter("fog_anger", anger)
 
 
+## How many pixels a heavy one is above its lowest point: it drops at once as a foot lands, and comes up
+## slowly.
+static func stomp_height(phase: float, drop: int) -> int:
+	return mini(drop, int(fmod(phase * 2.0, 1.0) * 2.0 * drop))
+
+
 ## between: how far we are from the last tick (0) to the next (1).
 func show_horde(between: float) -> void:
 	var x := _horde.x
@@ -71,13 +91,17 @@ func show_horde(between: float) -> void:
 	var flashes := _horde.flash
 	var moods := _horde.mood
 	var at := 0
+	_since_hurt += get_process_delta_time() if is_inside_tree() else 0.0
 	for i: int in _horde.count:
 		var kind := kinds[i]
 		var phase := phases[i]
 		var height := 0.0
 		var picture := 0
+		var shake := 0.0
 		if not _hops[kind]:
 			picture = int(phase * _picture_count[kind])
+			if _stomps[kind] > 0 and moods[i] != Flight.READY:
+				height = stomp_height(phase, _stomps[kind]) * PIXEL
 			if _hovers[kind]:
 				height = boss_height
 			elif _flies[kind]:
@@ -92,13 +116,19 @@ func show_horde(between: float) -> void:
 		if moods[i] == Flight.READY:
 			place = _ready[kind]
 			place.a += SpriteSheet.FLASH
-		_numbers[at + 3] = old_x[i] + (x[i] - old_x[i]) * between
+		elif _has_hurt[kind]:
+			if flashes[i] > 0.0 and _since_hurt > HURT_AGAIN:
+				_since_hurt = 0.0
+			if _since_hurt < HURT_SECONDS:
+				place = _hurt[kind]
+				shake = PIXEL * (1.0 if fmod(_since_hurt, 0.1) < 0.05 else -1.0)
+		_numbers[at + 3] = old_x[i] + (x[i] - old_x[i]) * between + shake
 		_numbers[at + 7] = height
 		_numbers[at + 11] = old_z[i] + (z[i] - old_z[i]) * between
 		_numbers[at + 12] = place.r
 		_numbers[at + 13] = place.g
 		# A giant that turns white with every hit would hurt the eyes.
-		_numbers[at + 14] = place.b if flashes[i] <= 0.0 or _hovers[kind] else place.b + SpriteSheet.FLASH
+		_numbers[at + 14] = place.b if flashes[i] <= 0.0 or _hovers[kind] or _has_hurt[kind] else place.b + SpriteSheet.FLASH
 		_numbers[at + 15] = place.a
 		at += FLOATS
 	multimesh.visible_instance_count = _horde.count
