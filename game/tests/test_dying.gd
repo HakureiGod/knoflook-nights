@@ -16,6 +16,16 @@ func test_a_hit_gives_a_safe_moment() -> void:
 	check_equal(health.left, Health.START, "never more than full")
 
 
+func test_half_of_the_lost_health_comes_back() -> void:
+	var health := Health.new()
+	health.hurt(60)
+	health.recover(0.5)
+	check_equal(health.left, Health.START - 30, "half of what was lost")
+	health.left = 0
+	health.recover(0.5)
+	check_equal(health.left, 0, "but not for the dead")
+
+
 func test_three_hits_are_too_many() -> void:
 	for kind: EnemyKind in EnemyKind.load_all():
 		if kind.flies():

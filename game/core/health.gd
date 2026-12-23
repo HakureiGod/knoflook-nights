@@ -45,5 +45,10 @@ func heal(more: int) -> void:
 		left = mini(most, left + more)
 
 
+## Gives back this part of what was lost.
+func recover(part: float) -> void:
+	heal(ceili((most - left) * part))
+
+
 func keep_safe(seconds: float) -> void:
 	_safe = maxf(_safe, seconds)

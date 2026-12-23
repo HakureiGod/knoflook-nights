@@ -12,6 +12,7 @@ const MOST_TICKS := 3  # in one frame; after a hiccup the horde skips the rest i
 const STATS_SECONDS := 0.5
 const HIT_PUSH_REACH := 2.5  # metres; a hit pushes the slimes away, so you can escape
 const BOSS_CHEST := 3  # upgrades
+const BEFORE_LAST_FIGHT := 0.5  # the part of the lost health that comes back
 const LAST_CHEST := 5
 const FALLS_APART := 1.3  # seconds, before the sun comes up over a beaten Nightmare
 const RED_SUN := Color("ff5a3a")
@@ -363,6 +364,8 @@ func _send_boss() -> void:
 	_boss = _make_nightmare(_boss_due) if is_last else Boss.new(_boss_due)
 	_boss_due = -1
 	_anger = 0.0
+	if is_last:
+		_health.recover(BEFORE_LAST_FIGHT)
 	_boss.most_health = _waves.send_boss(_boss.kind, _horde, _hero.place)
 	_boss.warned.connect(func() -> void: _sounds.play(&"rumble", randf_range(0.95, 1.05)))
 	_boss.burst.connect(func() -> void:
