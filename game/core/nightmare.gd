@@ -7,6 +7,7 @@ enum State {FLOAT, SPIT, AIM, LIE}
 
 const AWAY := 5.4  # metres; where it floats
 const GLIDE := 7.0  # metres per second, at most
+const FOG_BELOW := 42.0  # pixels of its picture under its foot; the sprite shader knows this too
 const SWAY := 1.4  # metres to both sides
 const REST := 1.5  # seconds between two attacks
 const REST_ANGRY := 0.8

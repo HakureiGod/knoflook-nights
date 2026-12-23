@@ -31,7 +31,7 @@ func _init(looks: Array[Texture2D]) -> void:
 			var bit := Image.create_empty(BIT_SIZE, BIT_SIZE, false, Image.FORMAT_RGBA8)
 			bit.fill(colours[number % colours.size()])
 			pictures[_bit_name(index, number)] = ImageTexture.create_from_image(bit)
-		image.resize(roundi(image.get_width() * 1.2), maxi(3, image.get_height() / 2), Image.INTERPOLATE_NEAREST)
+		image.resize(mini(SpriteSheet.WIDTH, roundi(image.get_width() * 1.2)), maxi(3, image.get_height() / 2), Image.INTERPOLATE_NEAREST)
 		pictures[_flat_name(index)] = ImageTexture.create_from_image(image)
 	super(SpriteSheet.new(pictures), MOST_DEAD + MOST_BITS)
 
@@ -51,7 +51,8 @@ static func main_colours(image: Image) -> Array[Color]:
 
 
 ## Someone big crumbles from the top down: pixels in the shape and the colours of its picture.
-func crumble(place: Vector2, kind: int) -> void:
+## below: how much of the picture hangs under its foot, in pixels.
+func crumble(place: Vector2, kind: int, below: float = 0.0) -> void:
 	var look := _looks[kind].get_image()
 	look.convert(Image.FORMAT_RGBA8)
 	var colours := main_colours(look)
@@ -67,7 +68,7 @@ func crumble(place: Vector2, kind: int) -> void:
 			if _apart(colour, colours[other]) < _apart(colour, colours[nearest]):
 				nearest = other
 		_bits.append({
-			"at": Vector3(place.x + (x - look.get_width() * 0.5) / 16.0, (tall - y) / 16.0, place.y),
+			"at": Vector3(place.x + (x - look.get_width() * 0.5) / 16.0, maxf(0.0, tall - y - below) / 16.0, place.y),
 			"speed": Vector3(_luck.randf_range(-1.5, 1.5), _luck.randf_range(0.0, 2.5), _luck.randf_range(-0.8, 0.8)),
 			"age": -CRUMBLE_SECONDS * y / tall - _luck.randf() * 0.15 - 0.35,
 			"picture": _bit_name(kind, nearest)})

@@ -11,7 +11,7 @@ const END := 2.6
 const LOOKS := {
 	&"treant": {"zoom": 6.0, "eyes": Vector2(6.0, -31.0), "size": Vector2(4.0, 4.0), "eye_colour": Color("ffc446"),
 		"light": Color(0.45, 0.75, 0.5, 0.14)},
-	&"nightmare": {"zoom": 3.5, "eyes": Vector2(30.0, -108.5), "size": Vector2(6.0, 6.0), "eye_colour": Color("ff3b30"),
+	&"nightmare": {"zoom": 3.5, "eyes": Vector2(30.0, -108.5), "below": 42.0, "size": Vector2(6.0, 6.0), "eye_colour": Color("ff3b30"),
 		"light": Color(1.0, 0.25, 0.2, 0.16)},
 }
 
@@ -88,6 +88,7 @@ func _draw_stage() -> void:
 	var shake := Vector2(sin(_age * 71.0), sin(_age * 53.0)) * 16.0 * maxf(0.0, 1.0 - since / 0.45)
 	var pop := 1.0 + 0.2 * maxf(0.0, 1.0 - since / 0.2)
 	var now := drawn * pop
+	foot.y += _look.get("below", 0.0) * zoom
 	var place := Rect2(foot + shake - Vector2(now.x / 2.0, now.y), now)
 	if _has_fog:
 		_foggy.texture = picture

@@ -386,7 +386,7 @@ func _make_nightmare(kind: int) -> Nightmare:
 
 ## It falls apart, pushes everyone away, and leaves a good chest and the Anvil.
 func _end_boss(place: Vector2) -> void:
-	_bursts.crumble(place, _boss.kind)
+	_bursts.crumble(place, _boss.kind, Nightmare.FOG_BELOW if _boss is Nightmare else 0.0)
 	_horde.push_back(place, 8.0, 3.0)
 	_health.keep_safe(1.5)
 	_sounds.play(&"boss_falls")

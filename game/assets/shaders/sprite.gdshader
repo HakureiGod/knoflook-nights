@@ -22,6 +22,7 @@ const float FLASH = 1024.0;
 const float CLEAR = 1.0;  // how much of its own colour that is
 const float GIANT = 110.0;  // pictures this wide come a little nearer, so a tree does not hide them
 const float GIANT_FORWARD = 1.8;  // less than the hero
+const float GIANT_BELOW = 42.0;  // pixels of its fog that hang below its foot
 const float TALL = 24.0;  // only pictures this high can hide the hero
 const float HERO_MIDDLE = 10.0;  // pixels above the hero's feet
 const float SEE_THROUGH = 21.0;  // round hole in front of the hero, in pixels
@@ -51,7 +52,8 @@ void vertex() {
 	vec2 up = vec2(1.0, sign(metre));
 
 	vec2 middle = clip.xy / clip.w * 0.5 * VIEWPORT_SIZE;
-	vec2 corner = vec2(round(middle.x - pixels.x * 0.5), round(middle.y));
+	float below = size.x > GIANT ? round(GIANT_BELOW * abs(metre) / PIXELS_PER_METRE) : 0.0;
+	vec2 corner = vec2(round(middle.x - pixels.x * 0.5), round(middle.y) - below * up.y);
 	vec2 at = corner + vec2(UV.x, 1.0 - UV.y) * pixels * up;
 	from_hero = at - hero_clip.xy / hero_clip.w * 0.5 * VIEWPORT_SIZE - vec2(0.0, HERO_MIDDLE) * up;
 	hides_hero = (size.y >= TALL && foot.z > hero_position.z + 0.3) ? 1.0 : 0.0;
@@ -75,6 +77,12 @@ void fragment() {
 	bool checker = mod(floor(FRAGCOORD.x) + floor(FRAGCOORD.y), 2.0) > 0.5;
 	if (color.a < 0.5 || (hides_hero > 0.5 && checker && length(from_hero) < SEE_THROUGH)) {
 		discard;
+	}
+	if (has_fog > 0.5 && picture_size.x > GIANT) {  // the giant opens up round the hero, whoever is in front
+		float away = length(from_hero);
+		if (away < SEE_THROUGH * 0.75 || (checker && away < SEE_THROUGH * 1.25)) {
+			discard;
+		}
 	}
 	float is_outline = 1.0 - step(0.3, max(color.r, max(color.g, color.b)));
 	// Pixels that are a little see-through in the picture shine by themselves, like the eyes in the dark.
