@@ -33,6 +33,7 @@ const HIT_PUSH := 0.9
 @onready var _new_night_button: Button = %NewNightButton
 @onready var _minute_button: Button = %MinuteButton
 @onready var _level_button: Button = %LevelButton
+@onready var _dawn_button: Button = %DawnButton
 @onready var _sound_button: Button = %SoundButton
 @onready var _night_end: NightEnd = %NightEnd
 @onready var _measure_button: Button = %MeasureButton
@@ -502,6 +503,7 @@ func _set_up_horde_buttons() -> void:
 	_minute_button.pressed.connect(func() -> void:
 		if _waves != null:
 			_waves.seconds += 60.0)
+	_dawn_button.pressed.connect(_go_to_dawn)
 	_level_button.pressed.connect(func() -> void:
 		var build := _level_up.build
 		_gather(ceili((build.needed() - build.gathered) / build.boost(&"cloves"))))
@@ -518,18 +520,14 @@ func _set_up_horde_buttons() -> void:
 	_close_button.pressed.connect(_report_panel.hide)
 
 
-## Calls the new enemies in turn: the boss, a flock that flies over, one that stays, a ghoul, a slime king, and
-## the dawn with the Nightmare.
+## Calls the new enemies in turn: the boss, a flock that flies over, one that stays, a ghoul, and a slime king.
 func _call_foe() -> void:
 	if _waves == null:
 		return
-	var turn := _foes_called % 6
+	var turn := _foes_called % 5
 	if turn == 0:
 		if _boss == null:
 			_waves.call_boss(0)
-	elif turn == 5:
-		if not _is_dawn:
-			_waves.call_boss(1)
 	elif turn < 3:
 		_waves.flocks.call_flock(turn == 2)
 	else:
@@ -537,6 +535,15 @@ func _call_foe() -> void:
 		var foe := EnemyKind.find(kinds, &"ghoul" if turn == 3 else &"slime_king")
 		_horde.add(foe, roundi(kinds[foe].health * _waves.health_part()), _hero.place, _hero.heading)
 	_foes_called += 1
+
+
+## Straight to the last fight, past everything before it.
+func _go_to_dawn() -> void:
+	if _waves == null or _is_dawn:
+		return
+	for boss: Waves.BossTime in _waves.bosses.slice(0, -1):
+		boss.is_called = true
+	_waves.seconds = maxf(_waves.seconds, _waves.bosses[-1].at)
 
 
 ## A chest beside the hero, with one, three and five upgrades in turn.

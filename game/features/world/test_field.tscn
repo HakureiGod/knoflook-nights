@@ -116,7 +116,14 @@ unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
 theme_override_font_sizes/font_size = 28
-text = "+1 level"
+text = "Level"
+
+[node name="DawnButton" type="Button" parent="Margin/Bottom/NightButtons"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 28
+text = "Dawn"
 
 [node name="SizeButtons" type="HBoxContainer" parent="Margin/Bottom"]
 layout_mode = 2
