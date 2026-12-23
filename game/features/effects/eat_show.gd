@@ -1,7 +1,7 @@
 class_name EatShow
 extends SpriteBatch
-## Eating: the food flies over the hero's head and is gone in three bites, the bone is thrown away, the hero
-## jumps for joy and green plusses rise up. The game simply goes on meanwhile.
+## Eating: the food flies over the hero's head and is gone in three bites, the bone is thrown away and
+## green plusses rise up. The game simply goes on meanwhile.
 
 ## number: 1 to BITES. The last one is the big moment.
 signal bitten(number: int)
@@ -19,7 +19,7 @@ const RIM := Color("180d1e")
 const BONE_SPEED := Vector3(-2.6, 4.2, 0.0)
 const BONE_SECONDS := 0.6
 const GRAVITY := 14.0
-const PLUSSES := 7
+const PLUSSES := 3  # more would hide the sparkles and the wave
 const PLUS_SECONDS := 0.7
 const PLUS_WAIT := 0.4  # seconds; between the first and the last
 const PLUS_RISE := Vector2(1.3, 2.3)  # metres, least and most
@@ -52,7 +52,7 @@ func begin(from: Vector2) -> void:
 	_bites = 0
 	_plusses.clear()
 	for number: int in PLUSSES:
-		_plusses.append({"beside": lerpf(-1.25, 1.25, (number * 3 % PLUSSES + 0.5) / PLUSSES),
+		_plusses.append({"beside": lerpf(-1.6, 1.6, (number * 2 % PLUSSES + 0.5) / PLUSSES),
 			"wait": PLUS_WAIT * number / PLUSSES, "rise": _luck.randf_range(PLUS_RISE.x, PLUS_RISE.y),
 			"picture": _plus_name(number % PLUS_COLOURS.size())})
 

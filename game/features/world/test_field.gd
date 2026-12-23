@@ -70,6 +70,7 @@ var _breakables: Breakables
 var _finds := Finds.new()
 var _find_view := FindView.new()
 var _eat_show := EatShow.new()
+var _sparkles := HealingSparkles.new()
 var _eaten: int = 0  # the health that the last food gave
 var _numbers := DamageNumbers.new(_camera)
 var _bomb: Bomb  # null while there is none
@@ -213,6 +214,7 @@ func _build_world() -> void:
 	world.add_child(_chest_view)
 	world.add_child(_find_view)
 	world.add_child(_eat_show)
+	world.add_child(_sparkles)
 	_eat_show.bitten.connect(_bite)
 	world.add_child(_bomb_ring)
 	_bomb_ring.warm_up(_hero.foot())
@@ -297,6 +299,7 @@ func _move_horde(delta: float) -> void:
 	_point()
 	if _health.left > 0:
 		_eat_show.show_eating(_hero.foot(), delta)
+		_sparkles.show_sparkles(_hero.foot(), delta)
 	# The health is there at once, but the bar fills bite by bite.
 	var to_come := _eat_show.left_to_eat() * _eaten / _health.most
 	_health_bar.show_health(_hero.foot(), minf(_health.part(), maxf(0.02, _health.part() - to_come)), delta)
@@ -322,6 +325,8 @@ func _touch_hero() -> void:
 		return
 	if _boss != null:
 		_boss.roots.clear()
+	_eat_show.stop()
+	_sparkles.stop()
 	_hero.hide()
 	_arsenal.hide()
 	_bursts.add_dead(_hero.place, _hero_look)
@@ -491,7 +496,8 @@ func _bite(number: int) -> void:
 	_sounds.buzz(15)
 	if number < EatShow.BITES:
 		return
-	_hero.cheer()
+	_hero.show_healing()
+	_sparkles.begin()
 	_health_bar.light_up()
 	_numbers.add_healing(_hero.place, _eaten)
 	_sounds.play(&"heal")
@@ -722,6 +728,7 @@ func _start_over() -> void:
 	_cloves.clear()
 	_coins.clear()
 	_eat_show.stop()
+	_sparkles.stop()
 	_bomb = null
 	_level_up.start_over(Build.new(randi()))
 
