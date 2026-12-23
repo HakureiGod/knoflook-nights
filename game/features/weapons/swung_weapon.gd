@@ -17,6 +17,7 @@ var _wait: float = 0.0  # seconds until the next swing
 var _age: float = INF  # seconds since the swing began
 var _direction: float = 0.0
 var _turns_left: bool = false  # every swing goes the other way
+var _frames_to_warm_up: int = 3
 var _batch: SpriteBatch
 var _trail := MeshInstance3D.new()
 var _plane := PlaneMesh.new()
@@ -70,6 +71,7 @@ func show_weapon(foot: Vector3, between: float) -> void:
 	_batch.multimesh.visible_instance_count = 0
 	_trail.visible = age < SWING_SECONDS + FADE_SECONDS
 	if not _trail.visible:
+		_warm_up(foot)
 		return
 	var part := minf(1.0, age / SWING_SECONDS)
 	var turned := (part - 0.5) * deg_to_rad(kind.width) * (-1.0 if _turns_left else 1.0)
@@ -84,6 +86,17 @@ func show_weapon(foot: Vector3, between: float) -> void:
 		var angle := _direction + turned + PI * number
 		var at := Vector2.from_angle(angle) * kind.reach * HELD_AT
 		_batch.add(picture_towards(angle), foot + Vector3(at.x, HAND, at.y))
+
+
+## Drawing the trail for the first time takes a moment. Doing that unseen, right after the hero gets the
+## weapon, saves a hiccup in the middle of a fight.
+func _warm_up(foot: Vector3) -> void:
+	if _frames_to_warm_up == 0:
+		return
+	_frames_to_warm_up -= 1
+	_trail.position = foot + Vector3(0.0, ABOVE_GROUND, 0.0)
+	_look.set_shader_parameter("strength", 0.0)
+	_trail.show()
 
 
 ## The picture that points this way, out of eight.
