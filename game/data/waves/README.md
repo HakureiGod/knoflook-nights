@@ -7,6 +7,7 @@ One JSON file per place: which enemies come in which minute. Change a number, an
   - `crowd`: at least this many should be around the hero. Below it, new ones come three times as fast.
   - `per_second`: how many new ones come, also when the crowd is complete.
   - `health`: times the enemy's own health from `enemies.json`.
+  - `speed`: times the enemy's own speed.
   - `enemies`: the mix. `"slime_blue": 3, "slime_green": 1` is three blue ones for every green one.
-- `endless`: from `from_minute` on, every minute adds this part of the health, speed and damage. The speed never
+- `endless`: from `from_minute` on, every minute adds this part of the health and speed. The speed never
   gets higher than `most_speed` times the normal one, so the hero can still get away.

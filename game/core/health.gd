@@ -1,15 +1,22 @@
 class_name Health
 extends RefCounted
-## The hero's health. After a hit nothing can hurt for a moment, so there's always time to get away.
+## The hero's hearts. There are few, so every hit counts. After one, nothing can hurt for a moment: one
+## mistake never costs more than one heart.
 
-const MOST := 100
-const SAFE_SECONDS := 0.5  # after a hit
-const LEVEL_HEAL := 10  # at every new level
+const START_HEARTS := 3  # lasting upgrades will add to this
+const SAFE_SECONDS := 1.2  # after a hit
 const LEVEL_SAFE_SECONDS := 1.0  # after choosing a card
+const HEAL_EVERY := 5  # levels
 
-var left: int = MOST
+var most: int
+var left: int
 
 var _safe: float = 0.0
+
+
+func _init(hearts: int = START_HEARTS) -> void:
+	most = hearts
+	left = hearts
 
 
 func tick() -> void:
@@ -21,17 +28,22 @@ func is_safe() -> bool:
 
 
 ## Returns whether it hurt.
-func hurt(damage: int) -> bool:
-	if damage <= 0 or is_safe():
+func hurt(hearts: int) -> bool:
+	if hearts <= 0 or is_safe():
 		return false
-	left = maxi(0, left - damage)
+	left = maxi(0, left - hearts)
 	_safe = SAFE_SECONDS
 	return true
 
 
-func heal(more: int) -> void:
+func heal(hearts: int) -> void:
 	if left > 0:
-		left = mini(MOST, left + more)
+		left = mini(most, left + hearts)
+
+
+## Every few levels give a heart back. from, to: the level before and after.
+func heal_for_levels(from: int, to: int) -> void:
+	heal(to / HEAL_EVERY - from / HEAL_EVERY)
 
 
 func keep_safe(seconds: float) -> void:

@@ -6,14 +6,26 @@ const HERO := Vector2(20.0, 20.0)
 
 func test_a_hit_gives_a_safe_moment() -> void:
 	var health := Health.new()
-	check(health.hurt(10), "the first hit hurts")
-	check(not health.hurt(10), "the next one right after doesn't")
+	check(health.hurt(1), "the first hit hurts")
+	check(not health.hurt(1), "the next one right after doesn't")
 	for tick: int in roundi(Health.SAFE_SECONDS * Horde.TICKS_PER_SECOND) + 1:
 		health.tick()
-	check(health.hurt(10), "later it hurts again")
-	check_equal(health.left, Health.MOST - 20, "two hits")
+	check(health.hurt(1), "later it hurts again")
+	check_equal(health.left, Health.START_HEARTS - 2, "two hits")
 	health.heal(1000)
-	check_equal(health.left, Health.MOST, "never more than full")
+	check_equal(health.left, Health.START_HEARTS, "never more than full")
+
+
+func test_every_fifth_level_gives_a_heart() -> void:
+	var health := Health.new()
+	health.left = 1
+	health.heal_for_levels(1, 4)
+	check_equal(health.left, 1, "not yet")
+	health.heal_for_levels(4, 5)
+	check_equal(health.left, 2, "level 5")
+	health.heal_for_levels(8, 11)
+	check_equal(health.left, 3, "level 10, also when levels come together")
+	check_equal(Health.new(5).left, 5, "ready for lasting upgrades")
 
 
 func test_only_touching_hurts() -> void:
@@ -28,7 +40,7 @@ func test_only_touching_hurts() -> void:
 	check_equal(horde.touch_damage(HERO), kinds[0].damage, "the blue one touches")
 	horde.x[1] = HERO.x - 1.2
 	horde.z[1] = HERO.y
-	check_equal(horde.touch_damage(HERO), kinds[1].damage, "only the strongest counts")
+	check_equal(horde.touch_damage(HERO), 1, "two at once still cost one heart")
 
 
 func test_slimes_really_reach_the_hero() -> void:
@@ -69,7 +81,7 @@ func test_from_dying_to_playing_in_under_three_seconds() -> void:
 	var seconds := (Time.get_ticks_msec() - died) / 1000.0
 	check(seconds < 3.0, "playing again after %.1f seconds" % seconds)
 	check(not tree.paused and not end.visible and is_equal_approx(Engine.time_scale, 1.0), "at full speed")
-	check_equal(field._health.left, Health.MOST, "healthy")
+	check_equal(field._health.left, Health.START_HEARTS, "healthy")
 	check(field._waves.seconds < 2.0 and field._horde.count < 5, "a new night")
 	check(field._hero.visible and field._arsenal.visible, "the hero is back")
 	field.free()

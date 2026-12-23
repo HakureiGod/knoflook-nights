@@ -13,6 +13,7 @@ class Wave:
 	var crowd: int  ## at least this many should be around
 	var per_second: float  ## new ones, also when the crowd is complete
 	var health: float  ## times the enemy's own health
+	var speed: float  ## times the enemy's own speed
 	var enemies := PackedInt32Array()  ## per kind: how many of these for every one of the others
 
 var seconds: float = 0.0
@@ -27,7 +28,6 @@ var _due: float = 0.0
 var _endless_from: float = 0.0
 var _endless_health: float = 0.0
 var _endless_speed: float = 0.0
-var _endless_damage: float = 0.0
 var _most_speed: float = 1.0
 
 
@@ -42,7 +42,6 @@ func _init(data: Dictionary, kinds: Array[EnemyKind], luck_seed: int = 1) -> voi
 	_endless_from = data.endless.from_minute
 	_endless_health = data.endless.health
 	_endless_speed = data.endless.speed
-	_endless_damage = data.endless.damage
 	_most_speed = data.endless.most_speed
 	for entry: Dictionary in data.waves:
 		waves.append(_read_wave(entry))
@@ -80,12 +79,8 @@ func health_part() -> float:
 	return now().health * (1.0 + _endless_health * _endless_minutes())
 
 
-func damage_part() -> float:
-	return 1.0 + _endless_damage * _endless_minutes()
-
-
 func speed_part() -> float:
-	return minf(1.0 + _endless_speed * _endless_minutes(), _most_speed)
+	return minf(now().speed * (1.0 + _endless_speed * _endless_minutes()), _most_speed)
 
 
 func clock_text() -> String:
@@ -116,6 +111,7 @@ func _read_wave(entry: Dictionary) -> Wave:
 	wave.crowd = int(entry.crowd)
 	wave.per_second = entry.per_second
 	wave.health = entry.health
+	wave.speed = entry.get("speed", 1.0)
 	wave.enemies.resize(_kinds.size())
 	var known: Array = _kinds.map(func(kind: EnemyKind) -> String: return kind.id)
 	for id: String in entry.enemies:

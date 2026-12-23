@@ -7,17 +7,17 @@
       "text": "Hurts everything close to you",
       "attack": "cloud",
       "helped_by": ["damage", "reach", "pace"],
-      "damage": 6,
+      "damage": 5,
       "damage_spread": 1,
-      "seconds": 0.5,
-      "reach": 2.6,
+      "seconds": 0.55,
+      "reach": 2.1,
       "knockback": 0.35,
       "levels": [
         { "text": "2 more damage", "damage": 2 },
         { "text": "A wider cloud", "reach": 0.4 },
-        { "text": "Hits faster", "seconds": -0.08 },
-        { "text": "4 more damage", "damage": 4 },
-        { "text": "Wider, and 4 more damage", "reach": 0.4, "damage": 4 }
+        { "text": "3 more damage", "damage": 3 },
+        { "text": "Hits faster", "seconds": -0.12 },
+        { "text": "Wider, and 5 more damage", "reach": 0.5, "damage": 5 }
       ]
     },
     {
