@@ -26,7 +26,7 @@ func test_half_of_the_lost_health_comes_back() -> void:
 	check_equal(health.left, 0, "but not for the dead")
 
 
-func test_three_hits_are_too_many() -> void:
+func test_a_few_hits_are_too_many() -> void:
 	for kind: EnemyKind in EnemyKind.load_all():
 		if kind.flies():
 			continue
@@ -36,7 +36,7 @@ func test_three_hits_are_too_many() -> void:
 			health.hurt(kind.damage)
 			health._safe = 0.0
 			hits += 1
-		check_equal(hits, 3, "hits from %s" % kind.id)
+		check(hits == 4 or hits == 5, "%d hits from %s" % [hits, kind.id])
 	check_equal(Health.new(150).left, 150, "ready for lasting upgrades")
 
 

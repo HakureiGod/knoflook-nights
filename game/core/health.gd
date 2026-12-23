@@ -1,9 +1,9 @@
 class_name Health
 extends RefCounted
-## The hero's health. It's low, so every hit counts: three and it's over. After one, nothing can hurt for a
+## The hero's health. It's low, so every hit counts: four or five and it's over. After one, nothing can hurt for a
 ## moment, so one mistake never costs more than one hit.
 
-const START := 100  # lasting upgrades will add to this
+const START := 140  # lasting upgrades will add to this
 const SAFE_SECONDS := 1.2  # after a hit
 const LEVEL_SAFE_SECONDS := 1.0  # after choosing a card
 const LEVEL_HEAL := 7  # five levels make up for one hit
