@@ -115,7 +115,10 @@ func test_the_show_is_shorter_the_second_time() -> void:
 	show._skip()
 	var ended: Array[bool] = [false]
 	show.finished.connect(func() -> void: ended[0] = true)
-	await tree.create_timer(0.4, true, false, true).timeout
+	for frame: int in 300:  # frames, not seconds: a slow machine may skip time
+		if ended[0]:
+			break
+		await tree.process_frame
 	check(ended[0] and not show.visible, "and another one ends it")
 	show.free()
 	sounds.free()
