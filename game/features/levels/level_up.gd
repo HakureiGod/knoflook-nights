@@ -123,8 +123,7 @@ func _begin_choice() -> void:
 	_beat = Beat.CHOICE
 	_lift_hero(1.0)
 	_show_bar()
-	get_tree().paused = true
-	stopped.emit()
+	stand_still()
 	_offer()
 
 
@@ -143,6 +142,17 @@ func _release(id: StringName) -> void:
 	if _to_choose > 0:
 		_offer()
 		return
+	go_on()
+
+
+## Stops the game for a show.
+func stand_still() -> void:
+	get_tree().paused = true
+	stopped.emit()
+
+
+## Back into the game with room to breathe: a ring of light pushes everyone away, and time gets up to speed.
+func go_on() -> void:
 	_beat = Beat.NONE
 	get_tree().paused = false
 	_set_speed(SLOW)

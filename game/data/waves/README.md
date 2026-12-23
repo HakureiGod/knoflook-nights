@@ -13,5 +13,6 @@ One JSON file per place: which enemies come in which minute. Change a number, an
   - `every`: seconds between two flocks, more or less.
   - `bats`: how many fly over in one flock. A flock that stays to circle and dive is half as large.
   - `staying`: the part of the flocks that stay. 0 is none, 1 is all.
+- `carrier`: the enemy with a chest. `first` is the second it comes, `every` the seconds between two of them.
 - `endless`: from `from_minute` on, every minute adds this part of the health and speed. The speed never
   gets higher than `most_speed` times the normal one, so the hero can still get away.

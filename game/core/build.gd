@@ -27,6 +27,7 @@ class Card:
 
 var level: int = 1
 var gathered: float = 0.0  ## cloves since the last level
+var gold: int = 0  ## found this night
 
 var _levels: Dictionary = {START_WEAPON: 1}  # id to level, for weapons and charms
 var _weapons: Array[WeaponKind] = WeaponKind.load_all()
@@ -113,6 +114,20 @@ func choose(id: StringName) -> void:
 			_boosts[what] = _boosts.get(what, 0.0) + charm.part
 	if id != StringName(_extra.id):
 		_levels[id] = level_of(id) + 1
+
+
+## Improves what the hero carries this many times, by luck, and returns what that was. Fewer when nothing
+## is left to improve.
+func improve(times: int) -> Array[Card]:
+	var improved: Array[Card] = []
+	for turn: int in times:
+		var cards := _possible().filter(func(card: Card) -> bool: return card.level > 1)
+		if cards.is_empty():
+			break
+		var card: Card = cards[_luck.randi() % cards.size()]
+		choose(card.id)
+		improved.append(card)
+	return improved
 
 
 func _possible() -> Array[Card]:

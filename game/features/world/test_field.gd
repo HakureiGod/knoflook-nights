@@ -21,6 +21,7 @@ const HIT_PUSH := 0.9
 @onready var _stats_label: Label = %Stats
 @onready var _foe_button: Button = %FoeButton
 @onready var _weapon_button: Button = %WeaponButton
+@onready var _chest_button: Button = %ChestButton
 @onready var _clock: Label = %Clock
 @onready var _new_night_button: Button = %NewNightButton
 @onready var _minute_button: Button = %MinuteButton
@@ -50,6 +51,11 @@ var _health := Health.new()
 var _level_healed: int = 1  # health was given for the levels up to this one
 var _health_bar := HealthBar.new(_camera)
 var _flock_warning := FlockWarning.new(_camera)
+var _chests := Chests.new()
+var _chest_view := ChestView.new()
+var _chest_pointer := ChestPointer.new(_camera)
+var _chest_show := ChestShow.new(_sounds)
+var _chests_tried: int = 0
 var _foes_called: int = 0
 var _bursts: Bursts
 var _hero_look: int = 0  # the number of the hero's picture in _bursts
@@ -74,6 +80,11 @@ func _ready() -> void:
 		_health.heal(Health.LEVEL_HEAL * (_level_up.build.level - _level_healed))
 		_level_healed = _level_up.build.level
 		_health.keep_safe(Health.LEVEL_SAFE_SECONDS))
+	add_child(_chest_show)
+	_chest_show.finished.connect(func() -> void:
+		_use_build()
+		_sounds.play(&"power")
+		_level_up.go_on())
 	_night_end.again.connect(_begin_night)
 	_night_end.left.connect(_leave)
 	_build_world()
@@ -118,6 +129,7 @@ func _build_world() -> void:
 	_horde_view = HordeView.new(_horde, kinds, HordeMeasure.SIZES.max())
 	world.add_child(_horde_view)
 	world.add_child(_clove_view)
+	world.add_child(_chest_view)
 	world.add_child(_arsenal)
 	_arsenal.struck.connect(func(sound: StringName) -> void: _sounds.play(sound, randf_range(0.9, 1.1)))
 	_level_up.add_to_world(world, _hero, _horde)
@@ -133,11 +145,14 @@ func _build_world() -> void:
 	world.add_child(_health_bar)
 	world.add_child(numbers)
 	world.add_child(_flock_warning)
+	world.add_child(_chest_pointer)
 	_horde.hurt.connect(numbers.add)
 	_horde.died.connect(func(place: Vector2, kind: int) -> void:
 		_killed += 1
 		_bursts.add_dead(place, kind)
-		_cloves.drop(place, kinds[kind].cloves, _hero.place))
+		_cloves.drop(place, kinds[kind].cloves, _hero.place)
+		if kinds[kind].has_chest:
+			_chests.drop(place))
 	_screen.add_world(world)
 
 
@@ -157,12 +172,15 @@ func _move_horde(delta: float) -> void:
 		if _health.left > 0:
 			_arsenal.tick(_horde, _hero.place)
 			_touch_hero()
+		_look_for_chest()
 		_gather(_cloves.tick(_hero.place, _level_up.build.boost(&"pickup")))
 	var moved := Time.get_ticks_usec()
 	_clock.text = _waves.clock_text() if _waves != null else ""
 	_horde_view.show_horde(_tick_time / Horde.TICK)
 	_clove_view.show_cloves(_tick_time / Horde.TICK)
+	_chest_view.show_chests()
 	_flock_warning.follow(_hero.foot())
+	_chest_pointer.follow(_hero.foot())
 	_health_bar.show_health(_hero.foot(), _health.part())
 	_arsenal.show_weapons(_hero.foot(), _tick_time / Horde.TICK)
 	var shown := Time.get_ticks_usec()
@@ -194,6 +212,21 @@ func _touch_hero() -> void:
 func _gather(worth: int) -> void:
 	if worth > 0 and _waves != null and _health.left > 0:  # no cards in a test crowd: they would stop the measuring
 		_level_up.gather(worth)
+
+
+## Walking over a chest opens it. During a level-up it waits.
+func _look_for_chest() -> void:
+	if _health.left <= 0 or _level_up.is_busy() or _chest_show.visible:
+		return
+	var chest := _chests.tick(_hero.place)
+	if chest == null:
+		return
+	var build := _level_up.build
+	var upgrades := build.improve(chest.items)
+	var gold := _chests.gold_in(chest.items, upgrades.size())
+	build.gold += gold
+	_level_up.stand_still()
+	_chest_show.begin(chest.items, upgrades, gold)
 
 
 func _use_build() -> void:
@@ -231,6 +264,7 @@ func _add_part(part: StringName, milliseconds: float) -> void:
 func _set_up_horde_buttons() -> void:
 	_foe_button.pressed.connect(_call_foe)
 	_weapon_button.pressed.connect(_give_weapon)
+	_chest_button.pressed.connect(_drop_chest)
 	_sound_button.pressed.connect(func() -> void:
 		_sounds.is_on = not _sounds.is_on
 		_sound_button.text = "Mute" if _sounds.is_on else "Sound")
@@ -254,17 +288,25 @@ func _set_up_horde_buttons() -> void:
 	_close_button.pressed.connect(_report_panel.hide)
 
 
-## Calls the new enemies in turn: a flock that flies over, one that stays, and a ghoul.
+## Calls the new enemies in turn: a flock that flies over, one that stays, a ghoul, and a slime king.
 func _call_foe() -> void:
 	if _waves == null:
 		return
-	if _foes_called % 3 < 2:
-		_waves.flocks.call_flock(_foes_called % 3 == 1)
+	if _foes_called % 4 < 2:
+		_waves.flocks.call_flock(_foes_called % 4 == 1)
 	else:
 		var kinds := EnemyKind.load_all()
-		var ghoul := EnemyKind.find(kinds, &"ghoul")
-		_horde.add(ghoul, roundi(kinds[ghoul].health * _waves.health_part()), _hero.place, _hero.heading)
+		var foe := EnemyKind.find(kinds, &"ghoul" if _foes_called % 4 == 2 else &"slime_king")
+		_horde.add(foe, roundi(kinds[foe].health * _waves.health_part()), _hero.place, _hero.heading)
 	_foes_called += 1
+
+
+## A chest beside the hero, with one, three and five upgrades in turn.
+func _drop_chest() -> void:
+	if _waves == null:
+		return
+	_chests.drop(_hero.place + Vector2(2.5, 0.0), [1, 3, 5][_chests_tried % 3])
+	_chests_tried += 1
 
 
 ## The next weapon the hero doesn't have yet, to try it right away.
@@ -288,6 +330,10 @@ func _begin_night() -> void:
 func _start_over() -> void:
 	_night_end.stop()
 	_flock_warning.clear()
+	_chest_show.stop()
+	_chests = Chests.new(randi())
+	_chest_view.use(_chests)
+	_chest_pointer.use(_chests)
 	_health = Health.new()
 	_level_healed = 1
 	_hero.start_over()

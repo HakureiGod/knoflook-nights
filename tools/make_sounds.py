@@ -136,5 +136,30 @@ def main():
         tone(squeak, start, 0.08, note(step + 7), 0.35, to_pitch=note(step + 1), attack=0.006)
     save("squeak", squeak, 0.3)
 
+    thud = silence(0.35)  # something heavy lands
+    tone(thud, 0, 0.33, note(-14), 1.0, to_pitch=note(-29), attack=0.001)
+    hiss(thud, 0, 0.12, 1.2, 0.7, 0.95)
+    save("thud", thud, 0.6)
+
+    rattle = silence(0.3)  # wood and coins
+    for number in range(5):
+        tone(rattle, number * 0.05, 0.06, note(-6 + number % 2 * 4), 0.8, attack=0.001, shape="bell")
+        tone(rattle, number * 0.05 + 0.02, 0.08, note(33 + number * 3 % 7), 0.25, attack=0.001)
+    save("rattle", rattle, 0.4)
+
+    chest = silence(1.3)  # the lid bursts open: a bright chord, then falling coins
+    hiss(chest, 0, 0.3, 1.3, 0.4, 0.9)
+    for number, steps in enumerate([0, 4, 7, 12, 16, 19]):
+        tone(chest, 0.02 + number * 0.018, 1.0, note(steps), 0.55, shape="bell")
+    luck = random.Random(8)
+    for number in range(16):
+        tone(chest, 0.2 + number * 0.055, 0.12, note(luck.choice([31, 33, 36, 38, 40])), 0.22, attack=0.001)
+    save("chest", chest, 0.6)
+
+    item = silence(0.5)  # played higher for every next one
+    tone(item, 0, 0.48, note(7), 1.0, attack=0.002, shape="bell")
+    tone(item, 0.05, 0.4, note(14), 0.5, attack=0.002, shape="bell")
+    save("item", item, 0.45)
+
 
 main()

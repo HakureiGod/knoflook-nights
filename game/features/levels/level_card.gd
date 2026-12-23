@@ -39,8 +39,8 @@ func _init(card: Build.Card) -> void:
 	_add_front(card)
 	if card.is_last:
 		for state: String in ["normal", "hover"]:
-			_card.add_theme_stylebox_override(state, _box(Color(0.2, 0.17, 0.1), GOLD))
-	_back.add_theme_stylebox_override("panel", _box(BACK, Color.WHITE))
+			_card.add_theme_stylebox_override(state, make_box(Color(0.2, 0.17, 0.1), GOLD))
+	_back.add_theme_stylebox_override("panel", make_box(BACK, Color.WHITE))
 	_cover(_back)
 	var garlic := make_icon(&"garlic_power", ICON_SIZE)
 	garlic.position = (SIZE - Vector2.ONE * ICON_SIZE) / 2.0
@@ -96,11 +96,11 @@ func _add_front(card: Build.Card) -> void:
 	lines.add_theme_constant_override("separation", 0)
 	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(lines)
-	lines.add_child(_make_line(card.name, NAME_SIZE, Color.WHITE))
+	lines.add_child(make_line(card.name, NAME_SIZE, Color.WHITE))
 	if card.level > 0:
 		var level_text := "New!" if card.level == 1 else "Level %d" % card.level
-		lines.add_child(_make_line(level_text + (" · complete!" if card.is_last else ""), TEXT_SIZE, GOLD))
-	lines.add_child(_make_line(card.text, TEXT_SIZE, Color("c8d3e0")))
+		lines.add_child(make_line(level_text + (" · complete!" if card.is_last else ""), TEXT_SIZE, GOLD))
+	lines.add_child(make_line(card.text, TEXT_SIZE, Color("c8d3e0")))
 	if not card.works_with.is_empty():
 		lines.add_child(_make_works_with(card.works_with))
 
@@ -129,7 +129,7 @@ func _make_works_with(weapons: Array[StringName]) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var words := _make_line("Works with:", SMALL_SIZE, Color("9fd18e"))
+	var words := make_line("Works with:", SMALL_SIZE, Color("9fd18e"))
 	words.autowrap_mode = TextServer.AUTOWRAP_OFF
 	row.add_child(words)
 	for weapon: StringName in weapons:
@@ -137,7 +137,8 @@ func _make_works_with(weapons: Array[StringName]) -> HBoxContainer:
 	return row
 
 
-func _make_line(text: String, font_size: int, colour: Color) -> Label:
+## A line of text that wraps.
+static func make_line(text: String, font_size: int, colour: Color) -> Label:
 	var line := Label.new()
 	line.text = text
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -147,7 +148,7 @@ func _make_line(text: String, font_size: int, colour: Color) -> Label:
 	return line
 
 
-func _box(fill: Color, edge: Color) -> StyleBoxFlat:
+static func make_box(fill: Color, edge: Color) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
 	box.bg_color = fill
 	box.border_color = edge

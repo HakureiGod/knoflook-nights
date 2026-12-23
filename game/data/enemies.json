@@ -66,6 +66,20 @@
       "step_seconds": 1.8,
       "floats": true,
       "pictures": ["ghoul"]
+    },
+    {
+      "id": "slime_king",
+      "share": 0,
+      "health": 80,
+      "cloves": 5,
+      "damage": 45,
+      "speed": 1.7,
+      "radius": 0.8,
+      "pushed": 0.3,
+      "has_chest": true,
+      "hops": true,
+      "step_seconds": 0.9,
+      "pictures": ["slime_king_ground", "slime_king_jump", "slime_king_fall"]
     }
   ]
 }

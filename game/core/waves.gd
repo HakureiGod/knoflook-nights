@@ -25,6 +25,9 @@ var errors: PackedStringArray = []
 
 var _kinds: Array[EnemyKind]
 var _luck := RandomNumberGenerator.new()
+var _carrier: int = -1  # the kind that brings a chest
+var _next_carrier: float = 0.0  # seconds
+var _carrier_every: float = 0.0
 var _due: float = 0.0
 var _endless_from: float = 0.0
 var _endless_health: float = 0.0
@@ -44,6 +47,12 @@ func _init(data: Dictionary, kinds: Array[EnemyKind], luck_seed: int = 1) -> voi
 	_endless_health = data.endless.health
 	_endless_speed = data.endless.speed
 	_most_speed = data.endless.most_speed
+	if data.has("carrier"):
+		_carrier = EnemyKind.find(kinds, StringName(data.carrier.enemy))
+		_next_carrier = data.carrier.first
+		_carrier_every = data.carrier.every
+		if _carrier < 0:
+			errors.append("carrier: there is no enemy called %s" % data.carrier.enemy)
 	flocks = Flocks.new(data.get("flocks", []), kinds, luck_seed)
 	for entry: Dictionary in data.waves:
 		waves.append(_read_wave(entry))
@@ -55,6 +64,9 @@ func tick(horde: Horde, hero: Vector2, hero_direction: Vector2) -> void:
 	var wave := now()
 	horde.speed_part = speed_part()
 	flocks.tick(horde, hero, self)
+	if _carrier >= 0 and seconds >= _next_carrier:  # also when the field is full
+		_next_carrier = seconds + _carrier_every
+		horde.add(_carrier, roundi(_kinds[_carrier].health * health_part()), hero, hero_direction)
 	var hurry := CATCH_UP if horde.count < wave.crowd else 1.0
 	_due += wave.per_second * hurry * Horde.TICK
 	while _due >= 1.0:

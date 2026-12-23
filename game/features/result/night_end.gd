@@ -33,7 +33,7 @@ func _exit_tree() -> void:
 
 func begin(time: String, killed: int, build: Build) -> void:
 	_time.text = time
-	_numbers.text = "Level %d\n%d killed" % [build.level, killed]
+	_numbers.text = "Level %d\n%d killed\n%d gold" % [build.level, killed, build.gold]
 	_fill(_weapons, build.weapons().map(func(kind: WeaponKind) -> StringName: return kind.id), build)
 	_fill(_charms, build.charm_ids(), build)
 	Engine.time_scale = SLOW
