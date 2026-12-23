@@ -22,7 +22,7 @@ var name: String = ""  ## only bosses have one
 var is_boss: bool = false  ## nobody can push it aside, it wades through water, and it never loses the hero
 var has_fog: bool = false  ## fog flows round its face
 var pictures: Array[StringName] = []
-var ready_picture: StringName = &""  ## shown just before it dives, or while a boss attacks
+var ready_picture: StringName = &""  ## shown just before it dives or bites, or while a boss attacks
 
 
 ## The number of the kind with this name, or -1.

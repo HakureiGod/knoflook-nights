@@ -13,10 +13,11 @@ const REST := 1.5  # seconds between two attacks
 const REST_ANGRY := 0.8
 const MOUTH_OPEN := 0.55  # seconds before the first row
 const ROWS_APART := 0.9
-const ROW_HALF := 7  # so many on each side of the middle
-const ROW_STEP := 0.95  # metres, when they reach the hero
-const GAP_HALF := 2  # this many on each side of the middle of the gap stay away too
-const GAP_FURTHEST := 3
+const ROW_HALF := 5  # so many on each side of the middle
+const ROW_STEP := 1.25  # metres, when they reach the hero
+const GAP_HALF := 1  # this many on each side of the middle of the gap stay away too
+const GAP_FURTHEST := 2
+const BITES_FROM := 3.0  # metres from the hero: there a small one opens its mouth
 const MOUTH_PART := 0.25  # so much narrower is a row when it leaves the mouth
 const SLAM_RADIUS := 2.3
 const SLAM_WARNING := 1.2  # seconds; it is a big spot to walk out of
@@ -55,6 +56,7 @@ func is_down() -> bool:
 
 
 func _attack(horde: Horde, me: int, hero: Vector2) -> void:
+	_open_mouths(horde, hero)
 	_age += Horde.TICK
 	_since += Horde.TICK
 	var is_angry := health_part(horde) < ANGRY_PART
@@ -107,6 +109,13 @@ func _begin(state: State, place: Vector2, hero: Vector2, is_angry: bool) -> void
 	for root: Root in roots:
 		root.has_spikes = false
 	warned.emit()
+
+
+func _open_mouths(horde: Horde, hero: Vector2) -> void:
+	for i: int in horde.count:
+		if horde.kind[i] == small_kind:
+			var is_near := Vector2(horde.x[i], horde.z[i]).distance_to(hero) < BITES_FROM
+			horde.mood[i] = Flight.READY if is_near else Flight.CIRCLE
 
 
 ## A row that gets wider on its way, and always leaves a gap near the hero.

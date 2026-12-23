@@ -104,11 +104,12 @@
       "cloves": 0,
       "damage": 20,
       "speed": 3.6,
-      "radius": 0.45,
+      "radius": 0.55,
       "moves": "cross",
       "hops": false,
       "step_seconds": 0.35,
       "pictures": ["nightmare_small"],
+      "ready_picture": "nightmare_small_ready",
       "has_fog": true
     },
     {
