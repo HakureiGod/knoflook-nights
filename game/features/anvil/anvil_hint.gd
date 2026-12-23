@@ -30,6 +30,7 @@ func show_for(build: Build, is_there: bool, is_near: bool) -> void:
 	visible = wanted != ""
 	if not visible:
 		return
+	var has_gone := false
 	for number: int in 2:
 		var part := fusion.fuses[number]
 		if number == 1:
@@ -38,12 +39,13 @@ func show_for(build: Build, is_there: bool, is_near: bool) -> void:
 		if not is_ready:
 			var evolution := build.evolution_of(part)
 			var is_gone := evolution != null and build.level_of(evolution.id) > 0
+			has_gone = has_gone or is_gone
 			_add_word("evolved" if is_gone else "%d/%d" % [build.level_of(part), build.weapon(part).most_levels()],
 				Color("ff8a7a") if is_gone else LevelCard.GOLD)
 	if is_ready:
 		_add_word("ready! Go to the", LevelCard.GOLD)
 	else:
-		_add_word("to fuse", Color.WHITE)
+		_add_word("can't fuse" if has_gone else "to fuse", Color.WHITE)
 		return
 	var anvil := LevelCard.make_icon(fusion.id, ICON)
 	anvil.texture = load(ANVIL)

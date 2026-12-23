@@ -141,9 +141,10 @@ func ready_to_evolve() -> Array[StringName]:
 	return ready
 
 
-## Turns the first weapon that is ready into its evolution, in the same slot. Returns what it became, or null.
-func evolve() -> Card:
-	var ready := ready_to_evolve()
+## Turns the first weapon that is ready into its evolution, in the same slot, but none of the kept ones.
+## Returns what it became, or null.
+func evolve(kept: Array[StringName] = []) -> Card:
+	var ready := ready_to_evolve().filter(func(id: StringName) -> bool: return id not in kept)
 	if ready.is_empty():
 		return null
 	var evolution := evolution_of(ready[0])

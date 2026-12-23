@@ -69,6 +69,8 @@ var _evolve_hint := EvolveHint.new()
 var _anvil_hint := AnvilHint.new()
 var _fusion_offer := FusionOffer.new()
 var _fusion_show := FusionShow.new(_sounds)
+var _may_evolve_all: bool = false  # after a "Not now" at the Anvil, chests may use up its weapons
+var _kept: Array[StringName] = []  # weapons that chests leave alone for the Anvil
 var _has_declined: bool = false  # the Anvil asks again after the hero has walked away
 var _chests_tried: int = 0
 var _foes_called: int = 0
@@ -107,6 +109,7 @@ func _ready() -> void:
 	add_child(_fusion_show)
 	_fusion_offer.declined.connect(func() -> void:
 		_has_declined = true
+		_may_evolve_all = true
 		_level_up.go_on())
 	_fusion_offer.accepted.connect(func(fusion: WeaponKind) -> void:
 		_level_up.build.fuse(fusion.id)
@@ -213,10 +216,12 @@ func _move_horde(delta: float) -> void:
 		if _health.left > 0:
 			_arsenal.tick(_horde, _hero.place)
 			_touch_hero()
+		_gather(_cloves.tick(_hero.place, _level_up.build.boost(&"pickup")))
 		_look_for_boss()
 		_look_for_chest()
 		_look_for_anvil()
-		_gather(_cloves.tick(_hero.place, _level_up.build.boost(&"pickup")))
+		if get_tree().paused:  # a show has begun
+			break
 	var moved := Time.get_ticks_usec()
 	_clock.text = _waves.clock_text() if _waves != null else ""
 	_horde_view.show_horde(_tick_time / Horde.TICK)
@@ -266,6 +271,8 @@ func _look_for_boss() -> void:
 
 ## Standing at the Anvil with two weapons that are ready, it asks whether to fuse them.
 func _look_for_anvil() -> void:
+	if _kept != _kept_for_anvil():
+		_use_build()  # the hint about evolving changes
 	var metres := _anvil.place.distance_to(_hero.place) if _anvil.is_there() else INF
 	_anvil_hint.show_for(_level_up.build, _anvil.is_there(), metres < ANVIL_NEAR)
 	if metres > ANVIL_NEAR:
@@ -339,7 +346,7 @@ func _look_for_chest() -> void:
 	if chest == null:
 		return
 	var build := _level_up.build
-	var evolved := build.evolve()  # always first, on top of the rest
+	var evolved := build.evolve(_kept_for_anvil())  # always first, on top of the rest
 	var upgrades := build.improve(chest.items)
 	var gold := _chests.gold_in(chest.items, upgrades.size())
 	if evolved != null:
@@ -350,10 +357,21 @@ func _look_for_chest() -> void:
 	_chest_show.begin(chest.items, upgrades, gold)
 
 
+## An evolved weapon can't fuse. So while the Anvil waits for two weapons, a chest doesn't evolve them.
+func _kept_for_anvil() -> Array[StringName]:
+	var kept: Array[StringName] = []
+	if _anvil.is_there() and not _may_evolve_all:
+		for fusion: WeaponKind in _level_up.build.ready_to_fuse():
+			kept.append_array(fusion.fuses)
+	return kept
+
+
 func _use_build() -> void:
 	_arsenal.use(_level_up.build.weapons())
 	_hero.speed = Hero.SPEED * _level_up.build.boost(&"walking")
-	if _evolve_hint.show_ready(_level_up.build.ready_to_evolve()):
+	_kept = _kept_for_anvil()
+	var ready := _level_up.build.ready_to_evolve()
+	if _evolve_hint.show_ready(ready.filter(func(id: StringName) -> bool: return id not in _kept)):
 		_sounds.play(&"item", 1.5)
 
 
@@ -478,6 +496,7 @@ func _start_over() -> void:
 	_forget_boss()
 	_anvil.clear()
 	_has_declined = false
+	_may_evolve_all = false
 	_fusion_offer.stop()
 	_fusion_show.stop()
 	_chests = Chests.new(randi())

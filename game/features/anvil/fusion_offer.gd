@@ -47,6 +47,7 @@ func begin(fusion: WeaponKind) -> void:
 	_add_line("Frees a weapon slot", 30, Color("9fd18e"))
 	_add_button("Fuse!", 56, true, func() -> void: accepted.emit(_fusion))
 	_add_button("Not now", 36, false, declined.emit)
+	_add_line("Then a chest may evolve them", 26, Color("9aa5b5"))
 	_open_since = Time.get_ticks_msec()
 	show()
 

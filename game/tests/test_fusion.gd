@@ -77,3 +77,13 @@ func test_three_taps_make_one_weapon() -> void:
 	check(show._end() < INF, "then it's done")
 	show.free()
 	sounds.free()
+
+
+func test_a_chest_leaves_weapons_for_the_anvil_alone() -> void:
+	var build := Build.new()
+	_complete(build, &"garlic_cloud")
+	_complete(build, &"frying_pan")
+	build.choose(&"olive_oil")
+	check(build.evolve([&"garlic_cloud", &"frying_pan"]) == null, "both are kept")
+	check_equal(build.ready_to_fuse().size(), 1, "so they can still fuse")
+	check(build.evolve() != null, "without the Anvil it evolves")
