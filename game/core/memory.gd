@@ -1,7 +1,7 @@
 class_name Memory
 extends RefCounted
 ## What the game remembers from one night to the next, kept on the phone: who you have met, your best night,
-## and which hints you have had.
+## the gold of all nights, and which hints you have had.
 
 const FILE := "user://memory.cfg"
 
@@ -9,6 +9,7 @@ static var file: String = FILE  # tests use another one
 static var met: Array[StringName] = []  # their looks
 static var hints: Array[StringName] = []
 static var best: Night = null
+static var gold: int = 0  # nothing to spend it on between nights yet
 
 
 static func _static_init() -> void:
@@ -19,11 +20,13 @@ static func load_all() -> void:
 	met.clear()
 	hints.clear()
 	best = null
+	gold = 0
 	var saved := ConfigFile.new()
 	if saved.load(file) != OK:
 		return
 	_read_names(saved.get_value("people", "met", []), met)
 	_read_names(saved.get_value("hints", "had", []), hints)
+	gold = maxi(0, int(saved.get_value("nights", "gold", 0)))
 	var night: Variant = saved.get_value("nights", "best", {})  # a save without one is fine
 	if night is Dictionary and not night.is_empty():
 		best = Night.from(night)
@@ -34,6 +37,13 @@ static func remember(look: StringName) -> void:
 		return
 	met.append(look)
 	_keep("people", "met", _as_text(met))
+
+
+static func add_gold(found: int) -> void:
+	if found <= 0:
+		return
+	gold += found
+	_keep("nights", "gold", gold)
 
 
 ## Keeps the night if it's the best so far, and returns whether it was.

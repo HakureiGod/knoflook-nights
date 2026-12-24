@@ -4,6 +4,8 @@ extends Question
 
 signal closed
 
+const HAS_MUSIC := false  # its volume shows once there is music
+
 var _sounds: Sounds
 
 
@@ -17,7 +19,8 @@ func _init(sounds: Sounds) -> void:
 func begin() -> void:
 	_clear()
 	_add_line("Settings", 60, Color.WHITE)
-	_add_volume("Music", Settings.music, func(volume: int) -> void: Settings.music = volume)
+	if HAS_MUSIC:
+		_add_volume("Music", Settings.music, func(volume: int) -> void: Settings.music = volume)
 	_add_volume("Sounds", Settings.sounds, func(volume: int) -> void: Settings.sounds = volume)
 	_add_switch("Vibration", Settings.vibration, func(is_on: bool) -> void:
 		Settings.vibration = is_on

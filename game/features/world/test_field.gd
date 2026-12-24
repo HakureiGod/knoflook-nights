@@ -689,6 +689,7 @@ func _end_night(title: String, wait: float = NightEnd.FALL_SECONDS) -> void:
 	_night_end.begin(night, Memory.best, counts, _level_up.build, _tally, title, wait)
 	if counts:
 		Memory.remember_night(night)
+		Memory.add_gold(night.gold)
 
 
 ## Whether a show may begin.

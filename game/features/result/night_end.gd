@@ -38,6 +38,7 @@ var _night: Night
 
 
 func _ready() -> void:
+	%Version.text = GameVersion.text()  # so a picture of the result tells which game it was
 	%AgainButton.pressed.connect(_leave.bind(again))
 	%LeaveButton.pressed.connect(_leave.bind(left))
 
