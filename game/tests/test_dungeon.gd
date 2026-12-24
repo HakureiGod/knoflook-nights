@@ -223,10 +223,13 @@ func test_the_fight() -> void:
 		if tick % 150 == 149:
 			horde.count = 0
 			horde.standing = 0
-		if fight.state == DungeonFight.WON:
+		if fight.state == DungeonFight.BOSS:
 			break
 	check_equal(began, [1, 2, 3] as Array[int], "three waves")
 	check(sizes[0] >= 8 and sizes[1] > sizes[0] and sizes[2] >= sizes[1] and sizes[2] <= 75, "bigger and bigger: %s" % sizes)
+	check(fight.state == DungeonFight.BOSS and room.is_closed, "then the mini-boss, with the door closed")
+	check(map.can_walk(fight.boss_place(hero)) and fight.boss_place(hero).distance_to(hero) >= DungeonFight.AWAY, "not on top of the hero")
+	fight.boss_is_beaten()
 	check(fight.state == DungeonFight.WON and not room.is_closed, "then the door opens")
 	fight.tick(horde, hero, waves)
 	check(fight.coming.is_empty(), "and it stays quiet")

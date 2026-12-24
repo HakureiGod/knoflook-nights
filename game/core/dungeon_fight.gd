@@ -1,16 +1,18 @@
 class_name DungeonFight
 extends RefCounted
 ## The fight in a dungeon: the door closes behind the hero, and wave after wave comes out of the floor. When the
-## last one is beaten, the door opens and it stays quiet.
+## last one is beaten comes the mini-boss. Then the door opens and it stays quiet.
 ##
 ## The enemies are those of the hour, so a dungeon later in the night is harder.
 
 ## The door goes: closed, or open again.
 signal door_moved(closes: bool)
 signal wave_began(number: int)
+## Time for the mini-boss: someone else shows it and puts it at boss_place(). Afterwards: boss_is_beaten().
+signal boss_due
 signal was_won
 
-enum {WAITING, FIGHTING, WON}
+enum {WAITING, FIGHTING, BOSS, WON}
 
 const FAR_IN := 3.0  # metres from the door; then it closes
 const LINGERS := 4.0  # seconds; or after this
@@ -33,6 +35,7 @@ class Coming:
 var state: int = WAITING
 var wave: int = 0  ## 1 is the first
 var coming: Array[Coming] = []
+var boss: StringName  ## the kind of its mini-boss
 
 var _parts: Array  # per wave: the part of the crowd that would be in the forest now
 var _fewest: int
@@ -51,6 +54,7 @@ func _init(room: DungeonRoom, data: Dictionary, luck_seed: int) -> void:
 	_parts = data.waves
 	_fewest = int(data.fewest)
 	_most = int(data.most)
+	boss = StringName(data.boss)
 	_luck.seed = luck_seed
 
 
@@ -76,7 +80,10 @@ func tick(horde: Horde, hero: Vector2, waves: Waves, may_begin: bool = true) -> 
 func _fight(horde: Horde, hero: Vector2, waves: Waves) -> void:
 	if _wait > 0.0:
 		_wait -= Horde.TICK
-		if _wait <= 0.0:
+		if _wait <= 0.0 and wave == wave_count():
+			state = BOSS
+			boss_due.emit()
+		elif _wait <= 0.0:
 			wave += 1
 			_to_come = size_of(wave, waves.now().crowd)
 			_per_tick = _to_come / WAVE_SECONDS * Horde.TICK
@@ -98,9 +105,29 @@ func _fight(horde: Horde, hero: Vector2, waves: Waves) -> void:
 	if _to_come > 0 or not coming.is_empty() or horde.count > horde.standing:
 		return
 	_due = 0.0
-	if wave < wave_count():
-		_wait = NEXT_WAIT
-		return
+	_wait = NEXT_WAIT
+
+
+## Straight to the mini-boss, for testing.
+func skip_to_boss() -> void:
+	if state == WAITING:
+		_room.is_closed = true
+		door_moved.emit(true)
+	if state <= FIGHTING:
+		state = FIGHTING
+		coming.clear()
+		_to_come = 0
+		wave = wave_count()
+		_wait = 0.3
+
+
+## In the middle of the room, or further away when the hero is there.
+func boss_place(hero: Vector2) -> Vector2:
+	var middle := Vector2(_room.area.get_center())
+	return middle if middle.distance_to(hero) > AWAY else _free_place(hero)
+
+
+func boss_is_beaten() -> void:
 	state = WON
 	_room.is_closed = false
 	was_won.emit()

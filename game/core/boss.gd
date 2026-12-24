@@ -82,11 +82,21 @@ func tick(horde: Horde, hero: Vector2) -> int:
 		burst.emit()
 	roots = roots.filter(func(root: Root) -> bool: return root.age < Root.WARNING + Root.UP)
 	var me := find(horde)
-	if me < 0:
+	if me < 0 and not is_away():
 		roots.clear()
 		return 0
 	_attack(horde, me, hero)
-	return damage
+	return maxi(damage, _other_damage(hero))
+
+
+## Whether it is still alive while it isn't in the horde.
+func is_away() -> bool:
+	return false
+
+
+## What else it does to the hero, beside its roots.
+func _other_damage(_hero: Vector2) -> int:
+	return 0
 
 
 func _attack(horde: Horde, me: int, hero: Vector2) -> void:

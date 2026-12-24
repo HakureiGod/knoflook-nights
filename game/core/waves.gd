@@ -130,8 +130,12 @@ func _calm(horde: Horde) -> float:
 
 ## The boss stands at the top of the screen, as its show ends. Returns its health.
 func send_boss(kind: int, horde: Horde, hero: Vector2) -> int:
-	var health := roundi(_kinds[kind].health * health_part())
-	horde.add_at(kind, health, hero + Vector2(0.0, -BOSS_AWAY), Vector2.ZERO)
+	return send_boss_to(kind, horde, hero + Vector2(0.0, -BOSS_AWAY))
+
+
+func send_boss_to(kind: int, horde: Horde, place: Vector2) -> int:
+	var health := roundi(health_of(kind))
+	horde.add_at(kind, health, place, Vector2.ZERO)
 	return health
 
 

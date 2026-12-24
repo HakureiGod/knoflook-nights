@@ -3,6 +3,7 @@ extends TimedShow
 ## A boss arrives: it gets dark, two eyes light up, the ground shakes, and there it is with its name.
 ## A tap ends it.
 
+const NAME_SIZE := 80  # smaller when it doesn't fit
 const EYES := 0.35  # seconds, like the others
 const RISE := 0.95
 const NAME := 1.25
@@ -11,6 +12,8 @@ const END := 2.6
 const LOOKS := {
 	&"treant": {"zoom": 5.0, "eyes": Vector2(8.0, -53.0), "aside": -1.0, "size": Vector2(2.0, 2.0), "eye_colour": Color("ff7f27"),
 		"light": Color(0.45, 0.75, 0.5, 0.14)},
+	&"gravekeeper": {"zoom": 6.5, "eyes": Vector2(7.0, -56.0), "aside": -0.5, "size": Vector2(4.0, 4.0), "eye_colour": Color("5fffe1"),
+		"light": Color(0.3, 0.9, 0.8, 0.13)},
 	&"nightmare": {"zoom": 3.5, "eyes": Vector2(30.0, -108.5), "below": 42.0, "size": Vector2(6.0, 6.0), "eye_colour": Color("ff3b30"),
 		"light": Color(0.6, 0.3, 1.0, 0.16)},
 }
@@ -33,7 +36,7 @@ func _init(sounds: Sounds) -> void:
 	add_child(_foggy)
 	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_name.add_theme_font_size_override("font_size", 80)
+	_name.add_theme_font_size_override("font_size", NAME_SIZE)
 	_name.add_theme_color_override("font_color", Color("ff5a4a"))
 	add_child(_name)
 
@@ -65,6 +68,8 @@ func _show_moment() -> void:
 	_name.modulate.a = shown
 	_name.size = Vector2(size.x, 120.0)
 	_name.pivot_offset = _name.size / 2.0
+	var wide := _name.get_theme_font("font").get_string_size(_name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, NAME_SIZE).x
+	_name.add_theme_font_size_override("font_size", mini(NAME_SIZE, int(NAME_SIZE * (size.x - 60.0) / wide)))
 	_name.scale = Vector2.ONE * lerpf(2.2, 1.0, ease(shown, 0.4))
 	_name.position = Vector2(0.0, size.y * 0.66)
 

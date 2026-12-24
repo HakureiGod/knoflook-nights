@@ -161,6 +161,23 @@
       "pictures": ["crate"]
     },
     {
+      "id": "gravekeeper",
+      "name": "The Gravekeeper",
+      "share": 0,
+      "health": 130,
+      "cloves": 30,
+      "damage": 40,
+      "speed": 1.15,
+      "radius": 0.9,
+      "pushed": 0,
+      "is_boss": true,
+      "hops": false,
+      "floats": true,
+      "step_seconds": 1.8,
+      "pictures": ["gravekeeper"],
+      "ready_picture": "gravekeeper_ready"
+    },
+    {
       "id": "candle",
       "share": 0,
       "health": 12,

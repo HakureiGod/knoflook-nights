@@ -144,6 +144,7 @@ var _boss_show := BossShow.new(_sounds)
 var _boss_fall: BossFall
 var _boss_bar := BossBar.new()
 var _root_view := RootView.new(_camera)
+var _soul_view := SoulView.new()
 var _anvil := AnvilView.new(_sounds)
 var _chest_show := ChestShow.new(_sounds)
 var _evolution_show := EvolutionShow.new(_sounds)
@@ -390,6 +391,7 @@ func _warm_up() -> void:
 	_room_view.use(sample)
 	_room_view.show()
 	_wave_text.say("Wave 123 of 456 Beaten!")
+	_soul_view.warm_up(_hero.place)
 	sample.fight.coming.append(DungeonFight.Coming.new())
 	sample.fight.coming[0].place = _hero.place
 	_level_up.warm_up()
@@ -481,6 +483,7 @@ func _build_world() -> void:
 	world.add_child(_bomb_ring)
 	_bomb_ring.warm_up(_hero.foot())
 	world.add_child(_root_view)
+	world.add_child(_soul_view)
 	world.add_child(_anvil)
 	world.add_child(_root_view.red_spots)
 	world.add_child(_sun_view)
@@ -573,6 +576,7 @@ func _move_horde(delta: float) -> void:
 	_shine_fire()
 	_flock_warning.follow(_hero.foot())
 	_root_view.show_roots()
+	_show_gravekeeper(delta)
 	_point()
 	if _health.left > 0:
 		_eat_show.show_eating(_hero.foot(), delta)
@@ -682,15 +686,18 @@ func _look_for_anvil() -> void:
 
 func _send_boss() -> void:
 	var is_last := _waves.is_last_boss(_boss_due)
-	_boss = _make_nightmare(_boss_due) if is_last else Boss.new(_boss_due)
+	_boss = _make_boss(_boss_due)
 	_boss_due = -1
 	_anger = 0.0
 	if is_last:
 		_health.recover(BEFORE_LAST_FIGHT)
-	_boss.most_health = _waves.send_boss(_boss.kind, _horde, _hero.place)
+	if _is_inside:
+		_boss.most_health = _waves.send_boss_to(_boss.kind, _horde, _dungeon.fight.boss_place(_hero.place))
+	else:
+		_boss.most_health = _waves.send_boss(_boss.kind, _horde, _hero.place)
 	_boss.warned.connect(func() -> void: _sounds.play(&"rumble", randf_range(0.95, 1.05)))
 	_boss.burst.connect(func() -> void:
-		_sounds.play(&"slam" if is_last else &"roots", randf_range(0.9, 1.1))
+		_sounds.play(&"slam" if is_last or _is_inside else &"roots", randf_range(0.9, 1.1))
 		_sounds.buzz(60 if is_last else 0)
 		_shake.start(3.0 if is_last else 2.0, 0.25))
 	_root_view.use(_boss)
@@ -699,6 +706,29 @@ func _send_boss() -> void:
 	_boss_bar.reparent(%NightButtons.get_parent())  # at the top it would cover their faces
 	_boss_bar.get_parent().move_child(_boss_bar, 0)
 	_level_up.go_on()
+
+
+func _make_boss(kind: int) -> Boss:
+	if _is_inside:
+		return _make_gravekeeper(kind)
+	return _make_nightmare(kind) if _waves.is_last_boss(kind) else Boss.new(kind)
+
+
+func _make_gravekeeper(kind: int) -> Gravekeeper:
+	var keeper := Gravekeeper.new(kind, _map)
+	keeper.lit.connect(func() -> void: _sounds.play(&"fire", randf_range(0.75, 0.85)))
+	keeper.let_go.connect(func() -> void: _sounds.play(&"spit", randf_range(1.1, 1.3)))
+	keeper.sank.connect(func() -> void: _sounds.play(&"drill", 0.7))
+	return keeper
+
+
+func _show_gravekeeper(delta: float) -> void:
+	var keeper := _boss as Gravekeeper
+	_horde_view.boss_sunk = keeper.sunk if keeper != null else 0.0
+	var souls: Array[Gravekeeper.Soul] = []
+	if keeper != null:
+		souls = keeper.souls
+	_soul_view.show_souls(souls, delta, _tick_time)
 
 
 func _make_nightmare(kind: int) -> Nightmare:
@@ -722,6 +752,10 @@ func _end_boss(place: Vector2) -> void:
 	_sounds.buzz(200)
 	var is_last := _boss is Nightmare
 	_shake.start(5.0 if is_last else 4.0, FALLS_APART if is_last else 0.6)
+	if _is_inside:  # what you get here comes later
+		_forget_boss()
+		_dungeon.fight.boss_is_beaten()
+		return
 	_chests.drop(_map.nearest_walkable(place + Vector2(-1.4, 0.0)), LAST_CHEST if is_last else BOSS_CHEST)
 	if is_last:
 		_has_won = true
@@ -741,6 +775,8 @@ func _forget_boss() -> void:
 
 ## Arrows to what is out of sight.
 func _point() -> void:
+	if _boss is Gravekeeper:
+		_boss_bar.show_health(_boss.health_part(_horde))
 	if _is_inside:  # only the way out
 		_pointers.point_out(_hero.foot(), PackedVector2Array([] if _dungeon.room.is_closed else [_dungeon.room.door()]),
 			_last_of_wave())
@@ -948,6 +984,8 @@ func _use_fight(fight: DungeonFight) -> void:
 	fight.wave_began.connect(func(number: int) -> void:
 		_wave_text.say("Wave %d of %d" % [number, fight.wave_count()])
 		_sounds.play(&"rumble", 1.0 + 0.1 * number))
+	fight.boss_due.connect(func() -> void:
+		_boss_due = EnemyKind.find(EnemyKind.load_all(), fight.boss))
 	fight.was_won.connect(func() -> void:
 		_wave_text.say("Beaten!", Pointers.GOLD)
 		_sounds.play(&"power")
@@ -1237,9 +1275,14 @@ func _set_up_horde_buttons() -> void:
 	_close_button.pressed.connect(_report_panel.hide)
 
 
-## Calls the new enemies in turn: the boss, a flock that flies over, one that stays, a ghoul, and a slime king.
+## In a dungeon: straight to its mini-boss. Outside it calls the new enemies in turn: the boss, a flock that flies over, one that stays, a ghoul, and a slime king.
 func _call_foe() -> void:
-	if _waves == null or _is_inside:
+	if _waves == null:
+		return
+	if _is_inside:
+		if _dungeon.fight.state <= DungeonFight.FIGHTING:
+			_horde.clear()
+			_dungeon.fight.skip_to_boss()
 		return
 	var turn := _foes_called % 5
 	if turn == 0:

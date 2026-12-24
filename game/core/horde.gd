@@ -515,7 +515,7 @@ func _move_boss(i: int, my_kind: EnemyKind, to_hero: Vector2) -> void:
 	var step := my_kind.speed * speed_part * TICK
 	var way := Vector2.ZERO
 	var furthest := minf(BOSS_FURTHEST, _sight.edge(-to_hero / maxf(distance, 0.01)) + 1.0)
-	if distance > furthest:
+	if distance > furthest and not is_indoors:
 		step = distance - furthest
 	elif distance < HERO_RADIUS + my_kind.radius:
 		return
