@@ -382,7 +382,7 @@ func _set_up_menu() -> void:
 	_menu.wants_to_play.connect(_set_out)
 	_menu.wants_settings.connect(_settings_screen.begin)
 	_menu.tests_switched.connect(func() -> void:
-		Memory.forget_hints()  # so they can be seen again
+		Memory.start_afresh()  # so the hints and the first night can be seen again
 		_show_tests()
 		_sounds.play(&"power" if Settings.tests else &"poof"))
 
@@ -653,7 +653,8 @@ func _touch_hero() -> void:
 	if _waves == null or _health.is_safe() or _level_up.is_busy():
 		return
 	var before := _health.left
-	if not _health.hurt(roundi(maxi(roots, _horde.touch_damage(_hero.place)) * _level_up.build.boost(&"harm"))):
+	var damage := maxi(roots, _horde.touch_damage(_hero.place)) * _level_up.build.boost(&"harm") * _waves.damage_part()
+	if not _health.hurt(roundi(damage)):
 		return
 	_horde.push_back(_hero.place, HIT_PUSH_REACH, HIT_PUSH)
 	_hero.blink(Health.SAFE_SECONDS)
@@ -1446,6 +1447,7 @@ func _begin_night() -> void:
 
 func _send_waves() -> void:
 	_waves = Waves.from_file(WAVES, EnemyKind.load_all(), randi())
+	_waves.is_first_night = Memory.is_new
 	_make_grove()
 	_waves.boss_due.connect(func(kind: int) -> void: _boss_due = kind)
 	_waves.flocks.coming.connect(func(way: Vector2) -> void:

@@ -34,6 +34,7 @@ var waves: Array[Wave] = []
 var bosses: Array[BossTime] = []
 var treants: Dictionary = {}  ## for the Grove
 var is_quiet: bool = false  ## nobody comes, but the clock goes on
+var is_first_night: bool = false  ## gentle at the start, for someone who has never played
 var errors: PackedStringArray = []
 
 var _kinds: Array[EnemyKind]
@@ -42,6 +43,7 @@ var _carrier: int = -1  # the kind that brings a chest
 var _next_carrier: float = 0.0  # seconds
 var _carrier_every: float = 0.0
 var _due: float = 0.0
+var _first_night: Dictionary = {}
 var _endless_from: float = 0.0
 var _endless_health: float = 0.0
 var _endless_speed: float = 0.0
@@ -76,6 +78,7 @@ func _init(data: Dictionary, kinds: Array[EnemyKind], luck_seed: int = 1) -> voi
 		else:
 			bosses.append(boss)
 	treants = data.get("treants", {})
+	_first_night = data.get("first_night", {})
 	flocks = Flocks.new(data.get("flocks", []), kinds, luck_seed)
 	for entry: Dictionary in data.waves:
 		waves.append(_read_wave(entry))
@@ -159,7 +162,19 @@ func health_part() -> float:
 
 
 func speed_part() -> float:
-	return minf(now().speed * (1.0 + _endless_speed * _endless_minutes()), _most_speed)
+	return minf(now().speed * (1.0 + _endless_speed * _endless_minutes()), _most_speed) * _gentle(&"speed")
+
+
+## Times what a hit takes from the hero.
+func damage_part() -> float:
+	return _gentle(&"damage")
+
+
+## 1 on every night but the first. That one begins with its own part and gets back to normal bit by bit.
+func _gentle(what: StringName) -> float:
+	if not is_first_night or _first_night.is_empty():
+		return 1.0
+	return lerpf(_first_night[what], 1.0, clampf(inverse_lerp(_first_night.until, _first_night.gone, seconds), 0.0, 1.0))
 
 
 ## One of the kinds of this hour, by luck.

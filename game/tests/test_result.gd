@@ -32,6 +32,33 @@ func test_the_best_night_is_kept() -> void:
 	Memory.load_all()
 
 
+func test_only_the_first_real_night_is_gentle() -> void:
+	Memory.file = TRY
+	DirAccess.remove_absolute(TRY)
+	Memory.load_all()
+	Memory.remember_night(_night(20.0))
+	Memory.load_all()
+	check(Memory.is_new, "twenty seconds don't count")
+	Memory.remember_night(_night(61.0))
+	Memory.load_all()
+	check(not Memory.is_new, "now they know the game")
+	Memory.start_afresh()
+	Memory.load_all()
+	check(Memory.is_new and Memory.best != null, "asked for, it comes back")
+	DirAccess.remove_absolute(TRY)
+	Memory.file = Memory.FILE
+	Memory.load_all()
+	var waves := Waves.from_file("res://data/waves/greenwood.json", EnemyKind.load_all())
+	var usual := waves.speed_part()
+	check_equal(waves.damage_part(), 1.0, "a usual night")
+	waves.is_first_night = true
+	check(waves.damage_part() < 0.7 and waves.speed_part() < usual, "gentle at first")
+	waves.seconds = 270.0
+	check(waves.damage_part() > 0.6 and waves.damage_part() < 1.0, "less and less")
+	waves.seconds = 400.0
+	check_equal(waves.damage_part(), 1.0, "and then it's over")
+
+
 func test_damage_moves_on_to_what_a_weapon_became() -> void:
 	var build := Build.new(1)
 	var tally := Tally.new()

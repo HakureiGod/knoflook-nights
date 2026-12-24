@@ -4,11 +4,13 @@ extends RefCounted
 ## the gold of all nights, and which hints you have had.
 
 const FILE := "user://memory.cfg"
+const REAL_NIGHT := 60.0  # seconds; a shorter one doesn't use up the gentle first night
 
 static var file: String = FILE  # tests use another one
 static var met: Array[StringName] = []  # their looks
 static var hints: Array[StringName] = []
 static var best: Night = null
+static var is_new: bool = true  # nobody has played here for a whole minute yet
 static var gold: int = 0  # nothing to spend it on between nights yet
 
 
@@ -21,6 +23,7 @@ static func load_all() -> void:
 	hints.clear()
 	best = null
 	gold = 0
+	is_new = true
 	var saved := ConfigFile.new()
 	if saved.load(file) != OK:
 		return
@@ -30,6 +33,7 @@ static func load_all() -> void:
 	var night: Variant = saved.get_value("nights", "best", {})  # a save without one is fine
 	if night is Dictionary and not night.is_empty():
 		best = Night.from(night)
+	is_new = bool(saved.get_value("nights", "is_new", best == null or best.seconds < REAL_NIGHT))
 
 
 static func remember(look: StringName) -> void:
@@ -48,6 +52,9 @@ static func add_gold(found: int) -> void:
 
 ## Keeps the night if it's the best so far, and returns whether it was.
 static func remember_night(night: Night) -> bool:
+	if is_new and night.seconds >= REAL_NIGHT:
+		is_new = false
+		_keep("nights", "is_new", false)
 	if not night.beats(best):
 		return false
 	best = night
@@ -62,7 +69,10 @@ static func remember_hint(hint: StringName) -> void:
 	_keep("hints", "had", _as_text(hints))
 
 
-static func forget_hints() -> void:
+## As if the game was never played: the hints and the gentle first night come back. The best night stays.
+static func start_afresh() -> void:
+	is_new = true
+	_keep("nights", "is_new", true)
 	hints.clear()
 	_keep("hints", "had", [])
 
