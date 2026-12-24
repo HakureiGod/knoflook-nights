@@ -7,6 +7,8 @@ const THANKS_ITEMS := 3  # in the chest of the one you brought to safety
 const THANKS_COINS := 5
 const THANKS_COIN_WORTH := 4
 const THANKS_PLACE := Vector2(-1.5, 0.8)  # from the fire
+const FIRE_REACH := 5.5  # metres; its light
+const BURN_TO_TRY := 60  # the test button for spots takes this health with a campfire
 const DEAL_ICON := 44.0
 const GOLD_TO_TRY := 60  # the test button for visitors gives this with a merchant
 const PLACE := "res://data/places/greenwood.json"
@@ -38,6 +40,7 @@ const HIT_PUSH := 0.9
 @onready var _chest_button: Button = %ChestButton
 @onready var _find_button: Button = %FindButton
 @onready var _visitor_button: Button = %VisitorButton
+@onready var _spot_button: Button = %SpotButton
 @onready var _clock: Label = %Clock
 @onready var _gold: Label = %Gold
 @onready var _new_night_button: Button = %NewNightButton
@@ -87,6 +90,10 @@ var _chest_view := ChestView.new()
 var _visitors := Visitors.new()
 var _visitor_view := VisitorView.new()
 var _shop_screen := ShopScreen.new(_sounds)
+var _spots := Spots.new(_map)
+var _spot_view := SpotView.new(_camera)
+var _power_line := PowerLine.new()
+var _spots_called: int = 0  # with the test button
 var _deal_offer := DealOffer.new()
 var _deals_made := HBoxContainer.new()  # their pictures, under the gold
 var _visitors_called: int = 0  # with the test button
@@ -156,6 +163,7 @@ func _ready() -> void:
 		_level_up.go_on())
 	_evolution_show.finished.connect(_chest_show.go_on)
 	%Stats.add_sibling(_evolve_hint)
+	%Stats.add_sibling(_power_line)
 	_evolve_hint.add_sibling(_anvil_hint)
 	_anvil_hint.add_sibling(_boss_bar)
 	add_child(_fusion_offer)
@@ -237,6 +245,8 @@ func _build_world() -> void:
 	world.add_child(_chest_view)
 	world.add_child(_find_view)
 	world.add_child(_visitor_view)
+	world.add_child(_spot_view.circles)
+	world.add_child(_spot_view)
 	world.add_child(_eat_show)
 	world.add_child(_sparkles)
 	_eat_show.bitten.connect(_bite)
@@ -308,6 +318,7 @@ func _move_horde(delta: float) -> void:
 		_look_for_dawn()
 		_look_for_finds()
 		_look_for_visitors()
+		_look_for_spots()
 		_look_for_chest()
 		_look_for_anvil()
 		if get_tree().paused:  # a show has begun
@@ -322,6 +333,9 @@ func _move_horde(delta: float) -> void:
 	_chest_view.show_chests()
 	_find_view.show_finds()
 	_visitor_view.show_visitors(delta)
+	_spot_view.show_spots(_hero.foot(), delta)
+	_power_line.show_power(_spots.power, _spots.power_left)
+	_shine_fire()
 	_flock_warning.follow(_hero.foot())
 	_root_view.show_roots()
 	_point()
@@ -501,6 +515,9 @@ func _point() -> void:
 	_pointers.follow(_hero.foot(), wanted, feared)
 	var friend := _visitors.pointed_at()
 	_pointers.follow_friends(PackedVector2Array([friend] if friend != Vector2.INF else []), _visitors.is_in_a_hurry())
+	var is_hurt := _health.left < _health.most
+	_pointers.follow_spots(_spots.felt(_hero.place, Spots.SHRINE),
+		_spots.felt(_hero.place, Spots.CAMPFIRE) if is_hurt else PackedVector2Array())
 
 
 func _gather(worth: int) -> void:
@@ -557,6 +574,51 @@ func _look_for_visitors() -> void:
 		return
 	var is_calm := _boss == null and _boss_due < 0 and not _waves.is_quiet and not _is_dawn
 	_visitors.tick(_waves.seconds, _hero.place, _map, is_calm and _is_free(), _is_free())
+
+
+func _use_spots() -> void:
+	_spots = Spots.new(_map, randi())
+	_spot_view.use(_spots)
+	_spots.counted.connect(func(spot: Spots.Spot) -> void:
+		_sounds.play(&"item", 0.8 + 0.7 * spot.charge)
+		_sounds.buzz(12))
+	_spots.powered.connect(func(spot: Spots.Spot) -> void:
+		_level_up.build.lend(_spots.power.boosts, _spots.power.part)
+		_use_build()
+		_visitor_view.puff(spot.place)
+		_hero.flash()
+		_sounds.play(&"power")
+		_sounds.buzz(60))
+	_spots.power_ended.connect(func() -> void:
+		_level_up.build.lend()
+		_use_build()
+		_sounds.play(&"poof"))
+	_spots.healed.connect(func(_spot: Spots.Spot, health: int) -> void:
+		var before := _health.left
+		_health.heal(health)
+		_numbers.add_healing(_hero.place, _health.left - before)
+		_health_bar.light_up()
+		_sounds.play(&"heal", 1.25))
+
+
+func _look_for_spots() -> void:
+	if _waves != null and _health.left > 0:
+		_spots.tick(_hero.place, _health.left < _health.most)
+
+
+## The nearest fire lights up the ground round it.
+func _shine_fire() -> void:
+	var nearest := INF
+	var light := Vector4.ZERO
+	for spot: Spots.Spot in _spots.near:
+		var away := spot.place.distance_to(_hero.place)
+		if spot.kind == Spots.CAMPFIRE and not spot.is_used and away < nearest:
+			nearest = away
+			light = Vector4(spot.place.x, spot.place.y, FIRE_REACH, _spot_view.fire_strength(spot.left))
+	var guest := _visitors.guest
+	if guest != null and guest.goal.distance_to(_hero.place) < nearest:
+		light = Vector4(guest.goal.x, guest.goal.y, FIRE_REACH, _spot_view.fire_strength(Spots.BURNS))
+	RenderingServer.global_shader_parameter_set("fire_light", light)
 
 
 func _open_shop(guest: Visitors.Guest) -> void:
@@ -719,6 +781,16 @@ func _set_up_horde_buttons() -> void:
 	_foe_button.pressed.connect(_call_foe)
 	_weapon_button.pressed.connect(_give_weapon)
 	_chest_button.pressed.connect(_drop_chest)
+	_spot_button.pressed.connect(func() -> void:
+		if _health.left <= 0 or _waves == null:
+			return
+		var is_fire := _spots_called % 2 == 1
+		_spots_called += 1
+		var luck := RandomNumberGenerator.new()
+		luck.randomize()
+		_spots.put(Spots.CAMPFIRE if is_fire else Spots.SHRINE, _map.open_place(_hero.place, 4.0, 6.0, luck))
+		if is_fire:
+			_health.left = maxi(mini(20, _health.left), _health.left - BURN_TO_TRY))
 	_visitor_button.pressed.connect(func() -> void:
 		if _waves != null and _is_free():
 			var kinds := _visitors.kinds
@@ -852,6 +924,7 @@ func _start_over() -> void:
 	_health = Health.new()
 	_level_healed = 1
 	_map.begin(randi())  # every night another world
+	_use_spots()
 	_breakables = Breakables.new(_map, EnemyKind.load_all())
 	_hero.start_over()
 	_land.start_over(_hero.place)

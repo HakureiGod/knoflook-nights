@@ -1,9 +1,12 @@
 class_name Pointers
 extends Node2D
-## Arrows at the edge of the screen: golden ones for what you want, a white one for a visitor, a red one for the boss.
+## Arrows at the edge of the screen: golden ones for what you want, a white one for a visitor, a blue
+## one for a shrine, an orange one for a campfire, a red one for the boss.
 ## Only for what is out of sight.
 
 const GOLD := Color("ffd541")
+const BLUE := Color("2ce8f5")
+const ORANGE := Color("ff9a3c")
 const WHITE := Color("f4f7ff")
 const BLINKS_PER_SECOND := 3.0
 const RED := Color("ff3b30")
@@ -17,6 +20,8 @@ var _camera: Camera3D
 var _wanted := PackedVector2Array()
 var _feared := PackedVector2Array()
 var _friends := PackedVector2Array()
+var _shrines := PackedVector2Array()
+var _fires := PackedVector2Array()
 var _blinks: bool = false
 var _foot := Vector3.ZERO
 var _seconds: float = 0.0
@@ -44,12 +49,22 @@ func follow_friends(friends: PackedVector2Array, in_a_hurry: bool) -> void:
 		queue_redraw()
 
 
+func follow_spots(shrines: PackedVector2Array, fires: PackedVector2Array) -> void:
+	_shrines = shrines
+	_fires = fires
+	if not (shrines.is_empty() and fires.is_empty()):
+		visible = true
+		queue_redraw()
+
+
 func _process(delta: float) -> void:
 	_seconds += delta
 
 
 func _draw() -> void:
 	_draw_arrows(_wanted, GOLD)
+	_draw_arrows(_shrines, BLUE)
+	_draw_arrows(_fires, ORANGE)
 	_draw_arrows(_feared, RED)
 	if not _blinks or fmod(_seconds * BLINKS_PER_SECOND, 1.0) < 0.6:
 		_draw_arrows(_friends, WHITE)

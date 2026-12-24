@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "apart": 120,
+  "share": 0.9,
+  "kinds": {"shrine": 1, "campfire": 1},
+  "powers": [
+    {"id": "strength", "text": "Double damage", "icon": "icons/whetstone", "boosts": "damage", "part": 1.0, "seconds": 30},
+    {"id": "speed", "text": "Walk 40% faster", "icon": "icons/lamp_wick", "boosts": "walking", "part": 0.4, "seconds": 30},
+    {"id": "harvest", "text": "Double cloves", "icon": "icons/herb_pouch", "boosts": "cloves", "part": 1.0, "seconds": 30}
+  ]
+}

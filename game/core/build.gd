@@ -34,6 +34,8 @@ var gold: int = 0  ## found this night
 
 var deals: Array[Deal] = []  ## made with the stranger this night
 
+var _lent: StringName = &""  # what a shrine boosts for a while
+var _lent_part: float = 0.0
 var _levels: Dictionary = {START_WEAPON: 1}  # id to level, for weapons and charms
 var _weapons: Array[WeaponKind] = WeaponKind.load_all()
 var _charms: Array = []
@@ -71,7 +73,8 @@ func level_of(id: StringName) -> int:
 
 ## 1 is normal, 1.3 is 30% more.
 func boost(what: StringName) -> float:
-	return maxf(LEAST_BOOST, 1.0 + _boosts.get(what, 0.0))
+	var lent := 1.0 + _lent_part if what == _lent else 1.0
+	return maxf(LEAST_BOOST, 1.0 + _boosts.get(what, 0.0)) * lent
 
 
 func weapon(id: StringName) -> WeaponKind:
@@ -119,6 +122,12 @@ func choose(id: StringName) -> void:
 			_boosts[what] = _boosts.get(what, 0.0) + charm.part
 	if id != StringName(_extra.id):
 		_levels[id] = level_of(id) + 1
+
+
+## For a while, on top of everything else: 1 is double. Nothing takes it back.
+func lend(what: StringName = &"", part: float = 0.0) -> void:
+	_lent = what
+	_lent_part = part
 
 
 ## Its health is for whoever keeps the hero's health.

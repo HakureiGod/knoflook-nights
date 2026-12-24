@@ -126,7 +126,7 @@ func _read(data: Dictionary) -> void:
 	begin(1)
 
 
-func _luck_for(what: String, cell: Vector2i) -> RandomNumberGenerator:
+func luck_for(what: String, cell: Vector2i) -> RandomNumberGenerator:
 	var luck := RandomNumberGenerator.new()
 	luck.seed = hash([_seed, what, cell.x, cell.y])
 	return luck
@@ -147,7 +147,7 @@ func _make_ground(block: Vector2i) -> PackedByteArray:
 	for y: int in range(first.y, last.y + 1):
 		for x: int in range(first.x, last.x + 1):
 			var cell := Vector2i(x, y)
-			var luck := _luck_for("paths", cell)
+			var luck := luck_for("paths", cell)
 			if luck.randf() < float(_recipe.paths.right) or cell == Vector2i.ZERO:
 				_lay_path(ground, area, _crossing(cell), _crossing(cell + Vector2i.RIGHT), false)
 			if luck.randf() < float(_recipe.paths.down):
@@ -172,7 +172,7 @@ func _fill_ponds(ground: PackedByteArray, area: Rect2i) -> void:
 func _crossing(cell: Vector2i) -> Vector2i:
 	if cell == Vector2i.ZERO:
 		return start
-	var luck := _luck_for("crossing", cell)
+	var luck := luck_for("crossing", cell)
 	var apart := float(_recipe.paths.apart)
 	return cell * int(apart) + Vector2i(roundi(luck.randf_range(-0.28, 0.28) * apart), roundi(luck.randf_range(-0.28, 0.28) * apart))
 
@@ -250,7 +250,7 @@ func _is_pond(column: int, row: int) -> bool:
 ## Small ones are common and lakes are rare. No pond lies on a crossing, because paths begin and end on land:
 ## then it tries again, smaller and somewhere else.
 func _make_pond(cell: Vector2i) -> PackedVector3Array:
-	var luck := _luck_for("pond", cell)
+	var luck := luck_for("pond", cell)
 	if luck.randf() >= float(_recipe.ponds.share):
 		return PackedVector3Array()
 	var smallest := float(_recipe.ponds.smallest)
@@ -303,7 +303,7 @@ func object_in(cell: Vector2i) -> Dictionary:
 
 
 func _make_object(cell: Vector2i) -> Dictionary:
-	var luck := _luck_for("object", cell)
+	var luck := luck_for("object", cell)
 	if luck.randf() >= float(_recipe.objects.share):
 		return {}
 	var kind := &""
@@ -379,7 +379,7 @@ func _is_beside_path(square: Vector2i) -> bool:
 func _make_cover(block: Vector2i) -> PackedByteArray:
 	var cover := PackedByteArray()
 	cover.resize(BLOCK * BLOCK)
-	var luck := _luck_for("cover", block)
+	var luck := luck_for("cover", block)
 	var most_trees := float(_recipe.groves.inside)
 	var few_trees := float(_recipe.groves.outside)
 	var grove_from := float(_recipe.groves.from)
