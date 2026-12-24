@@ -119,6 +119,7 @@ var _shake := Shake.new()
 var _hurt_edge := HurtEdge.new()
 var _freeze_left: float = 0.0
 var _menu := Menu.new()
+var _sky: NightSky = null
 var _camp := Camp.new()
 var _is_in_camp: bool = false  # sitting at the fire, in the menu
 var _hop_left: float = 0.0  # seconds, off the stump
@@ -263,7 +264,9 @@ func _ready() -> void:
 	_set_up_horde_buttons()
 	_show_tests()
 	if opens_menu:
-		_go_to_camp()
+		_land.extra_above = NightSky.WORLD
+		_go_to_camp(true)
+		_begin_sky()
 	else:
 		_begin_night()
 
@@ -291,6 +294,8 @@ func _process(delta: float) -> void:
 	elif _health.left > 0:
 		_hero.walk(_way_to_walk(delta), delta)
 	_camera_shift = _camera_shift.lerp(CAMERA_AT_CAMP if _is_in_camp else Vector3.ZERO, 1.0 - exp(-delta * 3.0))
+	if _sky != null:
+		_camera_shift = CAMERA_AT_CAMP + _sky.camera_away()
 	_follow_hero()
 	_move_horde(delta)
 	_show_hints(delta)
@@ -399,7 +404,18 @@ func _show_tests() -> void:
 
 
 ## The menu: a new world, and the garlic sits at its fire.
-func _go_to_camp() -> void:
+## Only when the game has just been opened.
+func _begin_sky() -> void:
+	_sky = NightSky.new(_screen.world_size(), _screen.size.x, NightLight.sky(CAMP_DARK))
+	add_child(_sky)
+	move_child(_sky, _menu.get_index())  # the menu's dark curtain opens on it
+	_sky.landed.connect(_menu.come_in)
+	_sky.tree_exited.connect(func() -> void:
+		_sky = null
+		_land.extra_above = 0.0)
+
+
+func _go_to_camp(has_sky: bool = false) -> void:
 	_waves = null
 	_start_over()
 	_is_in_camp = true
@@ -410,7 +426,7 @@ func _go_to_camp() -> void:
 	_light = NightLight.sky(CAMP_DARK)
 	_hero.look(1.0)
 	_hop_left = 0.0
-	_menu.open()
+	_menu.open(has_sky)
 
 
 ## Draws once what the night begins with, behind the dark curtain: the first time takes long.

@@ -61,3 +61,27 @@ func test_play_begins_the_night_in_the_same_world() -> void:
 	field._leave()
 	check(field._is_in_camp and field._waves == null and field._horde.count == field._horde.standing, "back at the fire")
 	field.free()
+
+
+func test_the_sky_comes_down_once_and_a_tap_makes_it_hurry() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var game: TestField = load("res://features/menus/game.tscn").instantiate()
+	tree.root.add_child(game)
+	await tree.process_frame
+	var sky := game._sky
+	check(sky != null and sky.part() == 0.0, "it begins with the sky")
+	var play: Button = game._menu._buttons.get_child(0)
+	check_equal(play.mouse_filter, Control.MOUSE_FILTER_IGNORE, "nothing to press yet")
+	var tap := InputEventMouseButton.new()
+	tap.pressed = true
+	sky._gui_input(tap)
+	for frame: int in 400:
+		if game._sky == null:
+			break
+		await tree.process_frame
+	check(game._sky == null, "it's over")
+	check_equal(play.mouse_filter, Control.MOUSE_FILTER_STOP, "now you can play")
+	check_equal(game._land.extra_above, 0.0, "and the world is no larger than needed")
+	game._go_to_camp()
+	check(game._sky == null and play.mouse_filter == Control.MOUSE_FILTER_STOP, "not again after a night")
+	game.free()

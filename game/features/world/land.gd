@@ -8,6 +8,9 @@ const BESIDE := 5.0
 const TALLEST_TREE := 5.0  # a tree below the screen still sticks up into it
 const KEPT := 10.0  # metres beyond that before a block goes, so walking to and fro doesn't rebuild it
 
+## Metres further up than you can see from the hero, for when the camera is up there.
+var extra_above: float = 0.0
+
 var _map: EndlessMap
 var _camera: FieldCamera
 var _sheet := SpriteSheet.new(Scenery.pictures())
@@ -63,7 +66,7 @@ func block_count() -> int:
 
 ## The squares you could see soon.
 func _wanted(hero: Vector2) -> Rect2:
-	var above := _camera.sight_above()
+	var above := _camera.sight_above() + extra_above
 	var side := _camera.half_width() * (1.0 + above * _camera.widening()) + BESIDE
 	return Rect2(hero.x - side, hero.y - above - AHEAD, side * 2.0,
 		above + AHEAD + _camera.sight_below() + TALLEST_TREE + BESIDE)
