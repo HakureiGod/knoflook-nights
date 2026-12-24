@@ -118,6 +118,11 @@ func test_in_and_out() -> void:
 	check(field._horde.count == field._horde.standing, "nobody there but candles")
 	var waiting: int = field._horde._parked[&"count"]
 	check(waiting >= 12, "%d wait outside" % waiting)
+	field._dungeon.fight.state = DungeonFight.WON  # only walking, here
+	field._dungeon.room.is_closed = false
+	field._horde.count = 0
+	field._horde.standing = 0
+	field._dungeon.fight.coming.clear()
 	var seconds := field._waves.seconds
 	field._waves.seconds = 299.0  # a boss is due while the hero is inside
 	_walk(field, Vector2.LEFT, 240)
@@ -178,3 +183,50 @@ func _candles_of(field: TestField) -> int:
 	for i: int in field._horde.count:
 		found += int(field._horde.kind[i] == field._candle)
 	return found
+
+
+func test_the_fight() -> void:
+	var map := _greenwood(3)
+	var dungeon := Dungeon.new(map, 3)
+	check(dungeon.look_for_place(Vector2(map.start), Vector2(30.0, 60.0), 2000), "there is room")
+	var kinds := EnemyKind.load_all()
+	var waves := Waves.from_file("res://data/waves/greenwood.json", kinds)
+	waves.seconds = 480.0
+	var horde := Horde.new(kinds, map, 1)
+	var room := dungeon.room
+	var fight := dungeon.fight
+	map.indoors = room
+	horde.park()
+	var began: Array[int] = []
+	fight.wave_began.connect(func(number: int) -> void: began.append(number))
+	var hero := room.inside()
+	fight.tick(horde, hero, waves)
+	check(not room.is_closed, "it waits until the hero is in")
+	hero = Vector2(room.area.get_center())
+	var sizes := PackedInt32Array([0, 0, 0])
+	var seen: Dictionary = {}
+	for tick: int in 30 * 60:
+		fight.tick(horde, hero, waves)
+		for one: DungeonFight.Coming in fight.coming:
+			if not seen.has(one):
+				seen[one] = true
+				sizes[fight.wave - 1] += 1
+				check(map.can_walk(one.place), "on the floor")
+				check(one.place.distance_to(hero) >= DungeonFight.AWAY, "not on top of the hero")
+				check(not kinds[one.kind].flies() and not kinds[one.kind].is_boss, "someone who walks")
+		horde.tick(hero, Vector2.ZERO)
+		if tick == 60:
+			check(room.is_closed and not map.can_walk(room.door() + Vector2(0.0, 0.5)), "nobody gets out")
+		for i: int in horde.count:
+			if not room.is_floor(Vector2i(floori(horde.x[i]), floori(horde.z[i]))):
+				check(false, "nobody walks through a wall")
+		if tick % 150 == 149:
+			horde.count = 0
+			horde.standing = 0
+		if fight.state == DungeonFight.WON:
+			break
+	check_equal(began, [1, 2, 3] as Array[int], "three waves")
+	check(sizes[0] >= 8 and sizes[1] > sizes[0] and sizes[2] >= sizes[1] and sizes[2] <= 75, "bigger and bigger: %s" % sizes)
+	check(fight.state == DungeonFight.WON and not room.is_closed, "then the door opens")
+	fight.tick(horde, hero, waves)
+	check(fight.coming.is_empty(), "and it stays quiet")

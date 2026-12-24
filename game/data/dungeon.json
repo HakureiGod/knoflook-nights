@@ -4,6 +4,7 @@
   "from": 150,
   "to": 480,
   "away": [38, 52],
+  "fight": {"waves": [0.5, 0.7, 0.95], "fewest": 8, "most": 75},
   "looks": [
     {"id": "stone", "tint": "ffffff", "part": 0.0, "banner": 3, "pillars": [[4, 4], [13, 4], [4, 13], [13, 13]]},
     {"id": "moss", "tint": "8fc06a", "part": 0.4, "banner": 0, "pillars": [[4, 4], [13, 4], [4, 9], [13, 9], [4, 14], [13, 14]]},

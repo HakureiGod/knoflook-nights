@@ -13,6 +13,7 @@ const STEP_IN := 1.0  # metres from the door
 
 var area: Rect2i
 var pillars: Array[Vector2i] = []
+var is_closed: bool = false  ## nobody gets out
 
 
 ## near: the building this room belongs to. standing: the pillars, counted from the corner of the room.
@@ -23,7 +24,7 @@ func _init(near: Vector2i, standing: Array[Vector2i]) -> void:
 
 
 func is_floor(square: Vector2i) -> bool:
-	return (area.has_point(square) and square not in pillars) or doorway().has_point(square)
+	return (area.has_point(square) and square not in pillars) or (not is_closed and doorway().has_point(square))
 
 
 ## The squares in the wall where you go in and out.

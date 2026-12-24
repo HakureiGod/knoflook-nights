@@ -59,13 +59,13 @@ func follow_spots(shrines: PackedVector2Array, fires: PackedVector2Array) -> voi
 		queue_redraw()
 
 
-## Only to the way out of a dungeon.
-func point_out(foot: Vector3, door: Vector2) -> void:
-	follow(foot, PackedVector2Array(), PackedVector2Array())
+## In a dungeon: to the way out when it is open, and to the last enemies of a wave.
+func point_out(foot: Vector3, doors: PackedVector2Array, feared: PackedVector2Array) -> void:
+	follow(foot, PackedVector2Array(), feared)
 	follow_friends(PackedVector2Array(), false)
 	_shrines = PackedVector2Array()
 	_fires = PackedVector2Array()
-	follow_dungeons(PackedVector2Array([door]))
+	follow_dungeons(doors)
 
 
 func follow_dungeons(dungeons: PackedVector2Array) -> void:

@@ -151,6 +151,15 @@ func speed_part() -> float:
 	return minf(now().speed * (1.0 + _endless_speed * _endless_minutes()), _most_speed)
 
 
+## One of the kinds of this hour, by luck.
+func pick() -> int:
+	return _pick(now().enemies)
+
+
+func health_of(kind: int) -> float:
+	return _kinds[kind].health * health_part()
+
+
 func clock_text() -> String:
 	var whole := int(seconds + 0.001)  # adding up ticks ends a hair below the whole second
 	return "%d:%02d" % [whole / 60, whole % 60]

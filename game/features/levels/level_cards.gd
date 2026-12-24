@@ -44,6 +44,20 @@ func show_cards(level: int, cards: Array[Build.Card]) -> void:
 	_is_choosing = true
 
 
+## Only draws them. Nobody can tap.
+func warm_up(cards: Array[Build.Card]) -> void:
+	_title.text = "Level 0123456789"
+	for old: Node in _list.get_children():
+		_list.remove_child(old)
+		old.queue_free()
+	for card: Build.Card in cards:
+		_list.add_child(LevelCard.new(card))
+	_is_choosing = false
+	color.a = DIM
+	_title.modulate.a = 1.0
+	show()
+
+
 func _choose(card: LevelCard) -> void:
 	if not _is_choosing or Time.get_ticks_msec() - _open_since < GUARD_SECONDS * 1000.0:
 		return

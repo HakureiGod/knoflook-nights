@@ -53,6 +53,7 @@ var bored_again := PackedInt32Array()  ## for things that circle
 var burnt_again := PackedInt32Array()  ## for fire
 var bitten_again := PackedInt32Array()  ## for a monster that leaps
 
+var is_indoors: bool = false  ## walls all round: nobody is left behind, or comes from out of sight
 var _parked: Dictionary = {}  # those that wait outside: the name of each list, and what was in it
 var _widest: float = 0.0  # the largest radius there is
 var _kinds: Array[EnemyKind]
@@ -103,6 +104,7 @@ func set_count(wanted: int, hero: Vector2) -> void:
 ## An empty field, for the waves to fill.
 func clear() -> void:
 	replaces_dead = false
+	is_indoors = false
 	_way_finder.forget()
 	speed_part = 1.0
 	count = 0
@@ -112,6 +114,7 @@ func clear() -> void:
 
 ## Everyone stays where they are and waits, and the field is empty: the hero has gone inside.
 func park() -> void:
+	is_indoors = true
 	for list: StringName in PARKED:
 		_parked[list] = get(list)
 	_way_finder.forget()
@@ -121,6 +124,7 @@ func park() -> void:
 
 ## The hero is outside again. Whoever came inside is gone.
 func unpark() -> void:
+	is_indoors = false
 	if _parked.is_empty():
 		return
 	for list: StringName in PARKED:
@@ -175,7 +179,7 @@ func stands(i: int) -> bool:
 
 ## Whether something at this place is close enough to be on the field.
 func is_near(place: Vector2, hero: Vector2) -> bool:
-	return not _sight.is_left_behind(hero.x - place.x, hero.y - place.y)
+	return is_indoors or not _sight.is_left_behind(hero.x - place.x, hero.y - place.y)
 
 
 ## Whether one of this kind stands exactly here.
@@ -440,14 +444,14 @@ func _move(hero: Vector2, hero_direction: Vector2) -> void:
 		var to_x := hero.x - from_x
 		var to_z := hero.y - from_z
 		if my_kind.stands():
-			if _sight.is_left_behind(to_x, to_z):
+			if not is_indoors and _sight.is_left_behind(to_x, to_z):
 				gone.append(i)
 			phase[i] = fmod(phase[i] + TICK / my_kind.step_seconds, 1.0)  # a flame flickers
 			continue
 		if my_kind.is_boss:
 			_move_boss(i, my_kind, Vector2(to_x, to_z))
 			continue
-		if _sight.is_left_behind(to_x, to_z):
+		if not is_indoors and _sight.is_left_behind(to_x, to_z):
 			_appear(i, hero, hero_direction)
 			continue
 		var now := phase[i] + TICK / my_kind.step_seconds

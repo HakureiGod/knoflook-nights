@@ -8,6 +8,8 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 uniform sampler2D picture : filter_nearest, repeat_disable;
 uniform float risen = 0.0;  // 0 is closed, 1 is open
 
+uniform bool from_floor = false;  // these come up out of the floor instead; the whole picture is bars
+
 const float MOST = 0.85;  // the points of the bars stay in sight
 
 varying vec3 place;
@@ -20,6 +22,13 @@ void vertex() {
 }
 
 void fragment() {
+	if (from_floor) {
+		vec4 bar = texture(picture, vec2(UV.x, UV.y - floor(risen * 32.0) / 32.0));
+		if (UV.y < risen || bar.a < 0.5) {
+			discard;
+		}
+		ALBEDO = lit(bar.rgb, place);
+	} else {
 	float opening = texture(picture, vec2(0.5 + UV.x * 0.5, UV.y)).a;
 	float at = UV.y + floor(risen * MOST * 32.0) / 32.0;
 	vec4 color = texture(picture, vec2(UV.x * 0.5, at));
@@ -27,4 +36,5 @@ void fragment() {
 		discard;
 	}
 	ALBEDO = lit(color.rgb, place);
+	}
 }

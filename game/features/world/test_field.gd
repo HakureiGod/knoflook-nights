@@ -32,6 +32,7 @@ const GOLDEN_SUN := Color("ffd98a")
 const ANVIL_REACH := 1.5  # metres
 const ANVIL_NEAR := 4.0
 const HIT_PUSH := 0.9
+const LAST_FEW := 3  # of a wave in the dungeon: arrows show where they are
 const CROSS_SECONDS := 0.2  # through a door: this long to dark, and as long to light again
 const OUTSIDE_SAFE := 1.5  # seconds, coming out of the dungeon
 
@@ -110,6 +111,7 @@ var _room_view := RoomView.new()
 var _is_inside: bool = false  # in the dungeon
 var _crossing: float = 0.0  # seconds until it is dark; the field waits
 var _curtain := ColorRect.new()
+var _wave_text := WaveText.new()
 var _power_line := PowerLine.new()
 var _spots_called: int = 0  # with the test button
 var _shake := Shake.new()
@@ -225,6 +227,8 @@ func _ready() -> void:
 	_curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_curtain)
 	move_child(_curtain, _screen.get_index() + 1)
+	add_child(_wave_text)
+	move_child(_wave_text, _screen.get_index() + 1)
 	add_child(_hurt_edge)
 	move_child(_hurt_edge, _screen.get_index() + 1)  # under everything you read or tap
 	_set_up_pause()
@@ -385,8 +389,14 @@ func _warm_up() -> void:
 	_dungeon_view.use(sample)
 	_room_view.use(sample)
 	_room_view.show()
+	_wave_text.say("Wave 123 of 456 Beaten!")
+	sample.fight.coming.append(DungeonFight.Coming.new())
+	sample.fight.coming[0].place = _hero.place
+	_level_up.warm_up()
 	for frame: int in 3:
 		await get_tree().process_frame
+	_level_up.end_warm_up()
+	_wave_text.stop()
 	if _dungeon.is_there():  # a night has begun meanwhile, and has its own
 		return
 	_dungeon_view.use(null)
@@ -732,7 +742,8 @@ func _forget_boss() -> void:
 ## Arrows to what is out of sight.
 func _point() -> void:
 	if _is_inside:  # only the way out
-		_pointers.point_out(_hero.foot(), _dungeon.room.door())
+		_pointers.point_out(_hero.foot(), PackedVector2Array([] if _dungeon.room.is_closed else [_dungeon.room.door()]),
+			_last_of_wave())
 		return
 	var wanted := PackedVector2Array()
 	for chest: Chests.Chest in _chests.lying:
@@ -863,6 +874,7 @@ func _use_dungeon() -> void:
 		_horde.make_way(Rect2(_dungeon.area))
 		_dungeon_view.use(_dungeon)
 		_room_view.use(_dungeon)
+		_use_fight(_dungeon.fight)
 		_horde.take_away_all(_candle)  # of one that was here before
 		_sounds.play(&"thud", 0.7)
 		_sounds.buzz(25))
@@ -905,6 +917,7 @@ func _look_for_doors() -> void:
 	if _waves == null or not _is_free():
 		return
 	if _is_inside:
+		_dungeon.fight.tick(_horde, _hero.place, _waves)
 		if _dungeon.room.is_leaving(_hero.place):
 			_crossing = CROSS_SECONDS
 		return
@@ -913,6 +926,32 @@ func _look_for_doors() -> void:
 	if is_calm and _dungeon.is_entering(_hero.place):
 		_crossing = CROSS_SECONDS
 		_sounds.play(&"land", 0.7)
+
+
+## When a wave is almost beaten: where the others are.
+func _last_of_wave() -> PackedVector2Array:
+	var places := PackedVector2Array()
+	if not _dungeon.fight.coming.is_empty() or _horde.count - _horde.standing > LAST_FEW:
+		return places
+	for i: int in _horde.count:
+		if not _horde.stands(i):
+			places.append(Vector2(_horde.x[i], _horde.z[i]))
+	return places
+
+
+func _use_fight(fight: DungeonFight) -> void:
+	fight.door_moved.connect(func(closes: bool) -> void:
+		_sounds.play(&"slam" if closes else &"rattle", 1.2 if closes else 0.6)
+		_sounds.buzz(50 if closes else 25)
+		if closes:
+			_shake.start(2.0, 0.2))
+	fight.wave_began.connect(func(number: int) -> void:
+		_wave_text.say("Wave %d of %d" % [number, fight.wave_count()])
+		_sounds.play(&"rumble", 1.0 + 0.1 * number))
+	fight.was_won.connect(func() -> void:
+		_wave_text.say("Beaten!", Pointers.GOLD)
+		_sounds.play(&"power")
+		_sounds.buzz(60))
 
 
 ## In the dark between the forest and the room.
@@ -942,6 +981,7 @@ func _cross_over() -> void:
 
 
 func _stay_outside() -> void:
+	_wave_text.stop()
 	_is_inside = false
 	_crossing = 0.0
 	_curtain.color.a = 0.0

@@ -10,6 +10,8 @@ const BANNER_TOP := 2.85
 const DARK := 0.5
 const STRENGTH := 2.1
 const FLICKER := 0.08
+const BARS_HIGH := 1.6  # metres
+const BARS_SECONDS := 0.25
 const OUT_SECONDS := 0.35  # how long the light of a broken candle takes to go
 const MOST_CANDLES := 8  # as in the shader
 const PILLARS := 8
@@ -24,6 +26,10 @@ var _look := ShaderMaterial.new()
 var _nothing := MeshInstance3D.new()
 var _pillars: SpriteBatch
 var _banners := Banners.new(0.3)
+var _bars := MeshInstance3D.new()  # in the doorway
+var _bars_look := ShaderMaterial.new()
+var _down: float = 1.0  # how far the bars are in the floor
+var _summons := SummonView.new()
 var _burning := PackedFloat32Array()  # per candle inside: 1 while it burns, then down to 0
 var _seconds: float = 0.0
 
@@ -41,7 +47,14 @@ func _init() -> void:
 	paint.albedo_color = NOTHING
 	_nothing.mesh = plane
 	_nothing.material_override = paint
-	for part: GeometryInstance3D in [_nothing, _stones, _banners]:
+	_bars_look.shader = DungeonView.GATE_SHADER
+	_bars_look.set_shader_parameter("picture", load(DungeonView.ART + "bars.png"))
+	_bars_look.set_shader_parameter("from_floor", true)
+	var door := QuadMesh.new()
+	door.size = Vector2(DungeonRoom.DOOR_WIDE, BARS_HIGH)
+	_bars.mesh = door
+	_bars.material_override = _bars_look
+	for part: GeometryInstance3D in [_nothing, _stones, _banners, _bars, _summons]:
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(part)
 	hide()
@@ -56,6 +69,8 @@ func use(dungeon: Dungeon) -> void:
 	var middle := room.door().x
 	var back := float(room.area.position.y)
 	_nothing.position = Vector3(middle, -0.1, back)
+	_bars.position = Vector3(middle, BARS_HIGH / 2.0, room.area.end.y + 0.5)
+	_down = 1.0
 	_burning.resize(MOST_CANDLES)
 	_burning.fill(1.0)
 	_banners.hang(PackedFloat32Array([middle - 6.0, middle - 2.5, middle + 2.5, middle + 6.0]), BANNER_TOP, back, look.banner)
@@ -68,6 +83,9 @@ func show_room(delta: float) -> void:
 	if not visible:
 		return
 	_seconds += delta
+	_down = move_toward(_down, 0.0 if _dungeon.room.is_closed else 1.0, delta / BARS_SECONDS)
+	_bars_look.set_shader_parameter("risen", _down)
+	_summons.show_coming(_dungeon.fight.coming)
 	var lights := PackedVector4Array()
 	for candle: Dungeon.Candle in _dungeon.candles:
 		if not candle.is_inside or lights.size() == MOST_CANDLES:

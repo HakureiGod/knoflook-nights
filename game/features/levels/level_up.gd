@@ -65,6 +65,19 @@ func add_to_world(world: Node3D, hero: Hero, horde: Horde) -> void:
 	_ring.warm_up(hero.foot())
 
 
+## Draws the show and the cards once, where nobody can see it: the first time takes long. Then end_warm_up().
+func warm_up() -> void:
+	_ring.warm_up(_hero.foot())
+	_pillar.warm_up(_hero.foot())
+	_sparks.burst(_hero.foot())
+	_cards.warm_up(build.offer())
+
+
+func end_warm_up() -> void:
+	if _beat != Beat.CHOICE:
+		_cards.hide()
+
+
 ## Another scene must never start slowed down or standing still.
 func _exit_tree() -> void:
 	_stop_show()

@@ -38,6 +38,7 @@ class Look:
 
 var area := Rect2i()  ## the building itself; empty while there is none
 var room: DungeonRoom  ## what is inside
+var fight: DungeonFight
 var candles: Array[Candle] = []
 var gate: float = 0.0  ## 0 is closed, 1 is open
 var look: Look
@@ -46,6 +47,7 @@ var comes_at: float = INF  ## seconds
 var others := PackedVector2Array()  ## places to stay away from
 
 var _map: EndlessMap
+var _fight_data: Dictionary
 var _is_opening: bool = false
 var _luck := RandomNumberGenerator.new()
 var _away: Vector2
@@ -55,6 +57,7 @@ func _init(map: EndlessMap, luck_seed: int = 1) -> void:
 	_map = map
 	_luck.seed = luck_seed
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FILE))
+	_fight_data = data.fight
 	_away = Vector2(data.away[0], data.away[1])
 	for entry: Dictionary in data.looks:
 		var one := Look.new()
@@ -75,7 +78,7 @@ static func sample(map: EndlessMap, place: Vector2) -> Dungeon:
 	var dungeon := Dungeon.new(map)
 	dungeon.area = Rect2i(Vector2i(place.floor()), SIZE)
 	dungeon.room = DungeonRoom.new(dungeon.area.position - DungeonRoom.FAR_AWAY, dungeon.look.pillars)
-	dungeon._put_candles()
+	dungeon._furnish()
 	return dungeon
 
 
@@ -122,7 +125,7 @@ func look_for_place(hero: Vector2, away: Vector2, tries: int = TRIES) -> bool:
 		if _fits(building):
 			area = building
 			room = DungeonRoom.new(area.position, look.pillars)
-			_put_candles()
+			_furnish()
 			_map.build(area, yard_of(area))
 			came.emit()
 			return true
@@ -152,7 +155,8 @@ func light_at_door() -> float:
 	return float(outside.filter(func(candle: Candle) -> bool: return not candle.is_broken).size()) / maxi(1, outside.size())
 
 
-func _put_candles() -> void:
+func _furnish() -> void:
+	fight = DungeonFight.new(room, _fight_data, _luck.randi())
 	candles.clear()
 	var places := PackedVector2Array()
 	for side: float in [-1.0, 1.0]:
