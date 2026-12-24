@@ -50,6 +50,13 @@ func follow(hero: Vector2) -> bool:
 	return false
 
 
+## Something was taken away here.
+func renew(area: Rect2i) -> void:
+	for block: Vector2i in _blocks:
+		if area.intersects(Rect2i(block * EndlessMap.BLOCK, Vector2i.ONE * EndlessMap.BLOCK)):
+			_blocks[block].renew_things(_sheet)
+
+
 func block_count() -> int:
 	return _blocks.size()
 

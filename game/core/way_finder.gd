@@ -89,7 +89,7 @@ func _look(budget: int) -> int:
 	var last := mini(SIZE * SIZE, _done + budget)
 	for number: int in range(_done, last):
 		var square := _rings[number * 3]
-		if _map.is_water(_new_corner.x + square % SIZE, _new_corner.y + square / SIZE):
+		if _map.is_blocked(_new_corner.x + square % SIZE, _new_corner.y + square / SIZE):
 			_new_ground[square] = WATER
 			_has_water = true
 		elif (number == 0 or (_new_ground[_rings[number * 3 + 1]] == IN_SIGHT

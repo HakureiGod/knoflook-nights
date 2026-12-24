@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "share": 0.67,
+  "from": 150,
+  "to": 480,
+  "away": [38, 52],
+  "looks": [
+    {"id": "stone", "tint": "ffffff", "part": 0.0, "banner": 3},
+    {"id": "moss", "tint": "8fc06a", "part": 0.4, "banner": 0},
+    {"id": "frost", "tint": "a8dcff", "part": 0.45, "banner": 4},
+    {"id": "shadow", "tint": "a488e0", "part": 0.45, "banner": 1}
+  ]
+}

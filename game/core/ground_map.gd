@@ -62,7 +62,7 @@ func is_inside(column: int, row: int) -> bool:
 func can_walk(point: Vector2) -> bool:
 	var column := floori(point.x)
 	var row := floori(point.y)
-	return is_inside(column, row) and ground_at(column, row) != WATER
+	return is_inside(column, row) and not is_blocked(column, row)
 
 
 ## The nearest place the hero can walk to, so nothing worth having ends up in the water or the forest.
@@ -83,6 +83,16 @@ func walk(from: Vector2, step: Vector2) -> Vector2:
 		if can_walk(from + try_step):
 			return from + try_step
 	return from
+
+
+## Water or a building.
+func is_blocked(column: int, row: int) -> bool:
+	return is_water(column, row)
+
+
+## Whether what stood here was taken away, for a building.
+func is_cleared(_column: int, _row: int) -> bool:
+	return false
 
 
 func is_water(column: int, row: int) -> bool:

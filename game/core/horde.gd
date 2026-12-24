@@ -487,8 +487,15 @@ func _remove_gone(gone: PackedInt32Array) -> void:
 		_remove(gone[number])
 
 
+## Something was built here: whoever stood there now stands in front of it.
+func make_way(area: Rect2) -> void:
+	for i: int in count:
+		if area.has_point(Vector2(x[i], z[i])):
+			z[i] = area.end.y + 0.3
+
+
 func _wet_at(at_x: float, at_z: float) -> bool:
-	return _map.is_water(floori(at_x), floori(at_z))
+	return _map.is_blocked(floori(at_x), floori(at_z))
 
 
 ## Puts an enemy just out of sight, ahead of the hero when they're walking.

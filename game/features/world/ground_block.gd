@@ -15,6 +15,7 @@ var _map: GroundMap
 var _area: Rect2i
 var _picture: GroundPicture
 var _tool := SurfaceTool.new()
+var _things: SpriteBatch
 
 
 ## block: its number, counted in blocks.
@@ -42,6 +43,13 @@ func build(step: int, sheet: SpriteSheet) -> bool:
 	return step < 5
 
 
+## Again, because something was taken away.
+func renew_things(sheet: SpriteSheet) -> void:
+	if _things != null:
+		_things.queue_free()
+		_add_things(sheet)
+
+
 func _add_things(sheet: SpriteSheet) -> void:
 	var items := Scenery.items_in(_map, _area)
 	var things := SpriteBatch.new(sheet, maxi(1, items.size()))
@@ -50,6 +58,7 @@ func _add_things(sheet: SpriteSheet) -> void:
 	things.custom_aabb = AABB(Vector3(_area.position.x, 0.0, _area.position.y),
 		Vector3(_area.size.x, 0.1, _area.size.y)).grow(TALLEST)
 	add_child(things)
+	_things = things
 
 
 func _add_land() -> void:

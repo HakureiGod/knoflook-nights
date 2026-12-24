@@ -17,8 +17,10 @@ static func items_in(map: GroundMap, area: Rect2i) -> Array[Dictionary]:
 			if letter.is_empty():
 				continue
 			var choices: Array = GroundMap.THINGS[letter]
-			items.append({"picture": StringName(choices[luck.randi() % choices.size()]), "foot": Vector3(
-				column + 0.5 + luck.randf_range(-LOOSE, LOOSE), 0.0, row + 0.6 + luck.randf_range(-LOOSE, LOOSE))})
+			var item := {"picture": StringName(choices[luck.randi() % choices.size()]), "foot": Vector3(
+				column + 0.5 + luck.randf_range(-LOOSE, LOOSE), 0.0, row + 0.6 + luck.randf_range(-LOOSE, LOOSE))}
+			if not map.is_cleared(column, row):  # after the luck, so the others stay the same
+				items.append(item)
 	return items
 
 

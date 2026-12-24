@@ -1,0 +1,96 @@
+class_name Dungeon
+extends RefCounted
+## The old stone building that stands in the forest on some nights. It is put down out of sight, a while after
+## the night began, and stays there.
+
+signal came
+
+const FILE := "res://data/dungeon.json"
+const SIZE := Vector2i(8, 4)  # squares that nobody can walk through
+const YARD := 6  # squares before the door without trees, so you can see it
+const SIDE := 1  # and beside and behind it
+const TRIES := 2  # places a tick, so looking never holds up the game
+const FELT := 60.0  # metres; from here an arrow shows it
+const FROM_CAMP := 24.0
+const FROM_OTHERS := 11.0  # metres, from what else is worth a visit
+
+
+class Look:
+	var id: StringName
+	var tint: Color
+	var part: float  ## how much of the tint
+	var banner: int
+
+
+var area := Rect2i()  ## the building itself; empty while there is none
+var look: Look
+var looks: Array[Look] = []
+var comes_at: float = INF  ## seconds
+var others := PackedVector2Array()  ## places to stay away from
+
+var _map: EndlessMap
+var _luck := RandomNumberGenerator.new()
+var _away: Vector2
+
+
+func _init(map: EndlessMap, luck_seed: int = 1) -> void:
+	_map = map
+	_luck.seed = luck_seed
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FILE))
+	_away = Vector2(data.away[0], data.away[1])
+	for entry: Dictionary in data.looks:
+		var one := Look.new()
+		one.id = StringName(entry.id)
+		one.tint = Color(entry.tint)
+		one.part = entry.part
+		one.banner = int(entry.banner)
+		looks.append(one)
+	look = looks[_luck.randi() % looks.size()]
+	if _luck.randf() < float(data.share):
+		comes_at = _luck.randf_range(data.from, data.to)
+
+
+## Call it every horde tick.
+func tick(seconds: float, hero: Vector2) -> void:
+	if not is_there() and seconds >= comes_at:
+		look_for_place(hero, _away)
+
+
+func is_there() -> bool:
+	return area.has_area()
+
+
+## Just before the gate.
+func door() -> Vector2:
+	return Vector2(area.position.x + SIZE.x / 2.0, area.end.y + 0.6)
+
+
+func is_felt(hero: Vector2) -> bool:
+	return is_there() and door().distance_to(hero) < FELT
+
+
+## Tries a few places this far from the hero. Returns whether it stands.
+func look_for_place(hero: Vector2, away: Vector2, tries: int = TRIES) -> bool:
+	for attempt: int in tries:
+		var spot := hero + Vector2.from_angle(_luck.randf() * TAU) * _luck.randf_range(away.x, away.y)
+		var building := Rect2i(Vector2i(spot.floor()) - Vector2i(SIZE.x / 2, SIZE.y), SIZE)
+		if _fits(building):
+			area = building
+			_map.build(area, yard_of(area))
+			came.emit()
+			return true
+	return false
+
+
+static func yard_of(building: Rect2i) -> Rect2i:
+	return building.grow_individual(SIDE, SIDE, SIDE, YARD)
+
+
+func _fits(building: Rect2i) -> bool:
+	var needed := building.grow_individual(1, 1, 1, 3)
+	if Vector2(building.get_center()).distance_to(Vector2(_map.start)) < FROM_CAMP:
+		return false
+	for place: Vector2 in others:
+		if place.distance_to(Vector2(building.get_center())) < FROM_OTHERS:
+			return false
+	return _map.is_free_land(needed)

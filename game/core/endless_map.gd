@@ -28,6 +28,8 @@ var _objects: Dictionary[Vector2i, Dictionary] = {}
 var _groves := FastNoiseLite.new()
 var _flowers := FastNoiseLite.new()
 var _shore := FastNoiseLite.new()
+var _building := Rect2i()
+var _yard := Rect2i()  # round the building; nothing grows there
 var _last_block := Vector2i(1 << 30, 0)  # asking about the same block again is the usual case
 var _last_ground := PackedByteArray()
 
@@ -35,6 +37,8 @@ var _last_ground := PackedByteArray()
 ## Another world from the same recipe.
 func begin(new_seed: int) -> void:
 	_seed = new_seed
+	_building = Rect2i()
+	_yard = Rect2i()
 	_grounds.clear()
 	_covers.clear()
 	_ponds.clear()
@@ -99,6 +103,36 @@ func ground_at(column: int, row: int) -> String:
 
 func is_water(column: int, row: int) -> bool:
 	return _ground_code(column, row) == WATER_CODE
+
+
+func is_blocked(column: int, row: int) -> bool:
+	return _ground_code(column, row) == WATER_CODE or _building.has_point(Vector2i(column, row))
+
+
+func is_cleared(column: int, row: int) -> bool:
+	return _yard.has_point(Vector2i(column, row))
+
+
+## Puts a building here, one at most. yard: the squares round it where nothing may stand.
+func build(building: Rect2i, yard: Rect2i) -> void:
+	_building = building
+	_yard = yard
+
+
+## Whether this is all dry land without a path or something that breaks.
+func is_free_land(area: Rect2i) -> bool:
+	for row: int in range(area.position.y, area.end.y):
+		for column: int in range(area.position.x, area.end.x):
+			if _ground_code(column, row) != GRASS_CODE:
+				return false
+	var first := object_cell(Vector2(area.position))
+	var last := object_cell(Vector2(area.end))
+	for y: int in range(first.y, last.y + 1):
+		for x: int in range(first.x, last.x + 1):
+			var object := object_in(Vector2i(x, y))
+			if not object.is_empty() and Rect2(area).grow(0.5).has_point(object.place):
+				return false
+	return true
 
 
 func is_wet(column: int, row: int) -> bool:
@@ -356,7 +390,7 @@ func _make_object(cell: Vector2i) -> Dictionary:
 
 ## Grass where nothing hides what stands there: no tree on it or right in front of it.
 func _is_open(square: Vector2i) -> bool:
-	if _ground_code(square.x, square.y) != GRASS_CODE or Vector2(square - start).length() < FREE_START:
+	if _ground_code(square.x, square.y) != GRASS_CODE or Vector2(square - start).length() < FREE_START or _yard.has_point(square):
 		return false
 	for row: int in range(0, 4):
 		for column: int in range(-1, 2):

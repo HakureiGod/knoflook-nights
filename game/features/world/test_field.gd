@@ -93,12 +93,15 @@ var _numbers := DamageNumbers.new(_camera)
 var _bomb: Bomb  # null while there is none
 var _bomb_ring := BombRing.new()
 var _finds_tried: int = 0
+var _dungeons_called: int = 0  # with the test button
 var _chest_view := ChestView.new()
 var _visitors := Visitors.new()
 var _visitor_view := VisitorView.new()
 var _shop_screen := ShopScreen.new(_sounds)
 var _spots := Spots.new(_map)
 var _spot_view := SpotView.new(_camera)
+var _dungeon: Dungeon
+var _dungeon_view := DungeonView.new()
 var _power_line := PowerLine.new()
 var _spots_called: int = 0  # with the test button
 var _shake := Shake.new()
@@ -429,6 +432,7 @@ func _build_world() -> void:
 	world.add_child(_spot_view.circles)
 	world.add_child(_spot_view)
 	world.add_child(_camp)
+	world.add_child(_dungeon_view)
 	world.add_child(_eat_show)
 	world.add_child(_sparkles)
 	_eat_show.bitten.connect(_bite)
@@ -516,6 +520,7 @@ func _move_horde(delta: float) -> void:
 	_find_view.show_finds()
 	_visitor_view.show_visitors(delta)
 	_spot_view.show_spots(_hero.foot(), delta)
+	_dungeon_view.show_dungeon(delta)
 	_camp.show_camp(_hero.place, _camera.half_width(), delta)
 	_power_line.show_power(_spots.power, _spots.power_left)
 	_shine_fire()
@@ -706,6 +711,7 @@ func _point() -> void:
 	_pointers.follow(_hero.foot(), wanted, feared)
 	var friend := _visitors.pointed_at()
 	_pointers.follow_friends(PackedVector2Array([friend] if friend != Vector2.INF else []), _visitors.is_in_a_hurry())
+	_pointers.follow_dungeons(PackedVector2Array([_dungeon.door()] if _dungeon.is_felt(_hero.place) else []))
 	var is_hurt := _health.left < _health.most
 	_pointers.follow_spots(_spots.felt(_hero.place, Spots.SHRINE),
 		_spots.felt(_hero.place, Spots.CAMPFIRE) if is_hurt else PackedVector2Array())
@@ -794,8 +800,35 @@ func _use_spots() -> void:
 		_sounds.play(&"heal", 1.25))
 
 
+func _use_dungeon() -> void:
+	_dungeon = Dungeon.new(_map, randi())
+	_dungeon_view.use(null)
+	_dungeon.came.connect(func() -> void:
+		_land.renew(Dungeon.yard_of(_dungeon.area))
+		_horde.make_way(Rect2(_dungeon.area))
+		_dungeon_view.use(_dungeon)
+		_sounds.play(&"thud", 0.7)
+		_sounds.buzz(25))
+
+
+func _keep_dungeon_apart() -> void:
+	if _dungeon.is_there():
+		return
+	_dungeon.others.clear()
+	for spot: Spots.Spot in _spots.near:
+		_dungeon.others.append(spot.place)
+	if _visitors.guest != null:
+		_dungeon.others.append(_visitors.guest.place)
+	if _anvil.is_there():
+		_dungeon.others.append(_anvil.place)
+	for chest: Chests.Chest in _chests.lying:
+		_dungeon.others.append(chest.place)
+
+
 func _look_for_spots() -> void:
 	if _waves != null and _health.left > 0:
+		_keep_dungeon_apart()
+		_dungeon.tick(_waves.seconds, _hero.place)
 		_spots.tick(_hero.place, _health.left < _health.most)
 
 
@@ -811,6 +844,9 @@ func _shine_fire() -> void:
 		if spot.kind == Spots.CAMPFIRE and not spot.is_used and away < nearest:
 			nearest = away
 			light = Vector4(spot.place.x, spot.place.y, FIRE_REACH, _spot_view.fire_strength(spot.left))
+	if _dungeon.is_there() and _dungeon.door().distance_to(_hero.place) < nearest:
+		nearest = _dungeon.door().distance_to(_hero.place)
+		light = Vector4(_dungeon.door().x, _dungeon.door().y, FIRE_REACH, _spot_view.fire_strength(Spots.BURNS))
 	var guest := _visitors.guest
 	if guest != null and guest.goal.distance_to(_hero.place) < nearest:
 		light = Vector4(guest.goal.x, guest.goal.y, FIRE_REACH, _spot_view.fire_strength(Spots.BURNS))
@@ -1004,6 +1040,18 @@ func _set_up_horde_buttons() -> void:
 			if _visitors.guest.kind.does == &"shop":
 				_earn(GOLD_TO_TRY)
 			_visitors_called += 1)
+	%DungeonButton.pressed.connect(func() -> void:
+		if _waves == null or _health.left <= 0:
+			return
+		var is_first := not _dungeon.is_there()
+		if not is_first:
+			_use_dungeon()  # another one
+			_map.build(Rect2i(), Rect2i())
+		_dungeon.look = _dungeon.looks[_dungeons_called % _dungeon.looks.size()]
+		_dungeons_called += 1
+		_keep_dungeon_apart()
+		if not _dungeon.look_for_place(_hero.place, Vector2(12.0, 20.0), 200):
+			_dungeon.look_for_place(_hero.place, Vector2(20.0, 40.0), 400))
 	_find_button.pressed.connect(func() -> void:
 		_finds.drop([Finds.FOOD, Finds.MAGNET, Finds.BOMB][_finds_tried % 3], _hero.place + Vector2(2.5, 0.0))
 		_finds_tried += 1)
@@ -1135,6 +1183,7 @@ func _start_over() -> void:
 	_level_healed = 1
 	_map.begin(randi())  # every night another world
 	_use_spots()
+	_use_dungeon()
 	_breakables = Breakables.new(_map, EnemyKind.load_all())
 	_hero.start_over()
 	_camp.build_up(_hero.place)
