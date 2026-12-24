@@ -4,6 +4,9 @@ extends Control
 
 const FIELD_SCENE := "res://features/world/test_field.tscn"
 
+var _sounds := Sounds.new()
+var _settings_screen := SettingsScreen.new(_sounds)
+
 @onready var _version: Label = %Version
 @onready var _field_button: Button = %FieldButton
 @onready var _details: Label = %Details
@@ -12,8 +15,21 @@ const FIELD_SCENE := "res://features/world/test_field.tscn"
 func _ready() -> void:
 	_version.text = version_text()
 	_field_button.pressed.connect(func() -> void: get_tree().change_scene_to_file(FIELD_SCENE))
+	add_child(_sounds)
+	add_child(_settings_screen)
+	%SettingsButton.pressed.connect(_settings_screen.begin)
 	_show_details()
 	get_viewport().size_changed.connect(_show_details)
+
+
+## The phone's back button.
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_WM_GO_BACK_REQUEST:
+		return
+	if _settings_screen.visible:
+		_settings_screen.close()
+	else:
+		get_tree().quit()
 
 
 ## The version every build shows, so you always know which one you are playing.

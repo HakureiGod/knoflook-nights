@@ -56,3 +56,9 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 4
 text = "Test field"
+
+[node name="SettingsButton" type="Button" parent="Lines"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Settings"

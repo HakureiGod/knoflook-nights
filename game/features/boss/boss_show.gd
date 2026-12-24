@@ -85,7 +85,7 @@ func _draw_stage() -> void:
 	var picture := _angry if since < 0.9 else _calm
 	var drawn := picture.get_size() * zoom
 	_draw_rays(foot - Vector2(0.0, drawn.y * 0.5), 1200.0 * minf(1.0, since / 0.3), _look.light)
-	var shake := Vector2(sin(_age * 71.0), sin(_age * 53.0)) * 16.0 * maxf(0.0, 1.0 - since / 0.45)
+	var shake := Vector2(sin(_age * 71.0), sin(_age * 53.0)) * 16.0 * maxf(0.0, 1.0 - since / 0.45) * Settings.shake_part()
 	var pop := 1.0 + 0.2 * maxf(0.0, 1.0 - since / 0.2)
 	var now := drawn * pop
 	foot.y += _look.get("below", 0.0) * zoom
@@ -97,5 +97,5 @@ func _draw_stage() -> void:
 	else:
 		_stage.draw_texture_rect(picture, place, false)
 	var flash := 1.0 - since / 0.2
-	if flash > 0.0:
+	if flash > 0.0 and Settings.flashes:
 		_stage.draw_rect(Rect2(Vector2.ZERO, size), Color(1.0, 1.0, 1.0, 0.7 * flash))

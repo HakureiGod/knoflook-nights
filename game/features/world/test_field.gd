@@ -90,6 +90,8 @@ var _spots := Spots.new(_map)
 var _spot_view := SpotView.new(_camera)
 var _power_line := PowerLine.new()
 var _spots_called: int = 0  # with the test button
+var _pause_screen := PauseScreen.new(_sounds)
+var _settings_screen := SettingsScreen.new(_sounds)
 var _deal_offer := DealOffer.new()
 var _deals_made := HBoxContainer.new()  # their pictures, under the gold
 var _visitors_called: int = 0  # with the test button
@@ -187,6 +189,7 @@ func _ready() -> void:
 		_use_build()
 		_sounds.play(&"power")
 		_level_up.go_on())
+	_set_up_pause()
 	_night_end.again.connect(_begin_night)
 	_night_end.left.connect(_leave)
 	_build_world()
@@ -220,6 +223,57 @@ func _wanted_light() -> Color:
 	if _is_dawn:  # it can be called early
 		return NightLight.sky(NightLight.RED_AT)
 	return NightLight.sky(_waves.seconds if _waves != null else NightLight.DARK_FROM)
+
+
+func _set_up_pause() -> void:
+	add_child(_pause_screen)
+	add_child(_settings_screen)
+	%PauseButton.pressed.connect(_pause)
+	_pause_screen.counting.connect(func() -> void: _steering.process_mode = Node.PROCESS_MODE_ALWAYS)
+	_pause_screen.went_on.connect(func() -> void:
+		_end_pause()
+		_last_frame_usec = 0)
+	_pause_screen.wants_settings.connect(_settings_screen.begin)
+	_settings_screen.closed.connect(_pause_screen.open_again)
+	_pause_screen.stopped.connect(func() -> void:
+		_end_pause()
+		_night_end.begin(_clock.text, _killed, _level_up.build, NightEnd.STOPPED, 0.0))
+
+
+## Not while something else has stopped the game, or is about to.
+func _pause() -> void:
+	if get_tree().paused or _health.left <= 0 or _level_up.is_busy():
+		return
+	get_tree().paused = true
+	_steering.release()
+	_pause_screen.begin(_level_up.build, _clock.text)
+
+
+func _end_pause() -> void:
+	_pause_screen.stop()
+	_steering.process_mode = Node.PROCESS_MODE_INHERIT
+	get_tree().paused = false
+
+
+## The phone's back button, or leaving the app.
+func _notification(what: int) -> void:
+	if not is_node_ready():
+		return
+	match what:
+		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT:
+			if _pause_screen.is_counting():
+				_pause_screen.open_again()
+			else:
+				_pause()
+		NOTIFICATION_WM_GO_BACK_REQUEST:
+			if _settings_screen.visible:
+				_settings_screen.close()
+			elif _pause_screen.is_counting():
+				_pause_screen.open_again()
+			elif _pause_screen.visible:
+				_pause_screen.count_down()
+			else:
+				_pause()
 
 
 func _leave() -> void:

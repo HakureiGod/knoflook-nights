@@ -29,6 +29,7 @@ func _init() -> void:
 		_sounds[sound] = load(FOLDER + sound + ".wav")
 	for number: int in VOICES:
 		var voice := AudioStreamPlayer.new()
+		voice.bus = Settings.SOUND_BUS
 		add_child(voice)
 		_voices.append(voice)
 
@@ -58,5 +59,5 @@ static func clove_pitch(full: float) -> float:
 
 
 func buzz(milliseconds: int) -> void:
-	if is_on:
+	if is_on and Settings.vibration:
 		Input.vibrate_handheld(milliseconds)

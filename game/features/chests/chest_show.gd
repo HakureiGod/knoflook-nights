@@ -165,7 +165,7 @@ func _draw_stage() -> void:
 	_draw_part(_body, foot)
 	_draw_coins(mouth, since)
 	var flash := 1.0 - since / 0.25
-	if flash > 0.0:
+	if flash > 0.0 and Settings.flashes:
 		_stage.draw_rect(Rect2(Vector2.ZERO, size), Color(_light, 0.45 * flash))
 
 

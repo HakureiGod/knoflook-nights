@@ -91,7 +91,7 @@ func _draw_stage() -> void:
 		_draw_new(middle, _age - _is_done_at)
 		return
 	var since := _age - _hit_at
-	var shake := Vector2(sin(_age * 90.0), cos(_age * 70.0)) * (6.0 + 5.0 * _blows) * maxf(0.0, 1.0 - since / 0.2)
+	var shake := Vector2(sin(_age * 90.0), cos(_age * 70.0)) * (6.0 + 5.0 * _blows) * maxf(0.0, 1.0 - since / 0.2) * Settings.shake_part()
 	var top := middle + Vector2(0.0, 60.0) + shake  # of the Anvil
 	var heat := GLOW_AT_END * _blows / BLOWS
 	if _blows > 0:

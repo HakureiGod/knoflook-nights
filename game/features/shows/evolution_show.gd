@@ -125,7 +125,7 @@ func _draw_new(middle: Vector2, since: float) -> void:
 	_draw_picture(_new, middle, Vector2.ONE * size_now, 1.0)
 	_draw_picture(_new_white, middle, Vector2.ONE * size_now, clampf(1.0 - since / 0.4, 0.0, 1.0))
 	var flash := 1.0 - since / 0.3
-	if flash > 0.0:
+	if flash > 0.0 and Settings.flashes:
 		_stage.draw_rect(Rect2(Vector2.ZERO, size), Color(1.0, 0.98, 0.9, 0.85 * flash))
 
 

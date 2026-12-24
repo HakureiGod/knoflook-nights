@@ -8,6 +8,7 @@ signal left
 const HELD_OUT := "You held out for"
 const REACHED_DAWN := "You reached dawn!"
 const FELL_AFTER_DAWN := "You reached dawn\nand held out for"
+const STOPPED := "You stopped after"
 const SLOW := 0.25
 const FALL_SECONDS := 0.8  # from dying to the result
 const FADE_SECONDS := 0.2
@@ -39,8 +40,8 @@ func begin(time: String, killed: int, build: Build, title: String = HELD_OUT, wa
 	%Title.text = title
 	_time.text = time
 	_numbers.text = "Level %d\n%d killed\n%d gold" % [build.level, killed, build.gold]
-	_fill(_weapons, build.weapons().map(func(kind: WeaponKind) -> StringName: return kind.id), build)
-	_fill(_charms, build.charm_ids(), build)
+	Carried.fill(_weapons, Carried.weapon_ids(build), build, ICON_SIZE)
+	Carried.fill(_charms, build.charm_ids(), build, ICON_SIZE)
 	Engine.time_scale = SLOW if wait > 0.0 else 1.0
 	_show = create_tween().set_ignore_time_scale(true)
 	_show.tween_interval(wait)
@@ -71,20 +72,3 @@ func _leave(way: Signal) -> void:
 		return
 	stop()
 	way.emit()
-
-
-## What the hero carried, each with its level.
-func _fill(row: HBoxContainer, ids: Array, build: Build) -> void:
-	for old: Node in row.get_children():
-		row.remove_child(old)
-		old.queue_free()
-	for id: StringName in ids:
-		var one := VBoxContainer.new()
-		one.add_child(LevelCard.make_icon(id, ICON_SIZE))
-		var level := Label.new()
-		level.text = "Max" if build.is_special(id) else str(build.level_of(id))
-		level.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		level.add_theme_font_size_override("font_size", 30)
-		level.add_theme_color_override("font_color", LevelCard.GOLD)
-		one.add_child(level)
-		row.add_child(one)
