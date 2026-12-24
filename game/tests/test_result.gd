@@ -11,6 +11,7 @@ func _night(seconds: float, killed: int = 0) -> Night:
 func test_the_best_night_is_kept() -> void:
 	Memory.file = TRY
 	DirAccess.remove_absolute(TRY)
+	Memory.remember(&"stranger")  # a save from before there were nights in it
 	Memory.load_all()
 	check(Memory.best == null, "no night yet")
 	check(Memory.remember_night(_night(300.0, 50)), "the first is the best")
@@ -22,7 +23,7 @@ func test_the_best_night_is_kept() -> void:
 	Memory.load_all()
 	check_equal(Memory.best.to_dictionary(), _night(300.2, 51).to_dictionary(), "it's still there")
 	check_equal(Memory.hints, [Hints.MOVE] as Array[StringName], "and so is the rest")
-	check_equal(Memory.met, [&"worker"] as Array[StringName], "of everything")
+	check_equal(Memory.met, [&"stranger", &"worker"] as Array[StringName], "of everything")
 	DirAccess.remove_absolute(TRY)
 	Memory.file = Memory.FILE
 	Memory.load_all()

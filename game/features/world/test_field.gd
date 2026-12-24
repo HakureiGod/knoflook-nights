@@ -679,7 +679,7 @@ func _touch_hero() -> void:
 
 
 func _end_night(title: String, wait: float = NightEnd.FALL_SECONDS) -> void:
-	_hint_view.hide()
+	_hint_view.modulate.a = 0.0
 	var night := Night.new()
 	night.seconds = _waves.seconds if _waves != null else 0.0
 	night.level = _level_up.build.level

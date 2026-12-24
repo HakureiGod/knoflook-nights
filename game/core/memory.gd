@@ -24,8 +24,8 @@ static func load_all() -> void:
 		return
 	_read_names(saved.get_value("people", "met", []), met)
 	_read_names(saved.get_value("hints", "had", []), hints)
-	var night: Variant = saved.get_value("nights", "best", null)
-	if night is Dictionary:
+	var night: Variant = saved.get_value("nights", "best", {})  # a save without one is fine
+	if night is Dictionary and not night.is_empty():
 		best = Night.from(night)
 
 
