@@ -24,6 +24,7 @@ var _since_hurt: float = INF  # only bosses have that face, and there is never m
 var _numbers := PackedFloat32Array()
 var _hops: Array[bool] = []
 var _flies: Array[bool] = []
+var _shakes: Array[bool] = []
 var _sinks := PackedInt32Array()  # per kind: how many pixels can go into the floor
 var _floats: Array[bool] = []
 var _hovers: Array[bool] = []
@@ -50,6 +51,7 @@ func _init(horde: Horde, kinds: Array[EnemyKind], room: int) -> void:
 		_floats.append(kind.floats)
 		_hovers.append(kind.moves == &"hover")
 		_stomps.append(kind.stomp)
+		_shakes.append(kind.shakes)
 		_sinks.append((textures[kind.pictures[0]] as Texture2D).get_height() - 1 if kind.is_boss and kind.floats else 0)
 		_has_hurt.append(kind.hurt_picture != &"")
 		var hurt := Color() if kind.hurt_picture == &"" else _sheet.shader_place(kind.hurt_picture)
@@ -62,7 +64,7 @@ func _init(horde: Horde, kinds: Array[EnemyKind], room: int) -> void:
 		_picture_count.append(kind.pictures.size())
 		for picture: StringName in kind.pictures:
 			var place := _sheet.shader_place(picture)
-			if kind.flies() or kind.is_boss or kind.stands():
+			if kind.flies() or kind.is_boss or (kind.stands() and not kind.shakes):  # a sleeping tree stays as dark as the others
 				place.r += SpriteSheet.FLASH * float(kind.has_fog)
 				place.a += SpriteSheet.FLASH  # clear in the dark: they come fast, or are worth seeing
 			_pictures.append(place)
@@ -126,7 +128,7 @@ func show_horde(between: float) -> void:
 			if _since_hurt < HURT_SECONDS:
 				place = _hurt[kind]
 				shake = PIXEL * (1.0 if fmod(_since_hurt, 0.1) < 0.05 else -1.0)
-		if _sinks[kind] > 0 and flashes[i] > 0.0:
+		if _shakes[kind] and flashes[i] > 0.0:
 			shake = PIXEL if flashes[i] > Horde.FLASH_SECONDS / 2.0 else -PIXEL
 		if _sinks[kind] > 0 and boss_sunk > 0.0:  # only its upper part is left
 			place.a -= int(boss_sunk * _sinks[kind])
@@ -136,7 +138,7 @@ func show_horde(between: float) -> void:
 		_numbers[at + 12] = place.r
 		_numbers[at + 13] = place.g
 		# A giant that turns white with every hit would hurt the eyes.
-		_numbers[at + 14] = place.b if flashes[i] <= 0.0 or _hovers[kind] or _has_hurt[kind] or _sinks[kind] > 0 else place.b + SpriteSheet.FLASH
+		_numbers[at + 14] = place.b if flashes[i] <= 0.0 or _hovers[kind] or _has_hurt[kind] or _shakes[kind] else place.b + SpriteSheet.FLASH
 		_numbers[at + 15] = place.a
 		at += FLOATS
 	multimesh.visible_instance_count = _horde.count

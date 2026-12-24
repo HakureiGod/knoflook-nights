@@ -32,6 +32,7 @@ var ceiling: int = 0
 var waiting: int = 0  ## how many didn't fit
 var waves: Array[Wave] = []
 var bosses: Array[BossTime] = []
+var treants: Dictionary = {}  ## for the Grove
 var is_quiet: bool = false  ## nobody comes, but the clock goes on
 var errors: PackedStringArray = []
 
@@ -74,6 +75,7 @@ func _init(data: Dictionary, kinds: Array[EnemyKind], luck_seed: int = 1) -> voi
 			errors.append("bosses: there is no enemy called %s" % entry.enemy)
 		else:
 			bosses.append(boss)
+	treants = data.get("treants", {})
 	flocks = Flocks.new(data.get("flocks", []), kinds, luck_seed)
 	for entry: Dictionary in data.waves:
 		waves.append(_read_wave(entry))
@@ -106,6 +108,11 @@ func tick(horde: Horde, hero: Vector2, hero_direction: Vector2) -> void:
 			waiting -= 1
 			health *= 2.0
 		horde.add(kind, roundi(health), hero, hero_direction)
+
+
+## Whether the night goes on as usual: no boss, and not the quiet before the last one.
+func is_usual(horde: Horde) -> bool:
+	return _calm(horde) == 1.0
 
 
 ## Now, instead of at its own time.

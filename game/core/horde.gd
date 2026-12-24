@@ -162,6 +162,14 @@ func add_at(new_kind: int, new_health: int, place: Vector2, way: Vector2) -> voi
 	aim_z[i] = way.y
 
 
+## The same one, but now it is something else.
+func turn_into(i: int, new_kind: int, new_health: int) -> void:
+	standing += int(_kinds[new_kind].stands()) - int(_kinds[kind[i]].stands())
+	kind[i] = new_kind
+	health[i] = new_health
+	phase[i] = 0.0
+
+
 ## How far from the hero the ground is just out of sight, in this direction.
 func out_of_sight(way: Vector2) -> float:
 	return _sight.edge(way)
@@ -469,6 +477,8 @@ func _move(hero: Vector2, hero_direction: Vector2) -> void:
 		var speed := my_kind.speed * speed_part
 		if my_kind.hops:
 			speed = 0.0 if now < GROUND_PART else speed / (1.0 - GROUND_PART)
+		elif mood[i] == Flight.READY:  # it stands still while it attacks
+			speed = 0.0
 		var step_x := _push_x[i]
 		var step_z := _push_z[i]
 		var distance := sqrt(to_x * to_x + to_z * to_z)

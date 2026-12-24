@@ -21,6 +21,7 @@ var has_chest: bool = false  ## leaves a chest when it dies
 var name: String = ""  ## only bosses have one
 var is_boss: bool = false  ## nobody can push it aside, it wades through water, and it never loses the hero
 var has_fog: bool = false  ## fog flows round its face
+var shakes: bool = false  ## a big one: it shakes when it is hit, instead of turning white
 var pictures: Array[StringName] = []
 var stomp: int = 0  ## heavy steps: how many pixels it drops as a foot lands, twice in every round of pictures
 var hurt_picture: StringName = &""  ## its face now and then when it is hit, instead of turning white, and when it falls
@@ -54,6 +55,7 @@ static func load_all() -> Array[EnemyKind]:
 		kind.name = entry.get("name", "")
 		kind.is_boss = entry.get("is_boss", false)
 		kind.hops = entry.hops
+		kind.shakes = entry.get("shakes", false)
 		kind.has_fog = entry.get("has_fog", false)
 		kind.floats = entry.get("floats", false)
 		kind.step_seconds = entry.step_seconds

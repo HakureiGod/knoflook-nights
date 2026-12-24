@@ -145,6 +145,8 @@ var _boss_fall: BossFall
 var _boss_bar := BossBar.new()
 var _root_view := RootView.new(_camera)
 var _soul_view := SoulView.new()
+var _grove: Grove
+var _grove_damage: int = 0
 var _hunt := SoulHunt.new()  # the souls of the Grave Candle
 var _hunt_view := HuntView.new()
 var _anvil := AnvilView.new(_sounds)
@@ -519,7 +521,10 @@ func _build_world() -> void:
 			_break(place, kind)
 			return
 		_killed += 1
-		if not kinds[kind].is_boss:
+		if kinds[kind].id == Grove.AWAKE:
+			_bursts.crumble(place, kind)
+			_sounds.play(&"boss_falls", 1.6)
+		elif not kinds[kind].is_boss:
 			_bursts.add_dead(place, kind)
 		if _waves != null and not kinds[kind].is_boss and _level_up.build.level_of(Finds.GRAVE_CANDLE) > 0:
 			_hunt.has_died(place, _waves.health_of(kind))
@@ -548,6 +553,7 @@ func _move_horde(delta: float) -> void:
 			else:
 				_waves.tick(_horde, _hero.place, _hero.heading)
 				_breakables.tick(_horde, _hero.place)
+				_tick_grove()
 		_horde.tick(_hero.place, _hero.heading)
 		if _health.left > 0:
 			_arsenal.tick(_horde, _hero.place)
@@ -602,10 +608,28 @@ func _move_horde(delta: float) -> void:
 	_add_part(&"place", (shown - moved) / 1000.0)
 
 
+func _tick_grove() -> void:
+	_grove_damage = _grove.tick(_horde, _hero.place, _hero.heading, _waves, _waves.is_usual(_horde) and not _is_dawn)
+	_root_view.others = _grove.roots
+
+
+func _make_grove() -> void:
+	_root_view.others = []
+	_grove = Grove.new(_waves.treants, EnemyKind.load_all(), _map, randi())
+	_grove.woke.connect(func(_place: Vector2) -> void:
+		_sounds.play(&"boss", 1.5)
+		_sounds.buzz(50)
+		_shake.start(1.5, 0.25))
+	_grove.warned.connect(func() -> void: _sounds.play(&"rumble", randf_range(1.2, 1.35)))
+	_grove.burst.connect(func() -> void: _sounds.play(&"roots", randf_range(1.1, 1.3)))
+
+
 ## Slimes hurt by touching. Not in a test crowd: there the hero has to stay for the measuring.
 func _touch_hero() -> void:
 	_health.tick()
 	var roots := _boss.tick(_horde, _hero.place) if _boss != null else 0  # also while nothing can hurt
+	roots = maxi(roots, _grove_damage)
+	_grove_damage = 0
 	if _waves == null or _health.is_safe() or _level_up.is_busy():
 		return
 	var before := _health.left
@@ -1026,6 +1050,8 @@ func _cross_over() -> void:
 	_flock_warning.clear()
 	_arsenal.use([])  # nothing that was thrown comes along
 	_hunt.souls.clear()
+	_grove.roots.clear()
+	_root_view.others = []
 	_use_build()
 	if _is_inside:
 		_horde.park()
@@ -1305,7 +1331,8 @@ func _set_up_horde_buttons() -> void:
 	_close_button.pressed.connect(_report_panel.hide)
 
 
-## In a dungeon: straight to its mini-boss. Outside it calls the new enemies in turn: the boss, a flock that flies over, one that stays, a ghoul, and a slime king.
+## In a dungeon: straight to its mini-boss. Outside it calls the new enemies in turn: the boss, a flock that flies over, one that stays, a ghoul, a slime king,
+## and a small Treant, awake and asleep.
 func _call_foe() -> void:
 	if _waves == null:
 		return
@@ -1314,12 +1341,14 @@ func _call_foe() -> void:
 			_horde.clear()
 			_dungeon.fight.skip_to_boss()
 		return
-	var turn := _foes_called % 5
+	var turn := _foes_called % 7
 	if turn == 0:
 		if _boss == null:
 			_waves.call_boss(0)
 	elif turn < 3:
 		_waves.flocks.call_flock(turn == 2)
+	elif turn > 4:
+		_grove.send(_horde, _hero.place, _hero.heading, _waves, turn == 6)
 	else:
 		var kinds := EnemyKind.load_all()
 		var foe := EnemyKind.find(kinds, &"ghoul" if turn == 3 else &"slime_king")
@@ -1377,6 +1406,7 @@ func _begin_night() -> void:
 
 func _send_waves() -> void:
 	_waves = Waves.from_file(WAVES, EnemyKind.load_all(), randi())
+	_make_grove()
 	_waves.boss_due.connect(func(kind: int) -> void: _boss_due = kind)
 	_waves.flocks.coming.connect(func(way: Vector2) -> void:
 		_flock_warning.warn(way)

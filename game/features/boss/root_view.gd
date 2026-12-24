@@ -13,6 +13,8 @@ const RED := Color("ff3b30")
 
 var red_spots := Node2D.new()
 
+var others: Array[Boss.Root] = []  ## of the small Treants
+
 var _boss: Boss
 var _camera: Camera3D
 
@@ -29,13 +31,17 @@ func use(boss: Boss) -> void:
 	_boss = boss
 
 
+func _all() -> Array[Boss.Root]:
+	return others if _boss == null else _boss.roots + others
+
+
 func show_roots() -> void:
 	multimesh.visible_instance_count = 0
-	red_spots.visible = _boss != null and not _boss.roots.is_empty()
+	red_spots.visible = not _all().is_empty()
 	if not red_spots.visible:
 		return
 	red_spots.queue_redraw()
-	for root: Boss.Root in _boss.roots:
+	for root: Boss.Root in _all():
 		if not root.is_up() or not root.has_spikes:
 			continue
 		var up := root.age - Boss.Root.WARNING
@@ -49,9 +55,7 @@ func show_roots() -> void:
 
 ## A ring on the ground that fades in and fills up, turns white for a moment, and fades out as the roots come.
 func _draw_red_spots() -> void:
-	if _boss == null:
-		return
-	for root: Boss.Root in _boss.roots:
+	for root: Boss.Root in _all():
 		if root.is_up() and not root.has_spikes:
 			_draw_shock(root)
 		var strength := spot_strength(root.age)

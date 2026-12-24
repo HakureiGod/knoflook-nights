@@ -27,7 +27,7 @@ func tick(horde: Horde, hero: Vector2) -> void:
 	_wait = LOOK_EVERY
 	var standing: Dictionary[Vector2i, bool] = {}
 	for i: int in horde.count:
-		if _kinds[horde.kind[i]].stands() and _kinds[horde.kind[i]].id != Dungeon.CANDLE:
+		if _kinds[horde.kind[i]].stands() and _kinds[horde.kind[i]].id not in [Dungeon.CANDLE, Grove.ASLEEP]:
 			standing[_map.object_cell(Vector2(horde.x[i], horde.z[i]))] = true
 	var middle := _map.object_cell(hero)
 	for y: int in range(middle.y - 2, middle.y + 2):
