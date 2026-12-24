@@ -79,6 +79,8 @@ func test_meeting_once_and_everyone_gets_a_turn() -> void:
 		for tick: int in 120:
 			if visitors.guest != null:
 				visitors.tick(0.0, visitors.guest.place, map, true)
+				if tick == 30 and visitors.guest != null and visitors.guest.kind.does == &"shop":
+					visitors.say_goodbye()
 		check(visitors.guest == null, "gone after saying goodbye")
 	met.sort()
 	check_equal(met.size(), visitors.kinds.size(), "each met once")

@@ -24,7 +24,7 @@ const FLASH_SECONDS := 0.1
 const BLOCKED_PUSH := 0.012  # metres per tick
 ## The field round the hero in squares, to find neighbours fast.
 const GRID := 48
-const SQUARE := 1.6  # at least twice the largest radius
+const SQUARE := 1.6  # at least twice the largest radius of those that crowd together; a boss may be wider
 
 ## The lists can be longer than this; only the first count numbers are real.
 var count: int = 0
@@ -49,6 +49,7 @@ var bored_again := PackedInt32Array()  ## for things that circle
 var burnt_again := PackedInt32Array()  ## for fire
 var bitten_again := PackedInt32Array()  ## for a monster that leaps
 
+var _widest: float = 0.0  # the largest radius there is
 var _kinds: Array[EnemyKind]
 var _map: GroundMap
 var _luck := RandomNumberGenerator.new()
@@ -68,6 +69,8 @@ var _way_finder: WayFinder
 
 func _init(kinds: Array[EnemyKind], map: GroundMap, luck_seed: int) -> void:
 	_kinds = kinds
+	for one: EnemyKind in kinds:
+		_widest = maxf(_widest, one.radius)
 	_map = map
 	_luck.seed = luck_seed
 	_flight = Flight.new(_sight, _luck)
@@ -195,7 +198,7 @@ func radius_of(i: int) -> float:
 ## Returns how many died.
 func hurt_round(hero: Vector2, weapon: WeaponKind) -> int:
 	var killed := 0
-	var widest := weapon.reach + SQUARE * 0.5
+	var widest := weapon.reach + _widest
 	for i: int in range(count - 1, -1, -1):  # backwards, because the dead leave the lists
 		var away_x := x[i] - hero.x
 		var away_z := z[i] - hero.y
@@ -213,7 +216,7 @@ func hurt_round(hero: Vector2, weapon: WeaponKind) -> int:
 ## many ticks. from_tick is this attack's own list, such as bored_again. Call it every tick.
 func hurt_along(places: PackedVector2Array, hero: Vector2, weapon: WeaponKind, from_tick: PackedInt32Array,
 		again: int) -> void:
-	var widest := weapon.reach + weapon.splash + SQUARE * 0.5
+	var widest := weapon.reach + weapon.splash + _widest
 	for i: int in range(count - 1, -1, -1):
 		if _ticks < from_tick[i] or absf(x[i] - hero.x) > widest or absf(z[i] - hero.y) > widest:
 			continue
@@ -286,10 +289,11 @@ func kill(i: int, hero: Vector2) -> void:
 ## is dangerous enough because it keeps you from getting away.
 func touch_damage(hero: Vector2) -> int:
 	var most := 0
+	var furthest := HERO_RADIUS + _widest + TOUCH
 	for i: int in count:
 		var away_x := x[i] - hero.x
 		var away_z := z[i] - hero.y
-		if absf(away_x) > SQUARE or absf(away_z) > SQUARE:
+		if absf(away_x) > furthest or absf(away_z) > furthest:
 			continue
 		var my_kind := _kinds[kind[i]]
 		var near := HERO_RADIUS + my_kind.radius + TOUCH

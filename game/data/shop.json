@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "shown": 3,
+  "goods": [
+    {"id": "meal", "name": "Roast leg", "text": "Heals 45. Pick it up when you need it", "icon": "finds/food", "price": 20, "weight": 3, "does": "drop", "what": "food"},
+    {"id": "level", "name": "", "text": "", "icon": "", "price": 45, "weight": 4, "does": "level"},
+    {"id": "magnet", "name": "Magnet", "text": "Pulls in every clove. Pick it up when you like", "icon": "finds/magnet", "price": 15, "weight": 2, "does": "drop", "what": "magnet"},
+    {"id": "bomb", "name": "Garlic bomb", "text": "Clears the screen. Pick it up when you need it", "icon": "finds/bomb", "price": 30, "weight": 2, "does": "drop", "what": "bomb"},
+    {"id": "heart", "name": "Big heart", "text": "20 more health for the rest of the night", "icon": "shop/heart", "price": 40, "weight": 2, "does": "most_health", "amount": 20},
+    {"id": "chest", "name": "Closed chest", "text": "Three upgrades, by luck", "icon": "chests/chest", "price": 80, "weight": 1, "does": "chest", "amount": 3}
+  ]
+}

@@ -132,6 +132,12 @@ func improve(times: int) -> Array[Card]:
 	return improved
 
 
+## The next level of every carried weapon that isn't complete.
+func next_weapon_levels() -> Array[Card]:
+	return _possible().filter(func(card: Card) -> bool:
+		return card.level > 1 and _weapons.any(func(one: WeaponKind) -> bool: return one.id == card.id))
+
+
 ## The weapons that will evolve in the next chests: complete, and with their charm.
 func ready_to_evolve() -> Array[StringName]:
 	var ready: Array[StringName] = []

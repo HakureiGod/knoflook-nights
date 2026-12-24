@@ -3,6 +3,7 @@ extends Control
 ## The test field: a patch of Greenwood to walk round in, with a horde of slimes to fight and to see
 ## how many the phone can handle.
 
+const GOLD_TO_TRY := 60  # the test button for visitors gives this with a merchant
 const PLACE := "res://data/places/greenwood.json"
 const WAVES := "res://data/waves/greenwood.json"
 const BOOT_SCENE := "res://features/menus/boot.tscn"
@@ -81,6 +82,9 @@ var _finds_tried: int = 0
 var _chest_view := ChestView.new()
 var _visitors := Visitors.new()
 var _visitor_view := VisitorView.new()
+var _shop_screen := ShopScreen.new(_sounds)
+var _visitors_called: int = 0  # with the test button
+var _things_bought: int = 0
 var _pointers := Pointers.new(_camera)
 var _boss: Boss  # null while there is none
 var _anger: float = 0.0  # how red the Nightmare is; follows its health smoothly
@@ -149,6 +153,9 @@ func _ready() -> void:
 	_evolve_hint.add_sibling(_anvil_hint)
 	_anvil_hint.add_sibling(_boss_bar)
 	add_child(_fusion_offer)
+	add_child(_shop_screen)
+	_shop_screen.bought.connect(_hand_over)
+	_shop_screen.left.connect(_leave_shop)
 	add_child(_fusion_show)
 	_fusion_offer.declined.connect(func() -> void:
 		_has_declined = true
@@ -513,10 +520,13 @@ func _use_visitors() -> void:
 		_visitor_view.puff(guest.place)
 		_sounds.play(&"visitor")
 		_sounds.buzz(25))
-	# Until they have more to offer, everyone gives some gold for finding them.
 	_visitors.was_met.connect(func(guest: Visitors.Guest) -> void:
 		_sounds.play(&"hello")
 		_sounds.buzz(25)
+		if guest.kind.does == &"shop":
+			_open_shop(guest)
+			return
+		# Until they have more to offer, the others give some gold for finding them.
 		for spot: Vector2 in Breakables.places_round(guest.place, GIFT_COINS):
 			_coins.drop(spot, ceili(float(guest.kind.gift) / GIFT_COINS), _hero.place))
 	_visitors.went.connect(func(guest: Visitors.Guest) -> void:
@@ -528,7 +538,40 @@ func _look_for_visitors() -> void:
 	if _waves == null or _health.left <= 0:
 		return
 	var is_calm := _boss == null and _boss_due < 0 and not _waves.is_quiet and not _is_dawn
-	_visitors.tick(_waves.seconds, _hero.place, _map, is_calm and _is_free())
+	_visitors.tick(_waves.seconds, _hero.place, _map, is_calm and _is_free(), _is_free())
+
+
+func _open_shop(guest: Visitors.Guest) -> void:
+	if guest.shop == null:
+		guest.shop = Shop.new(_level_up.build, randi())
+	_level_up.stand_still()
+	_shop_screen.begin(guest.shop, _level_up.build, guest.look)
+
+
+## What was bought. Finds hop out beside the hero and lie ready until they are picked up.
+func _hand_over(good: Shop.Good) -> void:
+	var beside := _hero.place + Vector2.from_angle(TAU * (_things_bought % 5) / 5.0 + 0.6) * 2.0
+	_things_bought += 1
+	match good.does:
+		&"drop":
+			_finds.drop(good.what, _map.nearest_walkable(beside))
+		&"chest":
+			_chests.drop(_map.nearest_walkable(beside), good.amount)
+		&"level":
+			_level_up.build.choose(good.what)
+			_use_build()
+			_sounds.play(&"power")
+		&"most_health":
+			_health.most += good.amount
+			_health.heal(good.amount)
+		_:
+			push_error("The shop sells '%s', but nobody knows what that does" % good.does)
+
+
+func _leave_shop() -> void:
+	if _visitors.guest != null and _visitors.guest.shop.is_sold_out():
+		_visitors.say_goodbye()
+	_level_up.go_on()
 
 
 func _bite(number: int) -> void:
@@ -640,7 +683,11 @@ func _set_up_horde_buttons() -> void:
 	_chest_button.pressed.connect(_drop_chest)
 	_visitor_button.pressed.connect(func() -> void:
 		if _waves != null and _is_free():
-			_visitors.invite(_hero.place, _map))
+			var kinds := _visitors.kinds
+			_visitors.invite(_hero.place, _map, kinds[_visitors_called % kinds.size()].id)
+			if _visitors.guest.kind.does == &"shop":
+				_earn(GOLD_TO_TRY)
+			_visitors_called += 1)
 	_find_button.pressed.connect(func() -> void:
 		_finds.drop([Finds.FOOD, Finds.MAGNET, Finds.BOMB][_finds_tried % 3], _hero.place + Vector2(2.5, 0.0))
 		_finds_tried += 1)
@@ -754,6 +801,7 @@ func _start_over() -> void:
 	_has_declined = false
 	_may_evolve_all = false
 	_fusion_offer.stop()
+	_shop_screen.stop()
 	_fusion_show.stop()
 	_chests = Chests.new(randi())
 	_chest_view.use(_chests)

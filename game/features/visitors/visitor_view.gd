@@ -26,7 +26,7 @@ func _init() -> void:
 	for kind: Visitors.Kind in Visitors.new().kinds:
 		for look: StringName in kind.looks:
 			pictures[look] = Outline.around(load(ART + look + ".png"), Color.WHITE)
-	for balloon: StringName in [&"balloon_new", &"balloon_met"]:
+	for balloon: StringName in [&"balloon_new", &"balloon_met", &"balloon_shop"]:
 		pictures[balloon] = load(ART + balloon + ".png")
 	for size: int in PUFF_SIZES:
 		pictures[_puff_name(size)] = ImageTexture.create_from_image(_smoke(size))
@@ -55,7 +55,8 @@ func show_visitors(delta: float) -> void:
 		if hop >= 1.0:
 			height = absf(sin(guest.age * SWAYS_PER_SECOND * TAU)) * SWAY
 			var bob := sin(guest.age * SWAYS_PER_SECOND * TAU) * BALLOON_BOB
-			add(&"balloon_met" if guest.is_met else &"balloon_new",
+			var balloon := &"balloon_met" if guest.is_met else &"balloon_new"
+			add(&"balloon_shop" if guest.kind.does == &"shop" else balloon,
 				Vector3(guest.place.x, BALLOON_ABOVE + bob, guest.place.y))
 		add(guest.look, Vector3(guest.place.x, height, guest.place.y))
 	for one: Dictionary in _puffs:

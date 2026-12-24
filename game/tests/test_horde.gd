@@ -97,9 +97,20 @@ func test_the_same_seed_gives_the_same_night() -> void:
 	check(one.x == two.x and one.z == two.z, "everyone in the same place")
 
 
+func test_a_wide_boss_is_hit_and_touches_at_its_edge() -> void:
+	var number := EnemyKind.find(EnemyKind.load_all(), &"treant")
+	var treant := EnemyKind.load_all()[number]
+	check(treant.radius * 2.0 > Horde.SQUARE, "wider than a square")
+	for angle: int in 8:
+		var way := Vector2.from_angle(TAU * angle / 8.0)
+		var horde := Horde.new(EnemyKind.load_all(), GroundMap.from_file("res://data/places/greenwood.json"), 5)
+		horde.add_at(number, 100, HERO + way * (treant.radius + Horde.HERO_RADIUS + 0.1), Vector2.ZERO)
+		check(horde.touch_damage(HERO) > 0, "touches from every side")
+
+
 func test_enemies_have_pictures() -> void:
 	for kind: EnemyKind in EnemyKind.load_all():
-		check(kind.radius * 2.0 <= Horde.SQUARE, "%s fits the neighbour squares" % kind.id)
+		check(kind.radius * 2.0 <= Horde.SQUARE or kind.is_boss, "%s fits the neighbour squares" % kind.id)
 		check(kind.pictures.size() == 3 if kind.hops else not kind.pictures.is_empty(), "%s has its pictures" % kind.id)
 		for picture: StringName in kind.pictures:
 			check(ResourceLoader.exists(HordeView.ART + picture + ".png"), "%s exists" % picture)
