@@ -5,7 +5,7 @@ extends TimedShow
 const RISE := 0.45  # seconds
 const NAME := 0.6
 const END := 4.2
-const PIXEL := 16.0
+const PIXEL := 13.0
 const LIGHT := Color(1.0, 0.84, 0.35, 0.15)
 
 var _picture: Texture2D
@@ -21,7 +21,7 @@ func _init(sounds: Sounds) -> void:
 
 
 func begin(card: Build.Card) -> void:
-	_picture = load(LevelCard.ICONS + card.id + ".png")
+	_picture = load(FindView.ART + card.id + ".png")  # the whole thing, not the small icon
 	for old: Node in _lines.get_children():
 		_lines.remove_child(old)
 		old.queue_free()
