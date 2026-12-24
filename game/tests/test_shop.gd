@@ -32,6 +32,13 @@ func test_paying() -> void:
 	check(not shop.is_sold_out(), "two left")
 
 
+func test_dearer_later() -> void:
+	var early := Shop.new(Build.new(1), 3)
+	var late := Shop.new(Build.new(1), 3, 600.0)
+	for number: int in 3:
+		check_equal(late.goods[number].price, early.goods[number].price * 2, "double after ten minutes")
+
+
 func test_no_level_for_a_complete_weapon() -> void:
 	var build := Build.new(1)
 	while not build.next_weapon_levels().is_empty():

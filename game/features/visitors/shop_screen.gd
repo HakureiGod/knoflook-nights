@@ -1,6 +1,7 @@
 class_name ShopScreen
 extends Question
 ## The merchant's shop, while the game stands still. Tap something to buy it, as often as your gold allows.
+## Or the Worker's thanks: tap the one you want.
 
 signal bought(good: Shop.Good)
 signal left
@@ -17,6 +18,7 @@ var _shop: Shop
 var _build: Build
 var _look: StringName
 var _sounds: Sounds
+var _is_gift: bool = false
 
 
 func _init(sounds: Sounds) -> void:
@@ -25,7 +27,8 @@ func _init(sounds: Sounds) -> void:
 
 
 ## look: the merchant's picture.
-func begin(shop: Shop, build: Build, look: StringName) -> void:
+func begin(shop: Shop, build: Build, look: StringName, is_gift: bool = false) -> void:
+	_is_gift = is_gift
 	_shop = shop
 	_build = build
 	_look = look
@@ -38,7 +41,12 @@ func _fill() -> void:
 	var face := make_picture("visitors/" + _look, PORTRAIT)
 	face.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_list.add_child(face)
-	_add_line("Have a look!", 52, Color.WHITE)
+	_add_line("You saved me!" if _is_gift else "Have a look!", 52, Color.WHITE)
+	if _is_gift:
+		_add_line("Take one of these", 36, LevelCard.GOLD)
+		for good: Shop.Good in _shop.goods:
+			_list.add_child(_row(good))
+		return
 	var purse := _price_tag(_build.gold, LevelCard.GOLD, 48)
 	purse.alignment = BoxContainer.ALIGNMENT_CENTER
 	_list.add_child(purse)
@@ -80,7 +88,7 @@ func _row(good: Shop.Good) -> Button:
 		word.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		parts.add_child(word)
 		parts.modulate = SOLD
-	else:
+	elif not _is_gift:
 		parts.add_child(_price_tag(good.price, LevelCard.GOLD if can_pay else TOO_MUCH, 40))
 	return button
 
@@ -92,8 +100,13 @@ func _tap(good: Shop.Good) -> void:
 		_sounds.play(&"block")
 		return
 	_sounds.play(&"choose")
-	_sounds.play(&"coin")
 	_sounds.buzz(30)
+	if _is_gift:
+		hide()
+		bought.emit(good)
+		left.emit()
+		return
+	_sounds.play(&"coin")
 	bought.emit(good)
 	_fill.call_deferred()  # not while its own button is still being tapped
 

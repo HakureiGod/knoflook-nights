@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "apart": 120,
+  "apart": 84,
   "share": 0.9,
   "kinds": {"shrine": 1, "campfire": 1},
   "powers": [

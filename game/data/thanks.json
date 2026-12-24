@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "shown": 3,
+  "goods": [
+    {"id": "chest", "name": "My chest", "text": "Three upgrades, by luck", "icon": "chests/chest", "price": 0, "weight": 1, "does": "chest", "amount": 3},
+    {"id": "purse", "name": "My savings", "text": "60 gold", "icon": "chests/coin", "price": 0, "weight": 1, "does": "gold", "amount": 60},
+    {"id": "soup", "name": "Garlic soup", "text": "Heals you fully, and 25 more health for the rest of the night", "icon": "shop/heart", "price": 0, "weight": 1, "does": "soup", "amount": 25}
+  ]
+}

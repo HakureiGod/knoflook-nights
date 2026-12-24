@@ -54,11 +54,17 @@ func test_the_worker_waits_when_you_run_off() -> void:
 	check(visitors.guest == null, "but not for ever")
 
 
-func test_the_thanks_fit_a_chest() -> void:
-	check(ChestShow.LIGHTS.has(TestField.THANKS_ITEMS), "a chest the show knows")
+func test_the_thanks() -> void:
+	var build := Build.new(1)
+	var thanks := Shop.new(build, 1, 0.0, Shop.THANKS)
+	check_equal(thanks.goods.size(), 3, "one of three")
+	for good: Shop.Good in thanks.goods:
+		check_equal(good.price, 0, "for nothing")
+		check(ResourceLoader.exists(ShopScreen.ART + good.icon + ".png"), "%s has a picture" % good.id)
+	check(thanks.buy(thanks.goods[0], build), "also without gold")
 	for number: int in 40:
-		for good: Shop.Good in Shop.new(Build.new(1), number).goods:
-			check(good.does != &"chest" or ChestShow.LIGHTS.has(good.amount), "also from the merchant")
+		for good: Shop.Good in Shop.new(build, number).goods + thanks.goods:
+			check(good.does != &"chest" or ChestShow.LIGHTS.has(good.amount), "a chest the show knows")
 
 
 func test_deals() -> void:

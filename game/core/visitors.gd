@@ -35,6 +35,7 @@ class Guest:
 	var left: float = 0.0  ## seconds until they go
 	var is_met: bool = false
 	var is_near: bool = false  ## the hero hasn't walked away yet since the last talk
+	var thanks: Shop  ## only the Worker has one, once they are safe
 	var is_done: bool = false  ## there is nothing more to talk about
 	var shop: Shop  ## only a merchant has one, from the first visit on
 	var deal: Deal  ## only the stranger has one, from the first talk on
@@ -106,7 +107,7 @@ func tick(seconds: float, hero: Vector2, map: EndlessMap, may_come: bool, may_ta
 		was_met.emit(talked_to)
 		return
 	if guest.is_following:
-		_follow(hero)
+		_follow(hero, may_talk)
 	elif guest.is_done and guest.kind.does == &"follow":
 		_go_to(guest.goal + SEAT, map)
 	if guest.left <= 0.0:
@@ -122,8 +123,8 @@ func _take_along(hero: Vector2, map: EndlessMap) -> void:
 
 
 ## Walks exactly where the hero walked.
-func _follow(hero: Vector2) -> void:
-	if guest.place.distance_to(guest.goal) < SAFE_NEAR:
+func _follow(hero: Vector2, may_talk: bool) -> void:
+	if may_talk and guest.place.distance_to(guest.goal) < SAFE_NEAR:
 		guest.is_following = false
 		guest.is_done = true
 		guest.left = REST

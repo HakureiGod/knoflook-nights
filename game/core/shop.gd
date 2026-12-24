@@ -1,11 +1,13 @@
 class_name Shop
 extends RefCounted
 ## What one merchant sells: a few things, picked from the list in data/shop.json. Each can be bought once.
+## The Worker's thanks are the same, from data/thanks.json: there you take one, for nothing.
 ##
 ## A new thing to sell is one more line in that list. What "does" can be: drop (a find that lies ready),
-## level (a level for a weapon you carry), most_health and chest. TestField carries them out.
+## level (a level for a weapon you carry), most_health, chest, gold and soup (heals fully, and more health). TestField carries them out.
 
 const FILE := "res://data/shop.json"
+const THANKS := "res://data/thanks.json"
 
 class Good:
 	var id: StringName
@@ -20,12 +22,15 @@ class Good:
 
 var goods: Array[Good] = []
 
+var _price_part: float  # times the price in the list: more every minute, as the hero finds more gold
 var _luck := RandomNumberGenerator.new()
 
 
-func _init(build: Build, luck_seed: int = 1) -> void:
+## seconds: how late in the night it is.
+func _init(build: Build, luck_seed: int = 1, seconds: float = 0.0, file: String = FILE) -> void:
 	_luck.seed = luck_seed
-	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FILE))
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file))
+	_price_part = 1.0 + float(data.get("dearer", 0.0)) * seconds / 60.0
 	var left: Array = data.goods.duplicate()
 	while goods.size() < int(data.shown) and not left.is_empty():
 		var entry: Dictionary = left.pop_at(_pick(left))
@@ -54,7 +59,7 @@ func _read(entry: Dictionary, build: Build) -> Good:
 	good.name = entry.name
 	good.text = entry.text
 	good.icon = entry.icon
-	good.price = int(entry.price)
+	good.price = roundi(entry.price * _price_part)
 	good.does = StringName(entry.does)
 	good.what = StringName(entry.get("what", ""))
 	good.amount = int(entry.get("amount", 0))

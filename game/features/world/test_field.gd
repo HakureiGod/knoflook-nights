@@ -3,10 +3,6 @@ extends Control
 ## The test field: a patch of Greenwood to walk round in, with a horde of slimes to fight and to see
 ## how many the phone can handle.
 
-const THANKS_ITEMS := 3  # in the chest of the one you brought to safety
-const THANKS_COINS := 5
-const THANKS_COIN_WORTH := 4
-const THANKS_PLACE := Vector2(-1.5, 0.8)  # from the fire
 const FIRE_REACH := 5.5  # metres; its light
 const BURN_TO_TRY := 60  # the test button for spots takes this health with a campfire
 const DEAL_ICON := 44.0
@@ -559,9 +555,9 @@ func _use_visitors() -> void:
 		_sounds.play(&"power")
 		_sounds.buzz(40)
 		_visitor_view.puff(guest.place)
-		_chests.drop(_map.nearest_walkable(guest.goal + THANKS_PLACE), THANKS_ITEMS)
-		for spot: Vector2 in Breakables.places_round(guest.goal, THANKS_COINS):
-			_coins.drop(spot, THANKS_COIN_WORTH, _hero.place))
+		guest.thanks = Shop.new(_level_up.build, randi(), 0.0, Shop.THANKS)
+		_level_up.stand_still()
+		_shop_screen.begin(guest.thanks, _level_up.build, guest.look, true))
 	_visitors.went.connect(func(guest: Visitors.Guest) -> void:
 		_visitor_view.puff(guest.place)
 		if guest.goal != Vector2.INF:
@@ -623,7 +619,7 @@ func _shine_fire() -> void:
 
 func _open_shop(guest: Visitors.Guest) -> void:
 	if guest.shop == null:
-		guest.shop = Shop.new(_level_up.build, randi())
+		guest.shop = Shop.new(_level_up.build, randi(), _waves.seconds)
 	_level_up.stand_still()
 	_shop_screen.begin(guest.shop, _level_up.build, guest.look)
 
@@ -643,6 +639,15 @@ func _hand_over(good: Shop.Good) -> void:
 			_sounds.play(&"power")
 		&"most_health":
 			_health.change_most(good.amount)
+		&"gold":
+			_earn(good.amount)
+		&"soup":
+			_health.change_most(good.amount)
+			_health.heal(_health.most)
+			_hero.show_healing()
+			_sparkles.begin()
+			_health_bar.light_up()
+			_sounds.play(&"heal")
 		_:
 			push_error("The shop sells '%s', but nobody knows what that does" % good.does)
 
@@ -668,7 +673,7 @@ func _make_deal(deal: Deal) -> void:
 
 
 func _leave_shop() -> void:
-	if _visitors.guest != null and _visitors.guest.shop.is_sold_out():
+	if _visitors.guest != null and _visitors.guest.shop != null and _visitors.guest.shop.is_sold_out():
 		_visitors.say_goodbye()
 	_level_up.go_on()
 
