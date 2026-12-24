@@ -15,6 +15,10 @@ func _init(font_size: int = 40) -> void:
 	add_child(_number)
 
 
+func tint(colour: Color) -> void:
+	_number.add_theme_color_override("font_color", colour)
+
+
 func show_gold(gold: int) -> void:
 	_number.text = with_commas(gold)
 

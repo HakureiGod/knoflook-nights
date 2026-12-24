@@ -310,6 +310,8 @@ func hurt_at(place: Vector2, weapon: WeaponKind, hero: Vector2) -> void:
 func hurt_one(i: int, hero: Vector2, weapon: WeaponKind) -> bool:
 	var away := Vector2(x[i], z[i]) - hero
 	var damage := weapon.damage + _luck.randi_range(-weapon.damage_spread, weapon.damage_spread)
+	if absf(weapon.damage_rest) > 0.001 and _luck.randf() < absf(weapon.damage_rest):
+		damage += int(signf(weapon.damage_rest))
 	if wound(i, hero, damage, weapon.id):
 		return true
 	var push := away.normalized() * weapon.knockback * (1.0 - PUSH_KEPT) * _kinds[kind[i]].pushed

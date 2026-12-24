@@ -20,6 +20,7 @@ const SET_OUT := Vector2(-0.35, 0.94)  # which way
 const CAMP_DARK := 85.0  # as dark as this many seconds into a night, so the fire glows
 const CAMERA_AT_CAMP := Vector3(0.85, 0.0, 0.3)  # from the hero: the fire is in the picture too
 const SKY_CATCHES_UP := 1.6  # per second: how fast the light follows the hour
+const PLANT_TAP := Vector2(170.0, 150.0)  # at least so large is the place to tap on the plant
 const LUCK_SEED := 4242
 const MOST_TICKS := 3  # in one frame; after a hiccup the horde skips the rest instead of racing
 const STATS_SECONDS := 0.5
@@ -83,6 +84,7 @@ var _coins := Cloves.new()  # they move just like cloves
 var _coin_view := CoinView.new(_coins)
 var _arsenal := Arsenal.new()
 var _health := Health.new()
+var _level_heal: int = Health.LEVEL_HEAL
 var _level_healed: int = 1  # health was given for the levels up to this one
 var _health_bar := HealthBar.new(_camera)
 var _flock_warning := FlockWarning.new(_camera)
@@ -121,6 +123,8 @@ var _freeze_left: float = 0.0
 var _menu := Menu.new()
 var _sky: NightSky = null
 var _camp := Camp.new()
+var _plant_view := PlantView.new()
+var _plant_screen := PlantScreen.new(_sounds)
 var _is_in_camp: bool = false  # sitting at the fire, in the menu
 var _hop_left: float = 0.0  # seconds, off the stump
 var _set_out_left: float = 0.0  # seconds that the garlic still walks by itself
@@ -190,7 +194,7 @@ func _ready() -> void:
 	_level_up.stopped.connect(_steering.release)  # the finger may be lifted while the game stands still
 	_level_up.went_on.connect(func() -> void:
 		_last_frame_usec = 0  # choosing isn't a slow frame
-		_health.heal(Health.LEVEL_HEAL * (_level_up.build.level - _level_healed))
+		_health.heal(_level_heal * (_level_up.build.level - _level_healed))
 		_level_healed = _level_up.build.level
 		_health.keep_safe(Health.LEVEL_SAFE_SECONDS))
 	add_child(_chest_show)
@@ -326,6 +330,7 @@ func _wanted_light() -> Color:
 func _set_up_pause() -> void:
 	add_child(_pause_screen)
 	add_child(_settings_screen)
+	add_child(_plant_screen)
 	%PauseButton.pressed.connect(_pause)
 	_pause_screen.counting.connect(func() -> void: _steering.process_mode = Node.PROCESS_MODE_ALWAYS)
 	_pause_screen.went_on.connect(func() -> void:
@@ -367,7 +372,9 @@ func _notification(what: int) -> void:
 			else:
 				_pause()
 		NOTIFICATION_WM_GO_BACK_REQUEST:
-			if _settings_screen.visible:
+			if _plant_screen.visible:
+				_plant_screen.close()
+			elif _settings_screen.visible:
 				_settings_screen.close()
 			elif _is_in_camp:
 				get_tree().quit()
@@ -389,6 +396,11 @@ func _set_up_menu() -> void:
 	move_child(_menu, _pause_screen.get_index())
 	_menu.wants_to_play.connect(_set_out)
 	_menu.wants_settings.connect(_settings_screen.begin)
+	_menu.wants_plant.connect(func() -> void:
+		_sounds.play(&"choose")
+		_plant_screen.begin())
+	_plant_screen.changed.connect(_use_plant)
+	_plant_screen.closed.connect(_menu.show_gold)
 	_menu.tests_switched.connect(func() -> void:
 		Memory.start_afresh()  # so the hints and the first night can be seen again
 		_show_tests()
@@ -482,6 +494,19 @@ func _sit(delta: float) -> void:
 	create_tween().tween_property($Margin, "modulate:a", 1.0, 0.5)
 
 
+func _show_plant(delta: float) -> void:
+	_plant_view.visible = _camp.visible
+	_plant_view.shows_balloon = _is_in_camp and _hop_left <= 0.0
+	if not _plant_view.visible:
+		return
+	_plant_view.show_plant(delta)
+	if _is_in_camp:
+		var pixel := _screen.size.x / _screen.world_size().x
+		var foot := _screen.position + _camera.unproject_position(_plant_view.foot_at()) * pixel
+		var tall := maxf(PLANT_TAP.y, (_plant_view.tall() * FieldCamera.PIXELS_PER_METRE + 24.0) * pixel)
+		_menu.place_plant(Rect2(foot - Vector2(PLANT_TAP.x / 2.0, tall), Vector2(PLANT_TAP.x, tall + 30.0)))
+
+
 ## Play: the garlic hops off its stump and walks out of the light, into the night.
 func _set_out() -> void:
 	if not _is_in_camp or _hop_left > 0.0:
@@ -525,6 +550,7 @@ func _build_world() -> void:
 	world.add_child(_spot_view.circles)
 	world.add_child(_spot_view)
 	world.add_child(_camp)
+	world.add_child(_plant_view)
 	world.add_child(_dungeon_view)
 	world.add_child(_room_view)
 	world.add_child(_eat_show)
@@ -634,6 +660,7 @@ func _move_horde(delta: float) -> void:
 	_dungeon_view.show_dungeon(_hero.place, delta)
 	_room_view.show_room(delta)
 	_camp.show_camp(_hero.place, _camera.half_width(), delta)
+	_show_plant(delta)
 	_power_line.show_power(_spots.power, _spots.power_left)
 	_shine_fire()
 	_flock_warning.follow(_hero.foot())
@@ -1250,7 +1277,7 @@ func _bite(number: int) -> void:
 
 func _earn(gold: int) -> void:
 	if gold > 0 and _health.left > 0:
-		_level_up.build.gold += roundi(gold * _level_up.build.boost(&"gold"))
+		_level_up.build.earn(gold)
 		_sounds.play(&"coin", randf_range(0.97, 1.06))
 
 
@@ -1294,8 +1321,7 @@ func _look_for_chest() -> void:
 	if evolved != null:
 		upgrades.push_front(evolved)
 		_chest_show.evolving.connect(func() -> void: _evolution_show.begin(build.weapon(evolved.id)), CONNECT_ONE_SHOT)
-	gold = roundi(gold * build.boost(&"gold"))
-	build.gold += gold
+	gold = build.earn(gold)
 	_level_up.stand_still()
 	_chest_show.begin(chest.items, upgrades, gold, chest.is_golden)
 
@@ -1524,7 +1550,6 @@ func _start_over() -> void:
 	_use_visitors()
 	_finds = Finds.new(randi())
 	_find_view.use(_finds)
-	_health = Health.new()
 	_level_healed = 1
 	_map.begin(randi())  # every night another world
 	_use_spots()
@@ -1532,6 +1557,7 @@ func _start_over() -> void:
 	_breakables = Breakables.new(_map, EnemyKind.load_all())
 	_hero.start_over()
 	_camp.build_up(_hero.place)
+	_plant_view.start = _hero.place
 	_is_in_camp = false
 	_set_out_left = 0.0
 	_camera_shift = Vector3.ZERO
@@ -1556,6 +1582,16 @@ func _start_over() -> void:
 	_sparkles.stop()
 	_bomb = null
 	_level_up.start_over(Build.new(randi()))
+	_use_plant()
+
+
+## What the garlic plant gives, for the night that begins next.
+func _use_plant() -> void:
+	var gifts := Plant.gifts()
+	_health = Health.new(Health.START + int(gifts.get(&"health", 0.0)))
+	_level_heal = Health.LEVEL_HEAL + int(gifts.get(&"level_heal", 0.0))
+	_level_up.build.lasting = gifts
+	_use_build()
 
 
 ## Starts the horde again from out of sight, so every size begins the same way.

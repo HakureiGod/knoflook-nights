@@ -16,7 +16,8 @@ static var met: Array[StringName] = []  # their looks
 static var hints: Array[StringName] = []
 static var best: Night = null
 static var is_new: bool = true  # nobody has played here for a whole minute yet
-static var gold: int = 0  # of all nights; nothing to spend it on yet
+static var gold: int = 0  # of all nights, without what the plant has cost
+static var grown: Dictionary[StringName, int] = {}  # upgrades of the garlic plant, with what you paid for each
 
 
 static func _static_init() -> void:
@@ -28,11 +29,13 @@ static func load_all() -> void:
 	hints.clear()
 	best = null
 	gold = 0
+	grown.clear()
 	is_new = true
 	var saved := _read()
 	_read_names(saved.get_value("people", "met", []), met)
 	_read_names(saved.get_value("hints", "had", []), hints)
 	gold = maxi(0, int(saved.get_value("nights", "gold", 0)))
+	_read_plant(saved.get_value("plant", "grown", {}))
 	var purse := int(saved.get_value("nights", "purse", 0))
 	var night: Variant = saved.get_value("nights", "best", {})  # a save without one is fine
 	if night is Dictionary and not night.is_empty():
@@ -63,6 +66,19 @@ static func add_gold(found: int) -> void:
 	var saved := _read()
 	saved.set_value("nights", "gold", gold)
 	saved.set_value("nights", "purse", 0)
+	_write(saved)
+
+
+## What you have of the garlic plant, and the gold that is left: always together, so neither gets lost.
+static func keep_plant(upgrades: Dictionary[StringName, int], gold_left: int) -> void:
+	grown = upgrades
+	gold = gold_left
+	var saved := _read()
+	saved.set_value("nights", "gold", gold)
+	var paid: Dictionary = {}
+	for id: StringName in grown:
+		paid[String(id)] = grown[id]
+	saved.set_value("plant", "grown", paid)
 	_write(saved)
 
 
@@ -102,6 +118,22 @@ static func _read_names(saved: Variant, names: Array[StringName]) -> void:
 	if saved is Array:
 		for one: Variant in saved:
 			names.append(StringName(str(one)))
+
+
+## An upgrade that is no longer in the game gives its gold back.
+static func _read_plant(saved: Variant) -> void:
+	if not saved is Dictionary:
+		return
+	var known := Plant.ids()
+	var has_changed := false
+	for id: Variant in saved:
+		if StringName(str(id)) in known:
+			grown[StringName(str(id))] = int(saved[id])
+		else:
+			gold += int(saved[id])
+			has_changed = true
+	if has_changed:
+		keep_plant(grown, gold)  # so it does that only once
 
 
 static func _as_text(names: Array[StringName]) -> Array:

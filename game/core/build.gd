@@ -34,6 +34,8 @@ var gold: int = 0  ## found this night
 
 var deals: Array[Deal] = []  ## made with the stranger this night
 
+var lasting: Dictionary = {}  ## what the garlic plant gives, every night: what to which part
+
 var _lent: StringName = &""  # what a shrine boosts for a while
 var _lent_part: float = 0.0
 var _levels: Dictionary = {START_WEAPON: 1}  # id to level, for weapons and charms
@@ -42,6 +44,7 @@ var _charms: Array = []
 var _treasures: Array = []  # only found in special places; they take no slot and have one level
 var _extra: Dictionary = {}
 var _boosts: Dictionary = {}
+var _gold_rest: float = 0.0
 var _luck := RandomNumberGenerator.new()
 
 
@@ -76,7 +79,17 @@ func level_of(id: StringName) -> int:
 ## 1 is normal, 1.3 is 30% more.
 func boost(what: StringName) -> float:
 	var lent := 1.0 + _lent_part if what == _lent else 1.0
-	return maxf(LEAST_BOOST, 1.0 + _boosts.get(what, 0.0)) * lent
+	return maxf(LEAST_BOOST, 1.0 + _boosts.get(what, 0.0) + lasting.get(what, 0.0)) * lent
+
+
+## Adds gold that was found, with its boost, and returns how much that came to. What is less than one coin counts
+## with the next.
+func earn(found: int) -> int:
+	var exact := found * boost(&"gold") + _gold_rest
+	var whole := floori(exact + 0.0001)
+	_gold_rest = exact - whole
+	gold += whole
+	return whole
 
 
 func weapon(id: StringName) -> WeaponKind:

@@ -5,6 +5,7 @@ extends Control
 
 signal wants_to_play
 signal wants_settings
+signal wants_plant
 signal tests_switched
 
 const MARGIN := 36.0
@@ -16,6 +17,7 @@ const FADE_SECONDS := 0.7
 const DARK_SECONDS := 0.12  # before that, everything the night needs is drawn once
 const DARK := Color(0.169, 0.122, 0.302)  # like the splash of the app
 
+var _plant := Button.new()  # nothing to see: it lies over the plant in the world
 var _purse := Purse.new(44)
 var _title := VBoxContainer.new()
 var _buttons := VBoxContainer.new()
@@ -33,6 +35,12 @@ func _init() -> void:
 	_curtain.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_curtain)
+	_plant.flat = true
+	_plant.focus_mode = Control.FOCUS_NONE
+	for state: String in ["normal", "hover", "pressed"]:
+		_plant.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	_plant.pressed.connect(wants_plant.emit)
+	add_child(_plant)
 	_title.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	_title.add_theme_constant_override("separation", -24)
 	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -73,8 +81,7 @@ func _init() -> void:
 func open(waits_for_sky: bool = false) -> void:
 	show()
 	show_version()
-	_purse.visible = Memory.gold > 0  # a new player has nothing to look at yet
-	_purse.show_gold(Memory.gold)
+	show_gold()
 	_let_tap(not waits_for_sky)
 	_place(1.0 if waits_for_sky else 0.0)
 	_curtain.color.a = 1.0
@@ -94,6 +101,17 @@ func close() -> void:
 	var slide := _new_slide()
 	slide.tween_method(_place, 0.0, 1.0, SLIDE_SECONDS).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	slide.tween_callback(hide)
+
+
+func show_gold() -> void:
+	_purse.visible = Memory.gold > 0  # a new player has nothing to look at yet
+	_purse.show_gold(Memory.gold)
+
+
+## Where the plant is on the screen.
+func place_plant(area: Rect2) -> void:
+	_plant.position = area.position
+	_plant.size = area.size
 
 
 func show_version() -> void:
@@ -122,6 +140,7 @@ func _count_tap() -> void:
 
 
 func _let_tap(may: bool) -> void:
+	_plant.mouse_filter = Control.MOUSE_FILTER_STOP if may else Control.MOUSE_FILTER_IGNORE
 	for button: Button in _buttons.get_children():
 		button.mouse_filter = Control.MOUSE_FILTER_STOP if may else Control.MOUSE_FILTER_IGNORE
 

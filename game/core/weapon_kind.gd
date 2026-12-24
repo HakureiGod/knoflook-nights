@@ -11,6 +11,7 @@ var attack: StringName  ## how it attacks; Arsenal knows which script that is
 var helped_by: Array = []  ## the boosts that make it better, for "Works with" on the cards
 var damage: int = 1
 var damage_spread: int = 0  ## the damage is up to this much lower or higher
+var damage_rest: float = 0.0  ## what rounding took off (or added): so 5% more also counts for a small weapon
 var seconds: float = 1.0  ## from one hit to the next
 var reach: float = 1.0  ## metres
 var splash: float = 0.0  ## metres round the place where something thrown lands
@@ -113,6 +114,7 @@ func at_level(level: int, damage_part: float = 1.0, reach_part: float = 1.0, pac
 		better.count += int(added.get("count", 0))
 		better.seconds += added.get("seconds", 0.0)
 	better.damage = roundi(full_damage * damage_part)
+	better.damage_rest = full_damage * damage_part - better.damage
 	better.reach *= reach_part
 	better.splash *= reach_part
 	better.seconds /= pace_part
