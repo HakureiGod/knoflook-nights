@@ -6,6 +6,7 @@ extends Node3D
 const HIGH := 3  # metres
 const LOW := 0.6  # the wall on our side
 const RUG_TILES := Vector2i(5, 5)  # between its edges
+const BANNER_TOP := 2.85
 const DARK := 0.5
 const STRENGTH := 2.1
 const FLICKER := 0.08
@@ -57,7 +58,7 @@ func use(dungeon: Dungeon) -> void:
 	_nothing.position = Vector3(middle, -0.1, back)
 	_burning.resize(MOST_CANDLES)
 	_burning.fill(1.0)
-	_banners.hang(PackedFloat32Array([middle - 6.0, middle - 2.5, middle + 2.5, middle + 6.0]), back, look.banner)
+	_banners.hang(PackedFloat32Array([middle - 6.0, middle - 2.5, middle + 2.5, middle + 6.0]), BANNER_TOP, back, look.banner)
 	_put_pillars(room, dungeon)
 	_build(room)
 

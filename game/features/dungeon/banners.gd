@@ -5,7 +5,6 @@ extends MeshInstance3D
 const ART := "res://assets/art/dungeon/"
 const SHADER := preload("res://assets/shaders/flag.gdshader")
 const SIZE := Vector2(1.25, 1.95)  # metres
-const TOP := 2.85  # metres above the ground
 const PARTS := Vector2i(6, 14)  # it bends between these
 const ROD := 0.14  # metres; how far the wood sticks out of the wall
 const ROD_PART := 0.16  # of the picture
@@ -23,8 +22,8 @@ func _init(wind: float) -> void:
 	extra_cull_margin = 2.0
 
 
-## middles: the middle of each cloth, along the wall.
-func hang(middles: PackedFloat32Array, wall: float, colour: int) -> void:
+## middles: the middle of each cloth, along the wall. top: metres above the ground.
+func hang(middles: PackedFloat32Array, top: float, wall: float, colour: int) -> void:
 	_cloth.set_shader_parameter("picture", load(ART + "banner_%d.png" % colour))
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -34,13 +33,13 @@ func hang(middles: PackedFloat32Array, wall: float, colour: int) -> void:
 		for row: int in PARTS.y:
 			for column: int in PARTS.x:
 				var piece := Rect2(Vector2(column, row) * part, part)
-				var from := Vector2(left, TOP) + piece.position * Vector2(SIZE.x, -SIZE.y)
-				var to := Vector2(left, TOP) + piece.end * Vector2(SIZE.x, -SIZE.y)
+				var from := Vector2(left, top) + piece.position * Vector2(SIZE.x, -SIZE.y)
+				var to := Vector2(left, top) + piece.end * Vector2(SIZE.x, -SIZE.y)
 				_add(tool, [Vector3(from.x, from.y, wall + ROD), Vector3(to.x, from.y, wall + ROD),
 					Vector3(to.x, to.y, wall + ROD), Vector3(from.x, to.y, wall + ROD)], piece)
 		# The top of the rod, back to the wall.
-		_add(tool, [Vector3(left, TOP, wall), Vector3(left + SIZE.x, TOP, wall),
-			Vector3(left + SIZE.x, TOP, wall + ROD), Vector3(left, TOP, wall + ROD)], Rect2(0.0, 0.06, 1.0, 0.03))
+		_add(tool, [Vector3(left, top, wall), Vector3(left + SIZE.x, top, wall),
+			Vector3(left + SIZE.x, top, wall + ROD), Vector3(left, top, wall + ROD)], Rect2(0.0, 0.06, 1.0, 0.03))
 	mesh = tool.commit()
 
 

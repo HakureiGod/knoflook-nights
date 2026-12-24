@@ -3,7 +3,7 @@ extends RefCounted
 ## The large room inside a dungeon. It lies far away in the same world, so everything that walks and fights works
 ## there just as it does outside. While the hero is in it, the map only knows this room.
 
-const SIZE := Vector2i(18, 20)
+const SIZE := Vector2i(18, 18)
 const FAR_AWAY := Vector2i(1000, 0)  # squares from the building
 const DOOR_WIDE := 2
 const CAMERA_ASIDE := 3.5  # metres that the middle of the picture keeps from the walls

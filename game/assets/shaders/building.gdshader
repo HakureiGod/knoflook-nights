@@ -16,7 +16,8 @@ uniform vec4 candles[8];  // x, z, how brightly it burns
 
 const float REACH = 5.5;  // metres, of a candle
 const vec3 GLOW = vec3(1.0, 0.72, 0.42);
-const float SEE_THROUGH = 21.0;  // round hole in front of the hero, in pixels
+uniform float see_through = 21.0;  // round hole in front of the hero, in pixels
+const float OPEN = 13.0;  // the middle of it, without a pattern
 const float HERO_MIDDLE = 0.6;  // metres above the hero's feet
 const float FLOOR = 0.1;  // metres; what lies this low hides nobody
 
@@ -44,10 +45,12 @@ void fragment() {
 	if (stone.a < 0.5) {
 		discard;
 	}
-	if (place.y > FLOOR && place.z > hero_position.z + 0.3 && mod(floor(FRAGCOORD.x) + floor(FRAGCOORD.y), 2.0) > 0.5) {
+	if (place.y > FLOOR && place.z > hero_position.z + 0.3) {
+		bool checker = mod(floor(FRAGCOORD.x) + floor(FRAGCOORD.y), 2.0) > 0.5;
 		float size = abs(PROJECTION_MATRIX[1][1]) * 0.5 * VIEWPORT_SIZE.y;
 		vec3 hero = (VIEW_MATRIX * vec4(hero_position + vec3(0.0, HERO_MIDDLE, 0.0), 1.0)).xyz;
-		if (distance(on_screen((VIEW_MATRIX * vec4(place, 1.0)).xyz, size), on_screen(hero, size)) < SEE_THROUGH) {
+		float away = distance(on_screen((VIEW_MATRIX * vec4(place, 1.0)).xyz, size), on_screen(hero, size));
+		if (away < OPEN || (checker && away < see_through)) {
 			discard;
 		}
 	}

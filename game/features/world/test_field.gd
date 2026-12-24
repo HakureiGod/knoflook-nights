@@ -556,7 +556,7 @@ func _move_horde(delta: float) -> void:
 	_find_view.show_finds()
 	_visitor_view.show_visitors(delta)
 	_spot_view.show_spots(_hero.foot(), delta)
-	_dungeon_view.show_dungeon()
+	_dungeon_view.show_dungeon(_hero.place, delta)
 	_room_view.show_room(delta)
 	_camp.show_camp(_hero.place, _camera.half_width(), delta)
 	_power_line.show_power(_spots.power, _spots.power_left)

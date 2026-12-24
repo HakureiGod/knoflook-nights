@@ -7,8 +7,11 @@ extends Node3D
 const ART := "res://assets/art/dungeon/"
 const SHADER := preload("res://assets/shaders/building.gdshader")
 const GATE_SHADER := preload("res://assets/shaders/gate.gdshader")
-const FRONT_HIGH := 3  # metres
-const BACK_HIGH := 2
+const BANNER_TOP := 4.7
+const BANNER_ASIDE := 1.95  # metres from the middle
+const HOLE := 21.0  # pixels: how far it opens up round the hero
+const WIDE_HOLE := 62.0  # and when the hero is right behind it, to see who comes
+const BEHIND := 6.0  # metres that it hides behind it
 const TOOTH := 0.5  # metres; the battlements
 const PAVED := 3  # rows before the gate
 const CARPET_LONG := 2
@@ -19,6 +22,7 @@ var _stones := MeshInstance3D.new()
 var _look := ShaderMaterial.new()
 var _gate := MeshInstance3D.new()
 var _bars := ShaderMaterial.new()
+var _hole: float = HOLE
 var _banners := Banners.new(1.0)
 
 
@@ -49,13 +53,17 @@ func use(dungeon: Dungeon) -> void:
 	var middle := dungeon.door().x
 	var front := float(dungeon.area.end.y)
 	_gate.position = Vector3(middle, GATE_HIGH / 2.0, front + 0.02)
-	_banners.hang(PackedFloat32Array([middle - 2.5, middle + 2.5]), front, dungeon.look.banner)
+	_banners.hang(PackedFloat32Array([middle - BANNER_ASIDE, middle + BANNER_ASIDE]), BANNER_TOP, front, dungeon.look.banner)
 
 
 ## Call it once a frame.
-func show_dungeon() -> void:
-	if visible:
-		_bars.set_shader_parameter("risen", _dungeon.gate)
+func show_dungeon(hero: Vector2, delta: float) -> void:
+	if not visible:
+		return
+	_bars.set_shader_parameter("risen", _dungeon.gate)
+	var hidden := Rect2(_dungeon.area).grow_individual(1.0, BEHIND, 1.0, 0.0)
+	_hole = lerpf(_hole, WIDE_HOLE if hidden.has_point(hero) else HOLE, 1.0 - exp(-delta * 8.0))
+	_look.set_shader_parameter("see_through", _hole)
 
 
 func _build(area: Rect2i) -> void:
@@ -68,23 +76,21 @@ func _build(area: Rect2i) -> void:
 	for column: int in range(area.position.x, area.end.x):
 		var x := float(column)
 		for row: int in range(area.position.y, area.end.y - 1):
-			stone.flat(x, float(row), BACK_HIGH, StoneMesh.TOP, StoneMesh.TOP_LIGHT)
-		for high: int in FRONT_HIGH:
+			stone.flat(x, float(row), Dungeon.HIGH, StoneMesh.TOP, StoneMesh.TOP_LIGHT)
+		for high: int in Dungeon.HIGH:
 			if (column == gate or column == gate + 1) and high < 2:
 				stone.face(x, front, high, 1.0, StoneMesh.ARCH + Vector2((column - gate) * 16.0, (1 - high) * 16.0),
 					StoneMesh.FRONT_LIGHT)
 			else:
 				stone.face(x, front, high, 1.0, StoneMesh.WALL if high == 0 else StoneMesh.HIGH_WALL, StoneMesh.FRONT_LIGHT)
-		stone.face(x, front - 1.0, BACK_HIGH, FRONT_HIGH - BACK_HIGH, StoneMesh.HIGH_WALL, StoneMesh.SIDE_LIGHT)
 		var is_tooth := (column - area.position.x) % 3 != 1 if column < gate + 1 else (area.end.x - 1 - column) % 3 != 1
-		var top := float(FRONT_HIGH)
+		var top := float(Dungeon.HIGH)
 		if is_tooth:
-			stone.face(x, front, FRONT_HIGH, TOOTH, StoneMesh.HIGH_WALL, StoneMesh.FRONT_LIGHT)
+			stone.face(x, front, Dungeon.HIGH, TOOTH, StoneMesh.HIGH_WALL, StoneMesh.FRONT_LIGHT)
 			top += TOOTH
 		stone.flat(x, front - 1.0, top, StoneMesh.TOP, StoneMesh.TOP_LIGHT)
 	for row: int in range(area.position.y, area.end.y):
-		var most := FRONT_HIGH if row == area.end.y - 1 else BACK_HIGH
-		for high: int in most:
+		for high: int in Dungeon.HIGH:
 			for x: float in [left, right]:
 				stone.side(x, float(row), high, 1.0, StoneMesh.HIGH_WALL if high > 0 else StoneMesh.WALL)
 	# The pavement gets ragged where the grass begins.
@@ -99,4 +105,4 @@ func _build(area: Rect2i) -> void:
 			elif from_gate < 2.0 or luck.randf() > 0.2 + row * 0.25:
 				stone.flat(float(column), front + row, StoneMesh.CARPET_HIGH, StoneMesh.FLOOR, StoneMesh.TOP_LIGHT)
 	_stones.mesh = stone.finish()
-	_stones.custom_aabb = AABB(Vector3(left, 0.0, back), Vector3(right - left, 5.0, front + PAVED - back)).grow(2.0)
+	_stones.custom_aabb = AABB(Vector3(left, 0.0, back), Vector3(right - left, Dungeon.HIGH + 1.0, front + PAVED - back)).grow(2.0)

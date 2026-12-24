@@ -8,7 +8,8 @@ signal gate_moved(opens: bool)
 
 const CANDLE := &"candle"  # the kind of enemy they are
 const FILE := "res://data/dungeon.json"
-const SIZE := Vector2i(8, 4)  # squares that nobody can walk through
+const SIZE := Vector2i(6, 6)  # squares that nobody can walk through
+const HIGH := 6  # metres: a cube
 const YARD := 6  # squares before the door without trees, so you can see it
 const SIDE := 1  # and beside and behind it
 const TRIES := 2  # places a tick, so looking never holds up the game
