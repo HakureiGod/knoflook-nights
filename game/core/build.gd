@@ -15,6 +15,7 @@ const MOST_CHARM_LEVEL := 3
 const FIRST_LEVEL := 6.0
 const MORE_PER_LEVEL := 3.0
 const EVER_MORE := 0.5
+const LEAST_BOOST := 0.3  # however bad the deals
 const START_WEAPON := &"garlic_cloud"
 
 class Card:
@@ -30,6 +31,8 @@ class Card:
 var level: int = 1
 var gathered: float = 0.0  ## cloves since the last level
 var gold: int = 0  ## found this night
+
+var deals: Array[Deal] = []  ## made with the stranger this night
 
 var _levels: Dictionary = {START_WEAPON: 1}  # id to level, for weapons and charms
 var _weapons: Array[WeaponKind] = WeaponKind.load_all()
@@ -68,7 +71,7 @@ func level_of(id: StringName) -> int:
 
 ## 1 is normal, 1.3 is 30% more.
 func boost(what: StringName) -> float:
-	return 1.0 + _boosts.get(what, 0.0)
+	return maxf(LEAST_BOOST, 1.0 + _boosts.get(what, 0.0))
 
 
 func weapon(id: StringName) -> WeaponKind:
@@ -116,6 +119,13 @@ func choose(id: StringName) -> void:
 			_boosts[what] = _boosts.get(what, 0.0) + charm.part
 	if id != StringName(_extra.id):
 		_levels[id] = level_of(id) + 1
+
+
+## Its health is for whoever keeps the hero's health.
+func make_deal(deal: Deal) -> void:
+	deals.append(deal)
+	for what: StringName in deal.boosts:
+		_boosts[what] = _boosts.get(what, 0.0) + deal.boosts[what]
 
 
 ## Improves what the hero carries this many times, by luck, and returns what that was. Fewer when nothing

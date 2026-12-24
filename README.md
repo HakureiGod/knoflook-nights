@@ -5,7 +5,7 @@ with one thumb, made with Godot 4.8.
 
 Status: **Milestone 0 (crowd and look) is done**: 600 slimes at 60 fps on an Adreno 650 phone, and the
 camera with perspective was chosen. **Milestone 1 (the core) is done** too, and
-Milestone 2 (one full night) is being balanced. Now: Milestone 2b (visitors), step 2 of 5.
+Milestone 2 (one full night) is being balanced. Now: Milestone 2b (visitors), step 3 of 5.
 
 ## Testing on a phone
 

@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "deals": [
+    {"id": "blood", "gift": "50% more damage", "price": "40% less health", "icon": "icons/whetstone", "boosts": {"damage": 0.5}, "health": -0.4},
+    {"id": "wind", "gift": "Walk 30% faster", "price": "20% less reach", "icon": "icons/lamp_wick", "boosts": {"walking": 0.3, "reach": -0.2}},
+    {"id": "greed", "gift": "Twice the gold", "price": "Hits hurt 40% more", "icon": "chests/coin", "boosts": {"gold": 1.0, "harm": 0.4}},
+    {"id": "harvest", "gift": "Cloves count for 50% more", "price": "Walk 12% slower", "icon": "icons/herb_pouch", "boosts": {"cloves": 0.5, "walking": -0.12}},
+    {"id": "frenzy", "gift": "Attack 40% faster", "price": "Hits hurt 50% more", "icon": "icons/hot_coals", "boosts": {"pace": 0.4, "harm": 0.5}},
+    {"id": "giant", "gift": "40% more reach", "price": "Attack 15% slower", "icon": "icons/olive_oil", "boosts": {"reach": 0.4, "pace": -0.15}}
+  ]
+}

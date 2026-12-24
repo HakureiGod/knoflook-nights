@@ -3,6 +3,8 @@
   "stay": 60,
   "hurry": 15,
   "away": [26, 34],
+  "journey": [45, 55],
+  "journey_time": 75,
   "moments": [
     {"from": 120, "to": 210, "chance": 1.0},
     {"from": 330, "to": 420, "chance": 1.0},
@@ -10,7 +12,7 @@
   ],
   "visitors": [
     {"id": "merchant", "looks": ["merchant_cap", "merchant_skull"], "does": "shop"},
-    {"id": "stranger", "looks": ["stranger"], "does": "gift", "gift": 25},
-    {"id": "worker", "looks": ["worker"], "does": "gift", "gift": 25}
+    {"id": "stranger", "looks": ["stranger"], "does": "deal"},
+    {"id": "worker", "looks": ["worker"], "does": "follow"}
   ]
 }

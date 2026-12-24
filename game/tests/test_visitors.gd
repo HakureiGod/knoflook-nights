@@ -69,18 +69,19 @@ func test_they_come_wait_and_go() -> void:
 	check(visitors.guest == null, "gone after a minute")
 
 
-func test_meeting_once_and_everyone_gets_a_turn() -> void:
+func test_everyone_gets_a_turn() -> void:
 	var map := _greenwood(3)
 	var visitors := Visitors.new(4)
 	var met: Array[StringName] = []
 	visitors.was_met.connect(func(guest: Visitors.Guest) -> void: met.append(guest.kind.id))
 	for number: int in visitors.kinds.size():
 		visitors.invite(Vector2(map.start), map)
-		for tick: int in 120:
-			if visitors.guest != null:
-				visitors.tick(0.0, visitors.guest.place, map, true)
-				if tick == 30 and visitors.guest != null and visitors.guest.kind.does == &"shop":
-					visitors.say_goodbye()
+		for tick: int in 20:
+			visitors.tick(0.0, visitors.guest.place, map, true)
+		visitors.say_goodbye()
+		check(visitors.pointed_at() == Vector2.INF, "no arrow any more")
+		for tick: int in 90:
+			visitors.tick(0.0, Vector2(map.start), map, true)
 		check(visitors.guest == null, "gone after saying goodbye")
 	met.sort()
 	check_equal(met.size(), visitors.kinds.size(), "each met once")

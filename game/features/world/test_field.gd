@@ -3,6 +3,11 @@ extends Control
 ## The test field: a patch of Greenwood to walk round in, with a horde of slimes to fight and to see
 ## how many the phone can handle.
 
+const THANKS_ITEMS := 3  # in the chest of the one you brought to safety
+const THANKS_COINS := 5
+const THANKS_COIN_WORTH := 4
+const THANKS_PLACE := Vector2(-1.5, 0.8)  # from the fire
+const DEAL_ICON := 44.0
 const GOLD_TO_TRY := 60  # the test button for visitors gives this with a merchant
 const PLACE := "res://data/places/greenwood.json"
 const WAVES := "res://data/waves/greenwood.json"
@@ -18,7 +23,6 @@ const LAST_CHEST := 5
 const FALLS_APART := 1.3  # seconds, before the sun comes up over a beaten Nightmare
 const RED_SUN := Color("ff5a3a")
 const GOLDEN_SUN := Color("ffd98a")
-const GIFT_COINS := 5
 const ANVIL_REACH := 1.5  # metres
 const ANVIL_NEAR := 4.0
 const HIT_PUSH := 0.9
@@ -83,6 +87,8 @@ var _chest_view := ChestView.new()
 var _visitors := Visitors.new()
 var _visitor_view := VisitorView.new()
 var _shop_screen := ShopScreen.new(_sounds)
+var _deal_offer := DealOffer.new()
+var _deals_made := HBoxContainer.new()  # their pictures, under the gold
 var _visitors_called: int = 0  # with the test button
 var _things_bought: int = 0
 var _pointers := Pointers.new(_camera)
@@ -154,6 +160,11 @@ func _ready() -> void:
 	_anvil_hint.add_sibling(_boss_bar)
 	add_child(_fusion_offer)
 	add_child(_shop_screen)
+	add_child(_deal_offer)
+	_deal_offer.accepted.connect(_make_deal)
+	_deal_offer.declined.connect(_level_up.go_on)
+	_deals_made.alignment = BoxContainer.ALIGNMENT_END
+	_gold.get_parent().add_sibling(_deals_made)
 	_shop_screen.bought.connect(_hand_over)
 	_shop_screen.left.connect(_leave_shop)
 	add_child(_fusion_show)
@@ -332,7 +343,7 @@ func _touch_hero() -> void:
 	var roots := _boss.tick(_horde, _hero.place) if _boss != null else 0  # also while nothing can hurt
 	if _waves == null or _health.is_safe() or _level_up.is_busy():
 		return
-	if not _health.hurt(maxi(roots, _horde.touch_damage(_hero.place))):
+	if not _health.hurt(roundi(maxi(roots, _horde.touch_damage(_hero.place)) * _level_up.build.boost(&"harm"))):
 		return
 	_horde.push_back(_hero.place, HIT_PUSH_REACH, HIT_PUSH)
 	_hero.blink(Health.SAFE_SECONDS)
@@ -488,8 +499,8 @@ func _point() -> void:
 		_horde_view.colour_fog(_anger)
 		_horde_view.boss_height = (_boss as Nightmare).height if _boss is Nightmare else 0.0
 	_pointers.follow(_hero.foot(), wanted, feared)
-	var guest := _visitors.guest
-	_pointers.follow_friends(PackedVector2Array([guest.place] if guest != null else []), _visitors.is_in_a_hurry())
+	var friend := _visitors.pointed_at()
+	_pointers.follow_friends(PackedVector2Array([friend] if friend != Vector2.INF else []), _visitors.is_in_a_hurry())
 
 
 func _gather(worth: int) -> void:
@@ -525,12 +536,19 @@ func _use_visitors() -> void:
 		_sounds.buzz(25)
 		if guest.kind.does == &"shop":
 			_open_shop(guest)
-			return
-		# Until they have more to offer, the others give some gold for finding them.
-		for spot: Vector2 in Breakables.places_round(guest.place, GIFT_COINS):
-			_coins.drop(spot, ceili(float(guest.kind.gift) / GIFT_COINS), _hero.place))
+		elif guest.kind.does == &"deal":
+			_offer_deal(guest))
+	_visitors.arrived.connect(func(guest: Visitors.Guest) -> void:
+		_sounds.play(&"power")
+		_sounds.buzz(40)
+		_visitor_view.puff(guest.place)
+		_chests.drop(_map.nearest_walkable(guest.goal + THANKS_PLACE), THANKS_ITEMS)
+		for spot: Vector2 in Breakables.places_round(guest.goal, THANKS_COINS):
+			_coins.drop(spot, THANKS_COIN_WORTH, _hero.place))
 	_visitors.went.connect(func(guest: Visitors.Guest) -> void:
 		_visitor_view.puff(guest.place)
+		if guest.goal != Vector2.INF:
+			_visitor_view.puff(guest.goal)
 		_sounds.play(&"poof"))
 
 
@@ -562,10 +580,29 @@ func _hand_over(good: Shop.Good) -> void:
 			_use_build()
 			_sounds.play(&"power")
 		&"most_health":
-			_health.most += good.amount
-			_health.heal(good.amount)
+			_health.change_most(good.amount)
 		_:
 			push_error("The shop sells '%s', but nobody knows what that does" % good.does)
+
+
+func _offer_deal(guest: Visitors.Guest) -> void:
+	if guest.deal == null:
+		guest.deal = Deal.pick(_level_up.build, randi())
+	if guest.deal == null:  # every deal is made
+		_visitors.say_goodbye()
+		return
+	_level_up.stand_still()
+	_deal_offer.begin(guest.deal, guest.look)
+
+
+func _make_deal(deal: Deal) -> void:
+	_level_up.build.make_deal(deal)
+	_health.change_most(roundi(_health.most * deal.health))
+	_use_build()
+	_deals_made.add_child(ShopScreen.make_picture(deal.icon, Vector2.ONE * DEAL_ICON))
+	_sounds.play(&"power")
+	_visitors.say_goodbye()
+	_level_up.go_on()
 
 
 func _leave_shop() -> void:
@@ -589,7 +626,7 @@ func _bite(number: int) -> void:
 
 func _earn(gold: int) -> void:
 	if gold > 0 and _health.left > 0:
-		_level_up.build.gold += gold
+		_level_up.build.gold += roundi(gold * _level_up.build.boost(&"gold"))
 		_sounds.play(&"coin", randf_range(0.97, 1.06))
 
 
@@ -627,6 +664,7 @@ func _look_for_chest() -> void:
 	if evolved != null:
 		upgrades.push_front(evolved)
 		_chest_show.evolving.connect(func() -> void: _evolution_show.begin(build.weapon(evolved.id)), CONNECT_ONE_SHOT)
+	gold = roundi(gold * build.boost(&"gold"))
 	build.gold += gold
 	_level_up.stand_still()
 	_chest_show.begin(chest.items, upgrades, gold)
@@ -802,6 +840,9 @@ func _start_over() -> void:
 	_may_evolve_all = false
 	_fusion_offer.stop()
 	_shop_screen.stop()
+	_deal_offer.stop()
+	for old: Node in _deals_made.get_children():
+		old.queue_free()
 	_fusion_show.stop()
 	_chests = Chests.new(randi())
 	_chest_view.use(_chests)

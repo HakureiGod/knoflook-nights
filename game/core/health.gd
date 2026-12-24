@@ -45,6 +45,12 @@ func heal(more: int) -> void:
 		left = mini(most, left + more)
 
 
+## More: the extra comes filled. Less: only what no longer fits is lost.
+func change_most(more: int) -> void:
+	most = maxi(1, most + more)
+	left = mini(most, left + maxi(0, more)) if left > 0 else 0
+
+
 ## Gives back this part of what was lost.
 func recover(part: float) -> void:
 	heal(ceili((most - left) * part))

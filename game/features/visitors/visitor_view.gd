@@ -14,6 +14,10 @@ const PUFFS := 9
 const PUFF_SECONDS := 0.5
 const PUFF_REACH := 0.95  # metres
 const PUFF_SIZES: Array[int] = [7, 5, 3]  # pixels; they get smaller
+const FIRES := 3  # pictures
+const FIRE_PICTURES_PER_SECOND := 7.0
+const STEP_HEIGHT := 0.16  # metres
+const STEP_LENGTH := 0.8
 const SMOKE := Color("e4e8f4")
 const SMOKE_EDGE := Color("9aa4c4")
 
@@ -26,11 +30,17 @@ func _init() -> void:
 	for kind: Visitors.Kind in Visitors.new().kinds:
 		for look: StringName in kind.looks:
 			pictures[look] = Outline.around(load(ART + look + ".png"), Color.WHITE)
-	for balloon: StringName in [&"balloon_new", &"balloon_met", &"balloon_shop"]:
+			if kind.does == &"follow":
+				var turned: Image = load(ART + look + ".png").get_image()
+				turned.flip_x()
+				pictures[_right(look)] = Outline.around(ImageTexture.create_from_image(turned), Color.WHITE)
+	for number: int in FIRES:
+		pictures[StringName("fire_%d" % number)] = load(ART + "fire_%d.png" % number)
+	for balloon: StringName in [&"balloon_new", &"balloon_met", &"balloon_shop", &"balloon_deal", &"balloon_fire"]:
 		pictures[balloon] = load(ART + balloon + ".png")
 	for size: int in PUFF_SIZES:
 		pictures[_puff_name(size)] = ImageTexture.create_from_image(_smoke(size))
-	super(SpriteSheet.new(pictures), 2 + PUFFS * 2)
+	super(SpriteSheet.new(pictures), 3 + PUFFS * 2)
 	let_glow(1.0)
 	bring_forward(IN_FRONT)
 
@@ -55,10 +65,13 @@ func show_visitors(delta: float) -> void:
 		if hop >= 1.0:
 			height = absf(sin(guest.age * SWAYS_PER_SECOND * TAU)) * SWAY
 			var bob := sin(guest.age * SWAYS_PER_SECOND * TAU) * BALLOON_BOB
-			var balloon := &"balloon_met" if guest.is_met else &"balloon_new"
-			add(&"balloon_shop" if guest.kind.does == &"shop" else balloon,
-				Vector3(guest.place.x, BALLOON_ABOVE + bob, guest.place.y))
-		add(guest.look, Vector3(guest.place.x, height, guest.place.y))
+			if guest.is_following:
+				height = absf(sin(guest.walked / STEP_LENGTH * PI)) * STEP_HEIGHT
+			add(_balloon(guest), Vector3(guest.place.x, BALLOON_ABOVE + bob, guest.place.y))
+		add(_right(guest.look) if guest.looks_right else guest.look, Vector3(guest.place.x, height, guest.place.y))
+		if guest.goal != Vector2.INF:
+			var fire := int(guest.age * FIRE_PICTURES_PER_SECOND) % FIRES
+			add(StringName("fire_%d" % fire), Vector3(guest.goal.x, 0.0, guest.goal.y))
 	for one: Dictionary in _puffs:
 		one.age += delta
 		var part: float = minf(one.age / PUFF_SECONDS, 1.0)
@@ -67,6 +80,23 @@ func show_visitors(delta: float) -> void:
 			var way := Vector2.from_angle(TAU * number / PUFFS) * PUFF_REACH * (1.0 - (1.0 - part) * (1.0 - part))
 			add(_puff_name(size), Vector3(one.place.x + way.x, 0.45 + 0.3 * (number % 3) + 0.3 * part, one.place.y + way.y * 0.6))
 	_puffs = _puffs.filter(func(one: Dictionary) -> bool: return one.age < PUFF_SECONDS)
+
+
+static func _balloon(guest: Visitors.Guest) -> StringName:
+	if guest.is_done:
+		return &"balloon_met"
+	if guest.is_following:
+		return &"balloon_fire"
+	match guest.kind.does:
+		&"shop":
+			return &"balloon_shop"
+		&"deal":
+			return &"balloon_deal"
+	return &"balloon_new"
+
+
+static func _right(look: StringName) -> StringName:
+	return StringName(look + "_right")
 
 
 static func _smoke(size: int) -> Image:

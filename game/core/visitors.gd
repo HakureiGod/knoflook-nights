@@ -6,18 +6,26 @@ extends RefCounted
 signal came(guest: Guest)
 signal was_met(guest: Guest)
 signal went(guest: Guest)
+signal arrived(guest: Guest)  ## the one who followed is safe
 
 const FILE := "res://data/visitors.json"
 const MEET := 1.7  # metres
 const LANDED := 0.35  # seconds; they first hop out
 const GOODBYE := 2.5  # seconds between meeting and going
-const WALKED_AWAY := 3.0  # metres; after that a merchant opens the shop again
+const CRUMB := 0.1  # metres between two places the follower remembers
+const FOLLOW_SPEED := 3.8  # metres per second; the hero is a little faster
+const BEHIND := 1.3  # metres; closer they don't come
+const LOST := 9.0  # metres; further away they stop and wait
+const SAFE_NEAR := 4.0  # metres from the fire
+const SEAT := Vector2(1.2, 0.2)  # beside the fire
+const REST := 12.0  # seconds they stay at the fire
+const WALKED_AWAY := 3.0  # metres; after that some want to talk again
 
 class Kind:
 	var id: StringName
 	var looks: Array[StringName] = []  ## pictures; one is picked every time
-	var does: StringName  ## gift: gives something and goes. shop: stays, and sells every time you come
-	var gift: int = 0  ## gold, for finding them
+	## shop: sells every time you come. deal: offers one, until you take it. follow: comes along to a fire.
+	var does: StringName
 
 class Guest:
 	var kind: Kind
@@ -27,10 +35,21 @@ class Guest:
 	var left: float = 0.0  ## seconds until they go
 	var is_met: bool = false
 	var is_near: bool = false  ## the hero hasn't walked away yet since the last talk
+	var is_done: bool = false  ## there is nothing more to talk about
 	var shop: Shop  ## only a merchant has one, from the first visit on
+	var deal: Deal  ## only the stranger has one, from the first talk on
+	var goal := Vector2.INF  ## the fire a follower wants to go to
+	var is_following: bool = false
+	var looks_right: bool = false
+	var walked: float = 0.0  ## metres
+	var _crumbs := PackedVector2Array()  # where the hero walked, so a follower never ends up behind a pond
 
 	func may_talk() -> bool:
-		return not is_near and (not is_met or kind.does == &"shop")
+		return not is_near and not is_done and not is_following
+
+	## Whether they were on their way with the hero, and are waiting now.
+	func is_lost() -> bool:
+		return kind.does == &"follow" and is_met and not is_done and not is_following
 
 var guest: Guest  ## who is there now, or null
 var kinds: Array[Kind] = []
@@ -39,6 +58,8 @@ var moments: Array[float] = []  ## the seconds at which someone comes tonight
 var _stay: float
 var _hurry: float
 var _away: Vector2
+var _journey: Vector2
+var _journey_time: float
 var _still_to_come: Array[Kind] = []
 var _luck := RandomNumberGenerator.new()
 
@@ -49,10 +70,11 @@ func _init(luck_seed: int = 1) -> void:
 	_stay = data.stay
 	_hurry = data.hurry
 	_away = Vector2(data.away[0], data.away[1])
+	_journey = Vector2(data.journey[0], data.journey[1])
+	_journey_time = data.journey_time
 	for entry: Dictionary in data.visitors:
 		var kind := Kind.new()
 		kind.id = StringName(entry.id)
-		kind.gift = int(entry.get("gift", 0))
 		kind.does = StringName(entry.does)
 		for look: String in entry.looks:
 			kind.looks.append(StringName(look))
@@ -76,18 +98,70 @@ func tick(seconds: float, hero: Vector2, map: EndlessMap, may_come: bool, may_ta
 	if away > WALKED_AWAY:
 		guest.is_near = false
 	if may_talk and guest.may_talk() and guest.age >= LANDED and away < MEET:
-		if guest.kind.does != &"shop":
-			guest.left = GOODBYE
+		var talked_to := guest
 		guest.is_near = true
+		if guest.kind.does == &"follow":
+			_take_along(hero, map)
 		guest.is_met = true
-		was_met.emit(guest)
+		was_met.emit(talked_to)
+		return
+	if guest.is_following:
+		_follow(hero)
+	elif guest.is_done and guest.kind.does == &"follow":
+		_go_to(guest.goal + SEAT, map)
 	if guest.left <= 0.0:
 		send_away()
+
+
+func _take_along(hero: Vector2, map: EndlessMap) -> void:
+	if not guest.is_met:
+		guest.goal = map.open_place(guest.place, _journey.x, _journey.y, _luck)
+		guest.left = _journey_time
+	guest.is_following = true
+	guest._crumbs = PackedVector2Array([hero])
+
+
+## Walks exactly where the hero walked.
+func _follow(hero: Vector2) -> void:
+	if guest.place.distance_to(guest.goal) < SAFE_NEAR:
+		guest.is_following = false
+		guest.is_done = true
+		guest.left = REST
+		arrived.emit(guest)
+		return
+	if guest._crumbs[-1].distance_to(hero) >= CRUMB:
+		guest._crumbs.append(hero)
+	var away := guest.place.distance_to(hero)
+	if away > LOST:
+		guest.is_following = false
+		return
+	var room := FOLLOW_SPEED * Horde.TICK if away > BEHIND else 0.0
+	while room > 0.0 and not guest._crumbs.is_empty():
+		var next := guest.place.move_toward(guest._crumbs[0], room)
+		room -= guest.place.distance_to(next)
+		_step_to(next)
+		if next != guest._crumbs[0]:
+			break
+		if guest._crumbs.size() == 1:
+			break
+		guest._crumbs.remove_at(0)
+
+
+func _go_to(place: Vector2, map: EndlessMap) -> void:
+	_step_to(map.walk(guest.place, (place - guest.place).limit_length(FOLLOW_SPEED * Horde.TICK)))
+
+
+func _step_to(place: Vector2) -> void:
+	if absf(place.x - guest.place.x) > 0.01:
+		guest.looks_right = place.x > guest.place.x
+	guest.walked += guest.place.distance_to(place)
+	guest.place = place
 
 
 ## They have nothing more to do here.
 func say_goodbye() -> void:
 	if guest != null:
+		guest.is_done = true
 		guest.left = minf(guest.left, GOODBYE)
 
 
@@ -118,6 +192,13 @@ func send_away() -> void:
 	went.emit(gone)
 
 
-## Whether they are about to go, and nobody has come to see them.
+## Where the arrow points: to the visitor, or to the fire while they follow you. INF: nowhere.
+func pointed_at() -> Vector2:
+	if guest == null or guest.is_done:
+		return Vector2.INF
+	return guest.goal if guest.is_following else guest.place
+
+
+## Whether they are about to go, and there was still something to do.
 func is_in_a_hurry() -> bool:
-	return guest != null and (not guest.is_met or guest.kind.does == &"shop") and guest.left < _hurry
+	return guest != null and not guest.is_done and guest.left < _hurry

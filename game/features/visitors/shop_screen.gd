@@ -35,7 +35,7 @@ func begin(shop: Shop, build: Build, look: StringName) -> void:
 
 func _fill() -> void:
 	_clear()
-	var face := _picture("visitors/" + _look, PORTRAIT)
+	var face := make_picture("visitors/" + _look, PORTRAIT)
 	face.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_list.add_child(face)
 	_add_line("Have a look!", 52, Color.WHITE)
@@ -65,7 +65,7 @@ func _row(good: Shop.Good) -> Button:
 	parts.position = Vector2(24.0, 14.0)
 	parts.size = ROW - Vector2(48.0, 28.0)
 	button.add_child(parts)
-	parts.add_child(_picture(good.icon, Vector2.ONE * ICON))
+	parts.add_child(make_picture(good.icon, Vector2.ONE * ICON))
 	var lines := VBoxContainer.new()
 	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lines.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -102,7 +102,7 @@ func _price_tag(gold: int, colour: Color, font_size: int) -> HBoxContainer:
 	var tag := HBoxContainer.new()
 	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tag.add_theme_constant_override("separation", 10)
-	tag.add_child(_picture("chests/coin", Vector2.ONE * COIN))
+	tag.add_child(make_picture("chests/coin", Vector2.ONE * COIN))
 	var number := LevelCard.make_line(str(gold), font_size, colour)
 	number.autowrap_mode = TextServer.AUTOWRAP_OFF
 	number.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -111,7 +111,7 @@ func _price_tag(gold: int, colour: Color, font_size: int) -> HBoxContainer:
 
 
 ## In square pixels, with its own shape.
-func _picture(path: String, room: Vector2) -> TextureRect:
+static func make_picture(path: String, room: Vector2) -> TextureRect:
 	var picture := TextureRect.new()
 	picture.texture = load(ART + path + ".png")
 	picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
