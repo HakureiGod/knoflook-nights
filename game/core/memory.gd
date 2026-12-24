@@ -2,8 +2,13 @@ class_name Memory
 extends RefCounted
 ## What the game remembers from one night to the next, kept on the phone: who you have met, your best night,
 ## the gold of all nights, and which hints you have had.
+##
+## Every change is first written to a new file, and the last good one stays as a spare. So when the phone stops
+## halfway, nothing is lost.
 
 const FILE := "user://memory.cfg"
+const SPARE := ".spare"
+const NEW := ".new"
 const REAL_NIGHT := 60.0  # seconds; a shorter one doesn't use up the gentle first night
 
 static var file: String = FILE  # tests use another one
@@ -11,7 +16,7 @@ static var met: Array[StringName] = []  # their looks
 static var hints: Array[StringName] = []
 static var best: Night = null
 static var is_new: bool = true  # nobody has played here for a whole minute yet
-static var gold: int = 0  # nothing to spend it on between nights yet
+static var gold: int = 0  # of all nights; nothing to spend it on yet
 
 
 static func _static_init() -> void:
@@ -24,16 +29,25 @@ static func load_all() -> void:
 	best = null
 	gold = 0
 	is_new = true
-	var saved := ConfigFile.new()
-	if saved.load(file) != OK:
-		return
+	var saved := _read()
 	_read_names(saved.get_value("people", "met", []), met)
 	_read_names(saved.get_value("hints", "had", []), hints)
 	gold = maxi(0, int(saved.get_value("nights", "gold", 0)))
+	var purse := int(saved.get_value("nights", "purse", 0))
 	var night: Variant = saved.get_value("nights", "best", {})  # a save without one is fine
 	if night is Dictionary and not night.is_empty():
 		best = Night.from(night)
 	is_new = bool(saved.get_value("nights", "is_new", best == null or best.seconds < REAL_NIGHT))
+	if purse > 0:  # the app was closed in the middle of a night
+		add_gold(purse)
+
+
+## Forgets everything.
+static func wipe() -> void:
+	for path: String in [file, file + SPARE, file + NEW]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
+	load_all()
 
 
 static func remember(look: StringName) -> void:
@@ -43,11 +57,18 @@ static func remember(look: StringName) -> void:
 	_keep("people", "met", _as_text(met))
 
 
+## At the end of a night.
 static func add_gold(found: int) -> void:
-	if found <= 0:
-		return
-	gold += found
-	_keep("nights", "gold", gold)
+	gold += maxi(0, found)
+	var saved := _read()
+	saved.set_value("nights", "gold", gold)
+	saved.set_value("nights", "purse", 0)
+	_write(saved)
+
+
+## What the hero carries in a night that isn't over. When the app is closed halfway, it's added the next time.
+static func keep_purse(found: int) -> void:
+	_keep("nights", "purse", maxi(0, found))
 
 
 ## Keeps the night if it's the best so far, and returns whether it was.
@@ -88,9 +109,39 @@ static func _as_text(names: Array[StringName]) -> Array:
 
 
 static func _keep(section: String, key: String, value: Variant) -> void:
-	var saved := ConfigFile.new()
-	saved.load(file)
+	var saved := _read()
 	saved.set_value(section, key, value)
-	var problem := saved.save(file)
+	_write(saved)
+
+
+## The save, or the spare one when the save is broken. A whole file ends with a mark; saves from before the mark
+## have no spare either.
+static func _read() -> ConfigFile:
+	var found := ConfigFile.new()
+	for path: String in [file, file + SPARE]:
+		var saved := ConfigFile.new()
+		if not FileAccess.file_exists(path) or saved.load(path) != OK:
+			continue
+		if saved.get_value("end", "whole", false):
+			return saved
+		if path == file:
+			found = saved
+	return found
+
+
+static func _write(saved: ConfigFile) -> void:
+	if saved.has_section("end"):
+		saved.erase_section("end")
+	saved.set_value("end", "whole", true)  # always the last line
+	var problem := saved.save(file + NEW)
+	if problem == OK and _is_whole(file):
+		problem = DirAccess.copy_absolute(file, file + SPARE)
+	if problem == OK:
+		problem = DirAccess.rename_absolute(file + NEW, file)
 	if problem != OK:
 		push_warning("The memory wasn't kept: %s" % error_string(problem))
+
+
+static func _is_whole(path: String) -> bool:
+	var saved := ConfigFile.new()
+	return FileAccess.file_exists(path) and saved.load(path) == OK and saved.get_value("end", "whole", false)

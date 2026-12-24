@@ -7,6 +7,7 @@ signal wants_to_play
 signal wants_settings
 signal tests_switched
 
+const MARGIN := 36.0
 const TAPS := 5
 const TAP_SECONDS := 0.6  # at most, between two taps
 const SLIDE_SECONDS := 0.35
@@ -14,6 +15,7 @@ const FADE_SECONDS := 0.7
 const DARK_SECONDS := 0.12  # before that, everything the night needs is drawn once
 const DARK := Color(0.169, 0.122, 0.302)  # like the splash of the app
 
+var _purse := Purse.new(44)
 var _title := VBoxContainer.new()
 var _buttons := VBoxContainer.new()
 var _curtain := ColorRect.new()
@@ -58,12 +60,19 @@ func _init() -> void:
 	_version.custom_minimum_size.y = 80.0
 	_version.pressed.connect(_count_tap)
 	_buttons.add_child(_version)
+	_purse.anchor_left = 1.0
+	_purse.anchor_right = 1.0
+	_purse.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_purse.offset_right = -MARGIN
+	add_child(_purse)
 	hide()
 
 
 func open() -> void:
 	show()
 	show_version()
+	_purse.visible = Memory.gold > 0  # a new player has nothing to look at yet
+	_purse.show_gold(Memory.gold)
 	_let_tap(true)
 	_place(0.0)
 	_curtain.color.a = 1.0
@@ -86,6 +95,7 @@ func show_version() -> void:
 
 ## away: 0 in its place, 1 off the screen.
 func _place(away: float) -> void:
+	_purse.position.y = lerpf(MARGIN, -200.0, away)
 	_title.position.y = lerpf(size.y * 0.13, -360.0, away)
 	_buttons.offset_bottom = lerpf(-size.y * 0.05, 560.0, away)
 	_buttons.offset_top = _buttons.offset_bottom

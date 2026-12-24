@@ -18,8 +18,8 @@ const GUARD_SECONDS := 0.35  # you are still steering: a tap only counts after t
 const TIME_SECONDS := 0.7
 const NUMBER_SECONDS := 0.3
 const BARS_SECONDS := 0.6
-const ICON_SIZE := 64.0
-const CHARM_SIZE := 64.0
+const ICON_SIZE := 58.0
+const CHARM_SIZE := 58.0
 const GREY := Color("9aa7b8")
 
 var sounds: Sounds
@@ -29,6 +29,8 @@ var _count: Tween
 var _open_since: int = 0
 var _is_hurried: bool = false
 var _night: Night
+var _saved_before: int = 0
+var _saved_after: int = 0
 
 @onready var _time: Label = %Time
 @onready var _best_time: Label = %BestTime
@@ -51,6 +53,12 @@ func _exit_tree() -> void:
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and _is_past_guard():
 		hurry()
+
+
+## All the gold you have, before and after this night. Call it before begin().
+func use_gold(before: int, after: int) -> void:
+	_saved_before = before
+	_saved_after = after
 
 
 ## best: the best night before this one, if any. counts: whether this night can become the best.
@@ -124,6 +132,7 @@ func _fill(night: Night, best: Night, counts: bool, build: Build, tally: Tally) 
 	_add_number("Level", night.level, best.level if best != null else -1, 1.1)
 	_add_number("Killed", night.killed, best.killed if best != null else -1, 1.2)
 	_add_number("Gold", night.gold, best.gold if best != null else -1, 1.3)
+	_add_saved(best != null)
 	_fill_weapons(build, tally)
 	Carried.fill(_charms, build.charm_ids().filter(func(id: StringName) -> bool: return id != Finds.GRAVE_CANDLE), build, CHARM_SIZE)
 	_charms.visible = _charms.get_child_count() > 0
@@ -136,6 +145,20 @@ func _add_number(word: String, number: int, best: int, pitch: float) -> void:
 		_add_cell(str(best), 36, GREY, true)
 	_count.tween_method(func(part: float) -> void: cell.text = str(roundi(number * part)), 0.0, 1.0, NUMBER_SECONDS)
 	_count.tween_callback(_play.bind(&"item", pitch))
+
+
+## The last line: all your gold together, which takes in tonight's.
+func _add_saved(has_best: bool) -> void:
+	_add_cell("All gold", 36, LevelCard.GOLD, false)
+	var purse := Purse.new(40)
+	purse.alignment = BoxContainer.ALIGNMENT_END
+	purse.show_gold(_saved_before)
+	_numbers.add_child(purse)
+	if has_best:
+		_add_cell("", 36, GREY, true)
+	if _saved_after > _saved_before:
+		_count.tween_method(func(gold: int) -> void: purse.show_gold(gold), _saved_before, _saved_after, NUMBER_SECONDS)
+		_count.tween_callback(_play.bind(&"coin", 1.0))
 
 
 func _add_cell(text: String, font_size: int, colour: Color, is_number: bool) -> Label:

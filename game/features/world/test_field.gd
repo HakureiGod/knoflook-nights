@@ -3,6 +3,7 @@ extends Control
 ## The test field: a patch of Greenwood to walk round in, with a horde of slimes to fight and to see
 ## how many the phone can handle.
 
+const KEEP_PURSE_EVERY := 60.0  # seconds; also whenever you leave the app
 const FIRE_REACH := 5.5  # metres; its light
 const BURN_TO_TRY := 60  # the test button for spots takes this health with a campfire
 const DEAL_ICON := 44.0
@@ -166,6 +167,7 @@ var _bursts: Bursts
 var _hero_look: int = 0  # the number of the hero's picture in _bursts
 var _killed: int = 0
 var _tally := Tally.new()
+var _purse_kept_at: float = 0.0  # seconds of the night
 var _is_test_night: bool = false  # a test button helped, so it can't be the best night
 var _hints := Hints.new()
 var _hint_view := HintView.new()
@@ -354,6 +356,7 @@ func _notification(what: int) -> void:
 		return
 	match what:
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT:
+			_keep_purse()
 			if _pause_screen.is_counting():
 				_pause_screen.open_again()
 			else:
@@ -597,6 +600,8 @@ func _move_horde(delta: float) -> void:
 			break
 	var moved := Time.get_ticks_usec()
 	_clock.text = _waves.clock_text() if _waves != null else ""
+	if _waves != null and _waves.seconds - _purse_kept_at > KEEP_PURSE_EVERY:
+		_keep_purse()
 	_horde_view.show_horde(_tick_time / Horde.TICK)
 	_clove_view.show_cloves(_tick_time / Horde.TICK)
 	_coin_view.show_cloves(_tick_time / Horde.TICK)
@@ -687,10 +692,21 @@ func _end_night(title: String, wait: float = NightEnd.FALL_SECONDS) -> void:
 	night.killed = _killed
 	night.gold = _level_up.build.gold
 	var counts := _waves != null and not _is_test_night
-	_night_end.begin(night, Memory.best, counts, _level_up.build, _tally, title, wait)
+	var best := Memory.best
+	var saved := Memory.gold
 	if counts:
 		Memory.remember_night(night)
 		Memory.add_gold(night.gold)
+	_night_end.use_gold(saved, Memory.gold)
+	_night_end.begin(night, best, counts, _level_up.build, _tally, title, wait)
+
+
+## So the gold of this night isn't lost when the app is closed halfway.
+func _keep_purse() -> void:
+	if _waves == null or _is_in_camp or _health.left <= 0 or _night_end.is_on():
+		return
+	_purse_kept_at = _waves.seconds
+	Memory.keep_purse(0 if _is_test_night else _level_up.build.gold)
 
 
 ## Whether a show may begin.
@@ -1511,6 +1527,7 @@ func _start_over() -> void:
 	_killed = 0
 	_tally = Tally.new()
 	_is_test_night = false
+	_purse_kept_at = 0.0
 	_hints = Hints.new(Memory.hints)
 	_horde.clear()
 	_cloves.clear()

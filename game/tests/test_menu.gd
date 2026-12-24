@@ -6,15 +6,14 @@ const TRY := "user://test_memory.cfg"
 
 func test_people_are_remembered() -> void:
 	Memory.file = TRY
-	DirAccess.remove_absolute(TRY)
-	Memory.load_all()
+	Memory.wipe()
 	check(Memory.met.is_empty(), "nobody yet")
 	Memory.remember(&"worker")
 	Memory.remember(&"stranger")
 	Memory.remember(&"worker")
 	Memory.load_all()
 	check_equal(Memory.met, [&"worker", &"stranger"] as Array[StringName], "each of them once")
-	DirAccess.remove_absolute(TRY)
+	Memory.wipe()
 	Memory.file = Memory.FILE
 	Memory.load_all()
 

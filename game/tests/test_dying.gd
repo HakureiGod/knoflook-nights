@@ -66,7 +66,7 @@ func test_slimes_really_reach_the_hero() -> void:
 ## Dies and plays again for real, and measures how long that takes.
 func test_from_dying_to_playing_in_under_three_seconds() -> void:
 	Memory.file = "user://test_night.cfg"
-	Memory.load_all()
+	Memory.wipe()
 	var tree := Engine.get_main_loop() as SceneTree
 	var field: TestField = load("res://features/world/test_field.tscn").instantiate()
 	tree.root.add_child(field)
@@ -101,6 +101,6 @@ func test_from_dying_to_playing_in_under_three_seconds() -> void:
 	check(field._waves.seconds < 2.0 and field._horde.count < 5, "a new night")
 	check(field._hero.visible and field._arsenal.visible, "the hero is back")
 	field.free()
-	DirAccess.remove_absolute(Memory.file)
+	Memory.wipe()
 	Memory.file = Memory.FILE
 	Memory.load_all()

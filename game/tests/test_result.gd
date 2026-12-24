@@ -10,7 +10,7 @@ func _night(seconds: float, killed: int = 0) -> Night:
 
 func test_the_best_night_is_kept() -> void:
 	Memory.file = TRY
-	DirAccess.remove_absolute(TRY)
+	Memory.wipe()
 	Memory.remember(&"stranger")  # a save from before there were nights in it
 	Memory.load_all()
 	check(Memory.best == null, "no night yet")
@@ -27,15 +27,62 @@ func test_the_best_night_is_kept() -> void:
 	check_equal(Memory.gold, 42, "the gold of every night together")
 	check_equal(Memory.hints, [Hints.MOVE] as Array[StringName], "and so is the rest")
 	check_equal(Memory.met, [&"stranger", &"worker"] as Array[StringName], "of everything")
-	DirAccess.remove_absolute(TRY)
+	Memory.wipe()
+	Memory.file = Memory.FILE
+	Memory.load_all()
+
+
+func test_a_broken_save_falls_back_on_the_spare() -> void:
+	Memory.file = TRY
+	Memory.wipe()
+	Memory.add_gold(100)
+	Memory.add_gold(50)
+	var text := FileAccess.get_file_as_string(TRY)
+	for length: int in [0, 5, text.length() / 2, text.length() - 12]:  # the phone stopped halfway
+		var broken := FileAccess.open(TRY, FileAccess.WRITE)
+		broken.store_string(text.left(length))
+		broken.close()
+		Memory.load_all()
+		check_equal(Memory.gold, 100, "from one change earlier, with %d letters left" % length)
+	Memory.add_gold(7)
+	Memory.load_all()
+	check_equal(Memory.gold, 107, "and it goes on from there")
+	Memory.wipe()
+	var old := ConfigFile.new()  # from before there was a spare
+	old.set_value("nights", "gold", 33)
+	old.save(TRY)
+	Memory.load_all()
+	check_equal(Memory.gold, 33, "an old save still works")
+	Memory.wipe()
+	Memory.file = Memory.FILE
+	Memory.load_all()
+
+
+func test_gold_of_a_night_that_was_cut_off() -> void:
+	Memory.file = TRY
+	Memory.wipe()
+	Memory.add_gold(10)
+	Memory.keep_purse(25)
+	check_equal(Memory.gold, 10, "the night still goes on")
+	Memory.load_all()  # the app was closed, and opens again
+	check_equal(Memory.gold, 35, "what you carried is yours")
+	Memory.load_all()
+	check_equal(Memory.gold, 35, "only once")
+	Memory.keep_purse(25)
+	Memory.add_gold(30)
+	Memory.load_all()
+	check_equal(Memory.gold, 65, "a night that ended counts once too")
+	check_equal(Purse.with_commas(1240), "1,240", "easy to read")
+	check_equal(Purse.with_commas(999), "999", "short stays short")
+	check_equal(Purse.with_commas(1234567), "1,234,567", "long")
+	Memory.wipe()
 	Memory.file = Memory.FILE
 	Memory.load_all()
 
 
 func test_only_the_first_real_night_is_gentle() -> void:
 	Memory.file = TRY
-	DirAccess.remove_absolute(TRY)
-	Memory.load_all()
+	Memory.wipe()
 	Memory.remember_night(_night(20.0))
 	Memory.load_all()
 	check(Memory.is_new, "twenty seconds don't count")
@@ -45,7 +92,7 @@ func test_only_the_first_real_night_is_gentle() -> void:
 	Memory.start_afresh()
 	Memory.load_all()
 	check(Memory.is_new and Memory.best != null, "asked for, it comes back")
-	DirAccess.remove_absolute(TRY)
+	Memory.wipe()
 	Memory.file = Memory.FILE
 	Memory.load_all()
 	var waves := Waves.from_file("res://data/waves/greenwood.json", EnemyKind.load_all())
