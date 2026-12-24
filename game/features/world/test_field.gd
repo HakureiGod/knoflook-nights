@@ -165,6 +165,10 @@ var _foes_called: int = 0
 var _bursts: Bursts
 var _hero_look: int = 0  # the number of the hero's picture in _bursts
 var _killed: int = 0
+var _tally := Tally.new()
+var _is_test_night: bool = false  # a test button helped, so it can't be the best night
+var _hints := Hints.new()
+var _hint_view := HintView.new()
 var _tick_time: float = 0.0
 var _last_frame_usec: int = 0
 var _stats := FrameStats.new()
@@ -196,7 +200,7 @@ func _ready() -> void:
 	add_child(_dawn_choice)
 	_dawn_show.finished.connect(func() -> void: _dawn_choice.begin(_level_up.build.gold))
 	_dawn_choice.went_home.connect(func() -> void:
-		_night_end.begin(_waves.clock_text(), _killed, _level_up.build, NightEnd.REACHED_DAWN, 0.0))
+		_end_night(NightEnd.REACHED_DAWN, 0.0))
 	_dawn_choice.stayed.connect(func() -> void:
 		_waves.is_quiet = false
 		_level_up.go_on())
@@ -237,10 +241,13 @@ func _ready() -> void:
 	move_child(_curtain, _screen.get_index() + 1)
 	add_child(_wave_text)
 	move_child(_wave_text, _screen.get_index() + 1)
+	add_child(_hint_view)
+	move_child(_hint_view, _screen.get_index() + 1)
 	add_child(_hurt_edge)
 	move_child(_hurt_edge, _screen.get_index() + 1)  # under everything you read or tap
 	_set_up_pause()
 	_set_up_menu()
+	_night_end.sounds = _sounds
 	_night_end.again.connect(_begin_night)
 	_night_end.left.connect(_leave)
 	_build_world()
@@ -284,6 +291,17 @@ func _process(delta: float) -> void:
 	_camera_shift = _camera_shift.lerp(CAMERA_AT_CAMP if _is_in_camp else Vector3.ZERO, 1.0 - exp(-delta * 3.0))
 	_follow_hero()
 	_move_horde(delta)
+	_show_hints(delta)
+
+
+func _show_hints(delta: float) -> void:
+	var is_out := not _is_in_camp and _waves != null and _health.left > 0 and not _night_end.is_on()
+	if is_out and not _hints.is_over():
+		var walked := _hero.heading.length() * _hero.speed * delta if _set_out_left <= 0.0 else 0.0
+		var learned := _hints.tick(delta, walked, _cloves.count > 0, not _chests.lying.is_empty())
+		if learned != &"":
+			Memory.remember_hint(learned)
+	_hint_view.show_hint(_hints.showing if is_out else &"", delta)
 
 
 func _wanted_light() -> Color:
@@ -312,7 +330,7 @@ func _set_up_pause() -> void:
 			_pause_screen.open_again())
 	_pause_screen.stopped.connect(func() -> void:
 		_end_pause()
-		_night_end.begin(_clock.text, _killed, _level_up.build, NightEnd.STOPPED, 0.0))
+		_end_night(NightEnd.STOPPED, 0.0))
 
 
 ## Not while something else has stopped the game, or is about to.
@@ -364,6 +382,7 @@ func _set_up_menu() -> void:
 	_menu.wants_to_play.connect(_set_out)
 	_menu.wants_settings.connect(_settings_screen.begin)
 	_menu.tests_switched.connect(func() -> void:
+		Memory.forget_hints()  # so they can be seen again
 		_show_tests()
 		_sounds.play(&"power" if Settings.tests else &"poof"))
 
@@ -516,6 +535,7 @@ func _build_world() -> void:
 	world.add_child(_flock_warning)
 	world.add_child(_pointers)
 	_horde.hurt.connect(_numbers.add)
+	_horde.hit_by.connect(func(weapon: StringName, damage: int) -> void: _tally.add(weapon, damage))
 	_horde.died.connect(func(place: Vector2, kind: int) -> void:
 		if kinds[kind].stands():
 			_break(place, kind)
@@ -655,8 +675,20 @@ func _touch_hero() -> void:
 	_bursts.add_dead(_hero.place, _hero_look)
 	_sounds.play(&"fall")
 	_steering.release()
-	_night_end.begin(_waves.clock_text(), _killed, _level_up.build,
-		NightEnd.FELL_AFTER_DAWN if _has_won else NightEnd.HELD_OUT)
+	_end_night(NightEnd.FELL_AFTER_DAWN if _has_won else NightEnd.HELD_OUT)
+
+
+func _end_night(title: String, wait: float = NightEnd.FALL_SECONDS) -> void:
+	_hint_view.hide()
+	var night := Night.new()
+	night.seconds = _waves.seconds if _waves != null else 0.0
+	night.level = _level_up.build.level
+	night.killed = _killed
+	night.gold = _level_up.build.gold
+	var counts := _waves != null and not _is_test_night
+	_night_end.begin(night, Memory.best, counts, _level_up.build, _tally, title, wait)
+	if counts:
+		Memory.remember_night(night)
 
 
 ## Whether a show may begin.
@@ -855,6 +887,8 @@ func _rewards_here() -> PackedVector2Array:
 
 
 func _gather(worth: int) -> void:
+	if worth > 0:
+		_hints.has_gathered()
 	if worth > 0 and _waves != null and _health.left > 0:  # no cards in a test crowd: they would stop the measuring
 		_level_up.gather(worth)
 
@@ -1213,6 +1247,8 @@ func _look_for_chest() -> void:
 	var chest := _chests.tick(_hero.place)
 	if chest == null:
 		return
+	if _hints.has_opened():
+		Memory.remember_hint(Hints.CHEST)
 	var build := _level_up.build
 	var evolved := build.evolve(_kept_for_anvil())  # always first, on top of the rest
 	var upgrades := build.improve(chest.items)
@@ -1272,6 +1308,9 @@ func _add_part(part: StringName, milliseconds: float) -> void:
 
 
 func _set_up_horde_buttons() -> void:
+	for button: Button in [_foe_button, _weapon_button, _chest_button, _spot_button, _visitor_button, %DungeonButton,
+			_find_button, _minute_button, _dawn_button, _level_button]:
+		button.pressed.connect(func() -> void: _is_test_night = true)
 	_foe_button.pressed.connect(_call_foe)
 	_weapon_button.pressed.connect(_give_weapon)
 	_chest_button.pressed.connect(_drop_chest)
@@ -1467,6 +1506,9 @@ func _start_over() -> void:
 	_arsenal.show()
 	_last_frame_usec = 0
 	_killed = 0
+	_tally = Tally.new()
+	_is_test_night = false
+	_hints = Hints.new(Memory.hints)
 	_horde.clear()
 	_cloves.clear()
 	_coins.clear()

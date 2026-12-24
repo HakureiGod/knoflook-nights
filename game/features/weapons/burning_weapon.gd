@@ -17,6 +17,7 @@ var _flames: SpriteBatch
 
 func use(new_kind: WeaponKind) -> void:
 	super(new_kind)
+	_burn.id = kind.id
 	_burn.damage = maxi(1, roundi(kind.damage * kind.burn_part))
 	_burn.damage_spread = 1
 	if _flames == null:

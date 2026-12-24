@@ -7,6 +7,7 @@ extends RefCounted
 
 ## Someone was hit, at this place.
 signal hurt(place: Vector2, damage: int)
+signal hit_by(weapon: StringName, damage: int)  ## the health it really took, from enemies only
 signal died(place: Vector2, kind: int)
 
 const TICKS_PER_SECOND := 30.0
@@ -309,7 +310,7 @@ func hurt_at(place: Vector2, weapon: WeaponKind, hero: Vector2) -> void:
 func hurt_one(i: int, hero: Vector2, weapon: WeaponKind) -> bool:
 	var away := Vector2(x[i], z[i]) - hero
 	var damage := weapon.damage + _luck.randi_range(-weapon.damage_spread, weapon.damage_spread)
-	if wound(i, hero, damage):
+	if wound(i, hero, damage, weapon.id):
 		return true
 	var push := away.normalized() * weapon.knockback * (1.0 - PUSH_KEPT) * _kinds[kind[i]].pushed
 	_push_x[i] += push.x
@@ -317,8 +318,10 @@ func hurt_one(i: int, hero: Vector2, weapon: WeaponKind) -> bool:
 	return false
 
 
-## Takes this much health. When the enemy dies, another takes its number. Returns whether it died.
-func wound(i: int, hero: Vector2, damage: int) -> bool:
+## Takes this much health. weapon: whose work it is, for the result. When the enemy dies, another takes its number. Returns whether it died.
+func wound(i: int, hero: Vector2, damage: int, weapon: StringName = &"") -> bool:
+	if weapon != &"" and not _kinds[kind[i]].stands():
+		hit_by.emit(weapon, mini(damage, health[i]))
 	hurt.emit(Vector2(x[i], z[i]), damage)
 	health[i] -= damage
 	if health[i] <= 0:

@@ -172,8 +172,7 @@ func health_of(kind: int) -> float:
 
 
 func clock_text() -> String:
-	var whole := int(seconds + 0.001)  # adding up ticks ends a hair below the whole second
-	return "%d:%02d" % [whole / 60, whole % 60]
+	return Night.clock(seconds)
 
 
 ## Whole minutes since the endless night began, counting the one that has started.

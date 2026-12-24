@@ -1,11 +1,14 @@
 class_name Memory
 extends RefCounted
-## What the game remembers from one night to the next, kept on the phone. For now: who you have met.
+## What the game remembers from one night to the next, kept on the phone: who you have met, your best night,
+## and which hints you have had.
 
 const FILE := "user://memory.cfg"
 
 static var file: String = FILE  # tests use another one
 static var met: Array[StringName] = []  # their looks
+static var hints: Array[StringName] = []
+static var best: Night = null
 
 
 static func _static_init() -> void:
@@ -14,22 +17,60 @@ static func _static_init() -> void:
 
 static func load_all() -> void:
 	met.clear()
+	hints.clear()
+	best = null
 	var saved := ConfigFile.new()
 	if saved.load(file) != OK:
 		return
-	var looks: Variant = saved.get_value("people", "met", [])
-	if looks is Array:
-		for look: Variant in looks:
-			met.append(StringName(str(look)))
+	_read_names(saved.get_value("people", "met", []), met)
+	_read_names(saved.get_value("hints", "had", []), hints)
+	var night: Variant = saved.get_value("nights", "best", null)
+	if night is Dictionary:
+		best = Night.from(night)
 
 
 static func remember(look: StringName) -> void:
 	if look in met:
 		return
 	met.append(look)
+	_keep("people", "met", _as_text(met))
+
+
+## Keeps the night if it's the best so far, and returns whether it was.
+static func remember_night(night: Night) -> bool:
+	if not night.beats(best):
+		return false
+	best = night
+	_keep("nights", "best", night.to_dictionary())
+	return true
+
+
+static func remember_hint(hint: StringName) -> void:
+	if hint in hints:
+		return
+	hints.append(hint)
+	_keep("hints", "had", _as_text(hints))
+
+
+static func forget_hints() -> void:
+	hints.clear()
+	_keep("hints", "had", [])
+
+
+static func _read_names(saved: Variant, names: Array[StringName]) -> void:
+	if saved is Array:
+		for one: Variant in saved:
+			names.append(StringName(str(one)))
+
+
+static func _as_text(names: Array[StringName]) -> Array:
+	return names.map(func(one: StringName) -> String: return String(one))
+
+
+static func _keep(section: String, key: String, value: Variant) -> void:
 	var saved := ConfigFile.new()
 	saved.load(file)
-	saved.set_value("people", "met", met.map(func(one: StringName) -> String: return String(one)))
+	saved.set_value(section, key, value)
 	var problem := saved.save(file)
 	if problem != OK:
 		push_warning("The memory wasn't kept: %s" % error_string(problem))

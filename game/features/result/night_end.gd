@@ -1,6 +1,7 @@
 class_name NightEnd
 extends ColorRect
-## The end of a night: a moment of slow motion, then the result with one big button to play again.
+## The end of a night: a moment of slow motion, then the result, which counts up, with one big button to play
+## again. A tap anywhere skips the counting.
 
 signal again
 signal left
@@ -12,16 +13,27 @@ const STOPPED := "You stopped after"
 const SLOW := 0.25
 const FALL_SECONDS := 0.8  # from dying to the result
 const FADE_SECONDS := 0.2
-const DIM := 0.9
+const DIM := 0.94
 const GUARD_SECONDS := 0.35  # you are still steering: a tap only counts after this
-const ICON_SIZE := 96.0
+const TIME_SECONDS := 0.7
+const NUMBER_SECONDS := 0.3
+const BARS_SECONDS := 0.6
+const ICON_SIZE := 64.0
+const CHARM_SIZE := 64.0
+const GREY := Color("9aa7b8")
+
+var sounds: Sounds
 
 var _show: Tween
+var _count: Tween
 var _open_since: int = 0
+var _is_hurried: bool = false
+var _night: Night
 
 @onready var _time: Label = %Time
-@onready var _numbers: Label = %Numbers
-@onready var _weapons: HBoxContainer = %Weapons
+@onready var _best_time: Label = %BestTime
+@onready var _numbers: GridContainer = %Numbers
+@onready var _weapons: VBoxContainer = %Weapons
 @onready var _charms: HBoxContainer = %Charms
 
 
@@ -35,13 +47,19 @@ func _exit_tree() -> void:
 	stop()
 
 
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and _is_past_guard():
+		hurry()
+
+
+## best: the best night before this one, if any. counts: whether this night can become the best.
 ## title: above the time. wait: the seconds of slow motion before it.
-func begin(time: String, killed: int, build: Build, title: String = HELD_OUT, wait: float = FALL_SECONDS) -> void:
+func begin(night: Night, best: Night, counts: bool, build: Build, tally: Tally, title: String = HELD_OUT,
+		wait: float = FALL_SECONDS) -> void:
+	_night = night
 	%Title.text = title
-	_time.text = time
-	_numbers.text = "Level %d\n%d killed\n%d gold" % [build.level, killed, build.gold]
-	Carried.fill(_weapons, Carried.weapon_ids(build), build, ICON_SIZE)
-	Carried.fill(_charms, build.charm_ids(), build, ICON_SIZE)
+	_is_hurried = false
+	_fill(night, best, counts, build, tally)
 	Engine.time_scale = SLOW if wait > 0.0 else 1.0
 	_show = create_tween().set_ignore_time_scale(true)
 	_show.tween_interval(wait)
@@ -51,12 +69,109 @@ func begin(time: String, killed: int, build: Build, title: String = HELD_OUT, wa
 
 ## Back to a running game.
 func stop() -> void:
-	if _show != null:
-		_show.kill()
+	for tween: Tween in [_show, _count]:
+		if tween != null:
+			tween.kill()
 	Engine.time_scale = 1.0
 	if visible:
 		hide()
 		get_tree().paused = false
+
+
+## From the slow motion until the hero leaves.
+func is_on() -> bool:
+	return visible or (_show != null and _show.is_running())
+
+
+## Everything at its end at once.
+func hurry() -> void:
+	if _count != null and _count.is_running():
+		_is_hurried = true
+		_count.custom_step(60.0)
+
+
+## Builds the whole screen at its start, and the counting that follows.
+func _fill(night: Night, best: Night, counts: bool, build: Build, tally: Tally) -> void:
+	if _count != null:
+		_count.kill()
+	_count = create_tween().set_ignore_time_scale(true)
+	_count.pause()
+	_count.tween_interval(FADE_SECONDS)
+	_time.text = Night.clock(0.0)
+	_count.tween_method(func(time: float) -> void: _time.text = Night.clock(time), 0.0, night.seconds, TIME_SECONDS) \
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	var is_best := counts and night.beats(best)
+	_best_time.modulate.a = 0.0
+	if not counts:
+		_best_time.text = "Test night: doesn't count"
+	elif best == null:
+		_best_time.text = "Your first night!"
+	else:
+		_best_time.text = "New best!" if is_best else "Best %s" % Night.clock(best.seconds)
+	_best_time.add_theme_color_override("font_color", LevelCard.GOLD if is_best else GREY)
+	_best_time.scale = Vector2.ONE * (1.6 if is_best else 1.0)
+	_count.tween_callback(func() -> void:
+		_best_time.pivot_offset = _best_time.size / 2.0
+		_play(&"level_up" if is_best else &"item", 1.0))
+	_count.tween_property(_best_time, "modulate:a", 1.0, 0.1)
+	_count.parallel().tween_property(_best_time, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_clear(_numbers)
+	if best != null:
+		for word: String in ["", "Tonight", "Best"]:
+			_add_cell(word, 28, GREY, word != "")
+	_numbers.columns = 2 if best == null else 3
+	_add_number("Level", night.level, best.level if best != null else -1, 1.1)
+	_add_number("Killed", night.killed, best.killed if best != null else -1, 1.2)
+	_add_number("Gold", night.gold, best.gold if best != null else -1, 1.3)
+	_fill_weapons(build, tally)
+	Carried.fill(_charms, build.charm_ids().filter(func(id: StringName) -> bool: return id != Finds.GRAVE_CANDLE), build, CHARM_SIZE)
+	_charms.visible = _charms.get_child_count() > 0
+
+
+func _add_number(word: String, number: int, best: int, pitch: float) -> void:
+	_add_cell(word, 36, GREY, false)
+	var cell := _add_cell("0", 40, Color.WHITE, true)
+	if best >= 0:
+		_add_cell(str(best), 36, GREY, true)
+	_count.tween_method(func(part: float) -> void: cell.text = str(roundi(number * part)), 0.0, 1.0, NUMBER_SECONDS)
+	_count.tween_callback(_play.bind(&"item", pitch))
+
+
+func _add_cell(text: String, font_size: int, colour: Color, is_number: bool) -> Label:
+	var cell := LevelCard.make_line(text, font_size, colour)
+	cell.autowrap_mode = TextServer.AUTOWRAP_OFF
+	cell.custom_minimum_size.x = 170.0
+	if is_number:
+		cell.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_numbers.add_child(cell)
+	return cell
+
+
+func _fill_weapons(build: Build, tally: Tally) -> void:
+	_clear(_weapons)
+	var rows := tally.rows(build)
+	var most := 1
+	for row: Tally.Row in rows:
+		most = maxi(most, row.damage)
+	var is_first := true
+	for row: Tally.Row in rows:
+		var bar := DamageBar.new(row, build, float(row.damage) / most, ICON_SIZE)
+		_weapons.add_child(bar)
+		var tweener := (_count if is_first else _count.parallel()).tween_method(bar.show_part, 0.0, 1.0, BARS_SECONDS)
+		tweener.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		is_first = false
+	_count.tween_callback(_play.bind(&"thud", 1.3))
+
+
+func _clear(list: Container) -> void:
+	for old: Node in list.get_children():
+		list.remove_child(old)
+		old.queue_free()
+
+
+func _play(sound: StringName, pitch: float) -> void:
+	if sounds != null and (not _is_hurried or sound == &"level_up"):
+		sounds.play(sound, pitch)
 
 
 func _open() -> void:
@@ -65,10 +180,15 @@ func _open() -> void:
 	color.a = 0.0
 	_open_since = Time.get_ticks_msec()
 	show()
+	_count.play()
+
+
+func _is_past_guard() -> bool:
+	return visible and Time.get_ticks_msec() - _open_since >= GUARD_SECONDS * 1000.0
 
 
 func _leave(way: Signal) -> void:
-	if not visible or Time.get_ticks_msec() - _open_since < GUARD_SECONDS * 1000.0:
+	if not _is_past_guard():
 		return
 	stop()
 	way.emit()

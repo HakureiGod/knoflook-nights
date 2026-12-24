@@ -65,6 +65,8 @@ func test_slimes_really_reach_the_hero() -> void:
 
 ## Dies and plays again for real, and measures how long that takes.
 func test_from_dying_to_playing_in_under_three_seconds() -> void:
+	Memory.file = "user://test_night.cfg"
+	Memory.load_all()
 	var tree := Engine.get_main_loop() as SceneTree
 	var field: TestField = load("res://features/world/test_field.tscn").instantiate()
 	tree.root.add_child(field)
@@ -84,7 +86,9 @@ func test_from_dying_to_playing_in_under_three_seconds() -> void:
 	while not end.visible and Time.get_ticks_msec() - died < 3000:
 		await tree.process_frame
 	check(end.visible and tree.paused, "the result is shown")
-	check_equal(end._time.text, "2:05", "with the time")
+	end.hurry()
+	check_equal(end._time.text, "2:05", "with the time, without waiting for the counting")
+	check_equal(Memory.best.to_dictionary().seconds, 125.0, "the first night is the best one")
 	end.get_node("%AgainButton").pressed.emit()
 	check(end.visible, "a tap right away doesn't count")
 	await tree.create_timer(NightEnd.GUARD_SECONDS + 0.05, true, false, true).timeout
@@ -97,3 +101,6 @@ func test_from_dying_to_playing_in_under_three_seconds() -> void:
 	check(field._waves.seconds < 2.0 and field._horde.count < 5, "a new night")
 	check(field._hero.visible and field._arsenal.visible, "the hero is back")
 	field.free()
+	DirAccess.remove_absolute(Memory.file)
+	Memory.file = Memory.FILE
+	Memory.load_all()

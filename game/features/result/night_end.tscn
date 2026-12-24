@@ -19,7 +19,7 @@ anchor_bottom = 1.0
 offset_left = 40.0
 offset_right = -40.0
 mouse_filter = 2
-theme_override_constants/separation = 28
+theme_override_constants/separation = 14
 alignment = 1
 
 [node name="Title" type="Label" parent="Lines"]
@@ -33,23 +33,30 @@ horizontal_alignment = 1
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.835, 0.255, 1)
-theme_override_font_sizes/font_size = 128
+theme_override_font_sizes/font_size = 116
 text = "0:00"
 horizontal_alignment = 1
 
-[node name="Numbers" type="Label" parent="Lines"]
+[node name="BestTime" type="Label" parent="Lines"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Level 1
-0 killed"
+theme_override_font_sizes/font_size = 44
 horizontal_alignment = 1
 
-[node name="Weapons" type="HBoxContainer" parent="Lines"]
+[node name="Numbers" type="GridContainer" parent="Lines"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+mouse_filter = 2
+theme_override_constants/h_separation = 20
+theme_override_constants/v_separation = 0
+columns = 3
+
+[node name="Weapons" type="VBoxContainer" parent="Lines"]
 unique_name_in_owner = true
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 28
-alignment = 1
+theme_override_constants/separation = 6
 
 [node name="Charms" type="HBoxContainer" parent="Lines"]
 unique_name_in_owner = true
@@ -58,17 +65,22 @@ mouse_filter = 2
 theme_override_constants/separation = 28
 alignment = 1
 
-[node name="AgainButton" type="Button" parent="Lines"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 170)
+[node name="Buttons" type="HBoxContainer" parent="Lines"]
 layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 20
+
+[node name="LeaveButton" type="Button" parent="Lines/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+text = "Stop"
+
+[node name="AgainButton" type="Button" parent="Lines/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 140)
+layout_mode = 2
+size_flags_horizontal = 3
 focus_mode = 0
 theme_override_font_sizes/font_size = 64
 text = "Again"
-
-[node name="LeaveButton" type="Button" parent="Lines"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_horizontal = 4
-focus_mode = 0
-text = "Stop"

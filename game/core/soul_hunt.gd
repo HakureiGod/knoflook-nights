@@ -73,7 +73,7 @@ func tick(horde: Horde, hero: Vector2) -> int:
 		if to.length() < horde.radius_of(soul.goal) + REACH:
 			souls.remove_at(number)
 			hits += 1
-			horde.wound(soul.goal, hero, soul.damage)
+			horde.wound(soul.goal, hero, soul.damage, Finds.GRAVE_CANDLE)
 			continue
 		soul.way = soul.way.lerp(to.normalized(), TURN).normalized()
 		if to.length() < 1.5:  # close by it goes straight on, or it would circle
