@@ -9,6 +9,7 @@ const DEAL_ICON := 44.0
 const GOLD_TO_TRY := 60  # the test button for visitors gives this with a merchant
 const PLACE := "res://data/places/greenwood.json"
 const WAVES := "res://data/waves/greenwood.json"
+const FREEZE_SECONDS := 0.07  # the field stands still when the hero is hit
 const HOP_SECONDS := 0.4  # off the stump
 const HOP_HEIGHT := 1.1  # metres
 const SET_OUT_SECONDS := 1.5  # the garlic walks by itself; steering takes over at once
@@ -98,6 +99,9 @@ var _spots := Spots.new(_map)
 var _spot_view := SpotView.new(_camera)
 var _power_line := PowerLine.new()
 var _spots_called: int = 0  # with the test button
+var _shake := Shake.new()
+var _hurt_edge := HurtEdge.new()
+var _freeze_left: float = 0.0
 var _menu := Menu.new()
 var _camp := Camp.new()
 var _is_in_camp: bool = false  # sitting at the fire, in the menu
@@ -203,6 +207,8 @@ func _ready() -> void:
 		_use_build()
 		_sounds.play(&"power")
 		_level_up.go_on())
+	add_child(_hurt_edge)
+	move_child(_hurt_edge, _screen.get_index() + 1)  # under everything you read or tap
 	_set_up_pause()
 	_set_up_menu()
 	_night_end.again.connect(_begin_night)
@@ -227,6 +233,11 @@ func _process(delta: float) -> void:
 	_count_frame()
 	_light = _light.lerp(_wanted_light(), 1.0 - exp(-delta * SKY_CATCHES_UP))
 	NightLight.apply(_light)
+	_camera.shift(_shake.tick(delta) * Settings.shake_part())
+	_hurt_edge.show_edge(_health.part(), _screen.world_size(), delta)
+	if _freeze_left > 0.0:
+		_freeze_left -= delta
+		return
 	if _is_in_camp:
 		_sit(delta)
 	elif _health.left > 0:
@@ -517,14 +528,20 @@ func _touch_hero() -> void:
 	var roots := _boss.tick(_horde, _hero.place) if _boss != null else 0  # also while nothing can hurt
 	if _waves == null or _health.is_safe() or _level_up.is_busy():
 		return
+	var before := _health.left
 	if not _health.hurt(roundi(maxi(roots, _horde.touch_damage(_hero.place)) * _level_up.build.boost(&"harm"))):
 		return
 	_horde.push_back(_hero.place, HIT_PUSH_REACH, HIT_PUSH)
 	_hero.blink(Health.SAFE_SECONDS)
 	_sounds.buzz(40)
+	_hurt_edge.hit(float(before - _health.left) / _health.most)
 	if _health.left > 0:
+		_shake.start(3.0, 0.25)
+		_freeze_left = FREEZE_SECONDS
+		_hero.flash()
 		_sounds.play(&"hurt")
 		return
+	_shake.start(4.0, 0.4)
 	if _boss != null:
 		_boss.roots.clear()
 	_eat_show.stop()
@@ -610,7 +627,8 @@ func _send_boss() -> void:
 	_boss.warned.connect(func() -> void: _sounds.play(&"rumble", randf_range(0.95, 1.05)))
 	_boss.burst.connect(func() -> void:
 		_sounds.play(&"slam" if is_last else &"roots", randf_range(0.9, 1.1))
-		_sounds.buzz(60 if is_last else 0))
+		_sounds.buzz(60 if is_last else 0)
+		_shake.start(3.0 if is_last else 2.0, 0.25))
 	_root_view.use(_boss)
 	_boss_bar.begin(EnemyKind.load_all()[_boss.kind].name)
 	_stats_label.visible = Settings.tests and not is_last  # it would cover the giant face
@@ -639,6 +657,7 @@ func _end_boss(place: Vector2) -> void:
 	_sounds.play(&"boss_falls")
 	_sounds.buzz(200)
 	var is_last := _boss is Nightmare
+	_shake.start(5.0 if is_last else 4.0, FALLS_APART if is_last else 0.6)
 	_chests.drop(_map.nearest_walkable(place + Vector2(-1.4, 0.0)), LAST_CHEST if is_last else BOSS_CHEST)
 	if is_last:
 		_has_won = true
@@ -883,6 +902,7 @@ func _look_for_finds() -> void:
 			_bomb = Bomb.new(_hero.place, _boss.most_health if _boss != null else 0)
 			_sounds.play(&"bomb")
 			_sounds.buzz(90)
+			_shake.start(4.0, 0.4)
 
 
 ## Walking over a chest opens it. During a level-up it waits.
@@ -1108,6 +1128,9 @@ func _start_over() -> void:
 	_is_in_camp = false
 	_set_out_left = 0.0
 	_camera_shift = Vector3.ZERO
+	_shake.stop()
+	_hurt_edge.stop()
+	_freeze_left = 0.0
 	_pointers.show()
 	$Margin.show()
 	$Margin.modulate.a = 1.0

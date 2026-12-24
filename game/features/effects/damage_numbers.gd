@@ -15,12 +15,18 @@ const HEALED_HEIGHT := 2.0  # clear of the hero's face
 const HEALED := Color("9af06a")
 const PLUS_EDGE := Color("180d1e")
 const MOST := 40  # at once; the oldest makes room
+const CALM := 10  # up to this many at once, every number shows
+const CROWDED := 22  # from here on only the really big ones
+const BIG := 1.25  # times the usual damage
+const VERY_BIG := 2.0
+const USUAL_FOLLOWS := 0.04  # how quickly the usual damage follows the last hits
 
 var _camera: Camera3D
 var _places: Array[Vector3] = []
 var _texts: Array[String] = []
 var _ages: Array[float] = []
 var _heals: Array[bool] = []
+var _usual: float = 0.0  # damage of the last hits, about
 
 
 func _init(camera: Camera3D) -> void:
@@ -29,7 +35,16 @@ func _init(camera: Camera3D) -> void:
 
 
 func add(place: Vector2, damage: int) -> void:
-	_add(place, damage, false)
+	_usual = lerpf(_usual, damage, USUAL_FOLLOWS) if _usual > 0.0 else float(damage)
+	if is_worth_it(damage, _usual, _ages.size()):
+		_add(place, damage, false)
+
+
+## Whether a number shows. The more there are already, the bigger it has to be.
+static func is_worth_it(damage: int, usual: float, at_once: int) -> bool:
+	if at_once < CALM:
+		return true
+	return damage >= usual * (BIG if at_once < CROWDED else VERY_BIG)
 
 
 func add_healing(place: Vector2, health: int) -> void:

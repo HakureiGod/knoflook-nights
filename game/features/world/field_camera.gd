@@ -33,6 +33,12 @@ func follow(point: Vector3) -> void:
 	position = point + LOOK_AT + Vector3(0.0, sin(TILT), cos(TILT)) * DISTANCE
 
 
+## Moves the picture this many game pixels out of its place.
+func shift(pixels: Vector2) -> void:
+	h_offset = pixels.x / PIXELS_PER_METRE
+	v_offset = pixels.y / PIXELS_PER_METRE
+
+
 ## Half the width you can see at the hero, in metres.
 func half_width() -> float:
 	return _pixels.x / 2.0 / PIXELS_PER_METRE
