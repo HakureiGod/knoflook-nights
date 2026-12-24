@@ -105,10 +105,83 @@ def plant(number):
     return image.crop((MIDDLE - half, box[1], MIDDLE + half + 1, box[3]))
 
 
+ICONS = {
+    "reroll": """
+......yyyy......
+....yyyyyyy..y..
+...yyy...yyyyy..
+..yyy.....yyyy..
+..yy.....yyyyy..
+.yyy............
+.yy..........oo.
+.yy..........oo.
+.yy..........oo.
+.............oo.
+............ooo.
+..ooooo.....oo..
+..oooo.....ooo..
+..ooooo...ooo...
+..o..ooooooo....
+......oooo......""",
+    "card": """
+..wwwwwwwwwwww..
+.wwwwwwwwwwwwww.
+.ww..gg..gg..ww.
+.w..ggggGggg..w.
+.w..gGggGgGg..w.
+.w...gGgGGg...w.
+.w..GGGGGGGG..w.
+.w...gGGgGg...w.
+.w..gGggGgGg..w.
+.w..ggggGggg..w.
+.w...gg.Ggg...w.
+.w......GG....w.
+.ww......GG..ww.
+.wwwwwwwwwwwwww.
+..wwwwwwwwwwww..
+................""",
+    "revive": """
+.......gg..gg...
+......gggggg....
+.......gGG......
+.rrrr...G.rrrr..
+rrrrrr.GGrrrrrr.
+rpprrrrGrrrrrrrr
+rpprrrrrrrrrrrrd
+rprrrrrrrrrrrrrd
+rrrrrrrrrrrrrrdd
+.rrrrrrrrrrrrdd.
+..rrrrrrrrrrdd..
+...rrrrrrrrdd...
+....rrrrrrdd....
+.....rrrrdd.....
+......rrdd......
+.......dd.......""",
+}
+COLOURS = {"y": (255, 220, 90, 255), "o": (240, 150, 50, 255), "w": (244, 236, 216, 255), "g": (110, 190, 80, 255),
+           "G": (56, 128, 66, 255), "r": (226, 60, 70, 255), "p": (255, 170, 170, 255), "d": (150, 32, 60, 255)}
+
+
+def icon(rows):
+    image = Image.new("RGBA", (18, 18))
+    for y, row in enumerate(rows.strip("\n").split("\n")):
+        for x, letter in enumerate(row):
+            if letter in COLOURS:
+                image.putpixel((x + 1, y + 1), COLOURS[letter])
+    done = image.copy()
+    for y in range(18):
+        for x in range(18):
+            if not image.getpixel((x, y))[3] and any(0 <= x + a < 18 and 0 <= y + b < 18 and image.getpixel((x + a, y + b))[3] for a, b in ((0, 1), (1, 0), (0, -1), (-1, 0))):
+                done.putpixel((x, y), OUTLINE)
+    return done
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     for number in range(MOST + 1):
         plant(number).save(OUT / f"plant_{number:02d}.png")
+    for name, rows in ICONS.items():
+        icon(rows).save(OUT / f"{name}.png")
     big = Image.new("RGBA", (WIDE, HIGH))
     bulb(big, HIGH - 2, 12)
     big = outlined(big)

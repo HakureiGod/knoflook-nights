@@ -9,6 +9,9 @@ signal went(guest: Guest)
 signal arrived(guest: Guest)  ## the one who followed is safe
 
 const FILE := "res://data/visitors.json"
+const MERCHANT := &"merchant"
+const FRIEND_AT := 75.0  # seconds
+const FRIEND_PRICE := 0.5
 const MEET := 1.7  # metres
 const LANDED := 0.35  # seconds; they first hop out
 const GOODBYE := 2.5  # seconds between meeting and going
@@ -35,6 +38,7 @@ class Guest:
 	var left: float = 0.0  ## seconds until they go
 	var is_met: bool = false
 	var is_near: bool = false  ## the hero hasn't walked away yet since the last talk
+	var is_friend: bool = false  ## the merchant who comes early
 	var thanks: Shop  ## only the Worker has one, once they are safe
 	var is_done: bool = false  ## there is nothing more to talk about
 	var shop: Shop  ## only a merchant has one, from the first visit on
@@ -54,6 +58,7 @@ class Guest:
 
 var guest: Guest  ## who is there now, or null
 var kinds: Array[Kind] = []
+var expects_friend: bool = false  ## a merchant comes early, besides the others, at half the price
 var moments: Array[float] = []  ## the seconds at which someone comes tonight
 
 var _stay: float
@@ -89,7 +94,11 @@ func _init(luck_seed: int = 1) -> void:
 ## may_talk: not during a level-up, for example.
 func tick(seconds: float, hero: Vector2, map: EndlessMap, may_come: bool, may_talk: bool = true) -> void:
 	if guest == null:
-		if may_come and not moments.is_empty() and seconds >= moments[0]:
+		if may_come and expects_friend and seconds >= FRIEND_AT:
+			expects_friend = false
+			invite(hero, map, MERCHANT)
+			guest.is_friend = true
+		elif may_come and not moments.is_empty() and seconds >= moments[0]:
 			moments.pop_front()
 			invite(hero, map)
 		return

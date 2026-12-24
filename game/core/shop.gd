@@ -39,6 +39,11 @@ func _init(build: Build, luck_seed: int = 1, seconds: float = 0.0, file: String 
 			goods.append(good)
 
 
+func lower_prices(part: float) -> void:
+	for good: Good in goods:
+		good.price = maxi(1, roundi(good.price * part))
+
+
 ## Pays for it. Returns whether that worked.
 func buy(good: Good, build: Build) -> bool:
 	if good.is_sold or build.gold < good.price:

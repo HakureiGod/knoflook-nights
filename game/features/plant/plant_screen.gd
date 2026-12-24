@@ -1,6 +1,7 @@
 class_name PlantScreen
 extends ColorRect
-## The garlic plant from close by: a stalk for every path, with an upgrade in every knot. Tap one to read about it, and
+## The garlic plant from close by: a stalk for every path, with its upgrades on both sides like leaves, and the big
+## ones on top. Tap one to read about it, and
 ## then buy it. What you have is green, and the stalk grows on to the next. All your gold back is one button, free.
 
 signal changed
@@ -9,13 +10,16 @@ signal closed
 const GUARD_SECONDS := 0.3
 const SIDE := 36.0
 const PIXEL := 6.0  # the stalks are drawn in squares of this size
-const KNOT := 104.0
-const ICON := 64.0
-const TOP := 268.0  # where the names of the paths are
+const KNOT := 86.0
+const BIG_KNOT := 108.0  # at the end of a path
+const BESIDE := 49.0  # from the stalk to the middle of a knot
+const ICON := 54.0
+const BIG_ICON := 72.0
+const TOP := 206.0  # where the names of the paths are
+const PANEL := 172.0
 const DONE := 200.0
-const BELOW := 452.0  # for the panel and the buttons
-const BULB := Vector2(168.0, 132.0)
-const MOST_APART := 210.0
+const BELOW := 416.0  # for the panel and the buttons
+const BULB := Vector2(150.0, 90.0)
 const GROW_SECONDS := 0.45
 const SURE_SECONDS := 3.0
 const TEST_GOLD := 100
@@ -29,6 +33,8 @@ const STALK_LIGHT := Color("9acd5a")
 const DRY := Color("26363a")
 const DRY_LIGHT := Color("31464a")
 const GROWN := Color("22472f")
+const FLOWER := Color("a870c8")  # the edge of a big one
+const FLOWER_FILL := Color("4a2f63")
 
 class Knot:
 	var upgrade: Plant.Upgrade
@@ -49,11 +55,12 @@ var _seconds: float = 0.0
 var _purse := Purse.new(48)
 var _stalks := Control.new()
 var _panel := HBoxContainer.new()
-var _panel_box := PanelContainer.new()
+var _panel_box := Panel.new()
 var _back: Button
 var _test: Button
 var _done: Button
 var _names: Array[Label] = []
+var _squares: Array = []  # of every stalk, from the bulb to its top
 var _bulb: TextureRect
 
 
@@ -64,7 +71,7 @@ func _init(sounds: Sounds) -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	var head := VBoxContainer.new()
 	head.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	head.offset_top = 56.0
+	head.offset_top = 34.0
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(head)
 	head.add_child(_centred("Garlic Plant", 60, Color.WHITE))
@@ -200,6 +207,9 @@ func _refresh() -> void:
 		var can_buy := Plant.can_buy(knot.upgrade)
 		var fill := GROWN if knot.is_grown else Color("33290f") if can_buy else Color("1b242b")
 		var edge := STALK_LIGHT if knot.is_grown else LevelCard.GOLD if can_buy else GREY if is_next else Color("3a464e")
+		if knot.upgrade.is_big and not can_buy:
+			edge = FLOWER if knot.is_grown or is_next else Color("4f3d60")
+			fill = FLOWER_FILL if knot.is_grown else fill
 		if knot == _chosen:
 			edge = Color.WHITE
 		for state: String in ["normal", "hover", "pressed"]:
@@ -219,7 +229,7 @@ func _fill_panel() -> void:
 		_panel.remove_child(old)
 		old.queue_free()
 	if _chosen == null:
-		var hint := "Your plant is a sprout. Tap an upgrade to help it grow." if Plant.size() == 0 else "Tap an upgrade to read about it."
+		var hint := "Tap an upgrade to help your sprout grow." if Plant.size() == 0 else "Tap an upgrade to read about it."
 		var line := _centred(hint, 34, TEXT)
 		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -230,8 +240,8 @@ func _fill_panel() -> void:
 	lines.alignment = BoxContainer.ALIGNMENT_CENTER
 	lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lines.add_theme_constant_override("separation", 2)
-	lines.add_child(LevelCard.make_line(upgrade.name, 38, Color.WHITE))
-	lines.add_child(LevelCard.make_line(upgrade.text, 29, TEXT))
+	lines.add_child(LevelCard.make_line(upgrade.name, 36, Color.WHITE))
+	lines.add_child(LevelCard.make_line(upgrade.text, 28, TEXT))
 	_panel.add_child(lines)
 	if Plant.has(upgrade.id):
 		_panel.add_child(_word("Yours", STALK_LIGHT))
@@ -272,27 +282,32 @@ func _add_knot(upgrade: Plant.Upgrade, path: int) -> void:
 	knot.path = path
 	knot.button = Button.new()
 	knot.button.focus_mode = Control.FOCUS_NONE
-	knot.button.size = Vector2.ONE * KNOT
-	knot.button.pivot_offset = Vector2.ONE * KNOT / 2.0
+	var is_top: bool = upgrade == Plant.paths[path].upgrades.back()
+	var knot_size := BIG_KNOT if is_top else KNOT
+	var icon_size := BIG_ICON if is_top else ICON
+	knot.button.size = Vector2.ONE * knot_size
+	knot.button.pivot_offset = Vector2.ONE * knot_size / 2.0
 	knot.button.pressed.connect(_tap_knot.bind(knot))
-	var icon := ShopScreen.make_picture(upgrade.icon, Vector2.ONE * ICON)
-	icon.position = Vector2.ONE * (KNOT - ICON) / 2.0
-	icon.size = Vector2.ONE * ICON
+	var icon := ShopScreen.make_picture(upgrade.icon, Vector2.ONE * icon_size)
+	icon.position = Vector2.ONE * (knot_size - icon_size) / 2.0
+	icon.size = Vector2.ONE * icon_size
 	knot.button.add_child(icon)
 	add_child(knot.button)
-	knot.tag = Purse.new(32)
+	knot.tag = Purse.new(30)
 	knot.tag.alignment = BoxContainer.ALIGNMENT_CENTER
 	knot.tag.show_gold(upgrade.price)
+	knot.tag.make_tag()
 	add_child(knot.tag)
 	_knots.append(knot)
 
 
 func _add_panel() -> void:
 	var box := LevelCard.make_box(Color("16212a"), Color("4a4f60"))
-	box.content_margin_left = 26.0
-	box.content_margin_right = 20.0
 	_panel_box.add_theme_stylebox_override("panel", box)
 	_panel.add_theme_constant_override("separation", 20)
+	_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_panel.offset_left = 26.0
+	_panel.offset_right = -20.0
 	_panel_box.add_child(_panel)
 	add_child(_panel_box)
 
@@ -309,15 +324,15 @@ func _add_button(text: String, answer: Callable) -> Button:
 
 func _place_all() -> void:
 	var wide := size.x - SIDE * 2.0
-	var bottom := size.y - 48.0
-	_done.size = Vector2(DONE, 100.0)
-	_done.position = Vector2(size.x - SIDE - DONE, bottom - 100.0)
-	_back.size = Vector2(wide - DONE - 20.0, 100.0)
-	_back.position = Vector2(SIDE, bottom - 100.0)
+	var bottom := size.y - 40.0
+	_done.size = Vector2(DONE, 96.0)
+	_done.position = Vector2(size.x - SIDE - DONE, bottom - 96.0)
+	_back.size = Vector2(wide - DONE - 20.0, 96.0)
+	_back.position = Vector2(SIDE, bottom - 96.0)
 	_test.size = Vector2(130.0, 70.0)
-	_test.position = Vector2(size.x - SIDE - 130.0, 136.0)
-	_panel_box.size = Vector2(wide, 172.0)
-	_panel_box.position = Vector2(SIDE, bottom - 100.0 - 22.0 - 172.0)
+	_test.position = Vector2(size.x - SIDE - 130.0, 116.0)
+	_panel_box.size = Vector2(wide, PANEL)
+	_panel_box.position = Vector2(SIDE, bottom - 96.0 - 18.0 - PANEL)
 	var root := _root()
 	_bulb.position = root - Vector2(BULB.x / 2.0, BULB.y * 0.3)
 	for number: int in _names.size():
@@ -326,72 +341,80 @@ func _place_all() -> void:
 	for knot: Knot in _knots:
 		var upgrades := Plant.paths[knot.path].upgrades
 		var number := upgrades.find(knot.upgrade)
-		var first := root.y - 150.0
-		var room := first - (TOP + 50.0 + KNOT / 2.0 + 24.0)
-		var apart := minf(MOST_APART, room / maxf(1.0, upgrades.size() - 1.0))
-		knot.place = Vector2(_line_of(knot.path) + (18.0 if number % 2 == 1 else -18.0), first - apart * number)
-		knot.button.position = knot.place - Vector2.ONE * KNOT / 2.0
-		knot.tag.size = Vector2(160.0, 36.0)
-		knot.tag.position = knot.place + Vector2(-80.0, KNOT / 2.0 + 4.0)
+		var first := root.y - 92.0
+		var last := TOP + 58.0 + BIG_KNOT / 2.0
+		var is_top := number == upgrades.size() - 1
+		var top_gap := (BIG_KNOT + KNOT) / 2.0 + 6.0
+		var up := first - last if is_top else (first - last - top_gap) / maxf(1.0, upgrades.size() - 2.0) * number
+		var side := 0.0 if is_top else BESIDE if number % 2 == 1 else -BESIDE
+		var half := knot.button.size.x / 2.0
+		knot.place = Vector2(_line_of(knot.path) + side, first - up)
+		knot.button.position = knot.place - Vector2.ONE * half
+		knot.tag.size = Vector2(120.0, 32.0)
+		knot.tag.position = knot.place + Vector2(-60.0, half - 25.0)
+	_make_stalks()
 
 
 func _root() -> Vector2:
-	return Vector2(size.x / 2.0, size.y - BELOW + 20.0)
+	return Vector2(size.x / 2.0, size.y - BELOW)
 
 
 func _line_of(path: int) -> float:
-	return size.x * (0.5 + 0.315 * (path - (Plant.paths.size() - 1) / 2.0))
+	return size.x * (0.5 + 0.325 * (path - (Plant.paths.size() - 1) / 2.0))
 
 
-## Every path from the bulb through its knots: first dry, and green as far as it has grown.
-func _draw_stalks() -> void:
+## Every stalk bends from the bulb to its own line and then goes straight up, past its knots.
+func _make_stalks() -> void:
+	_squares.clear()
 	for number: int in Plant.paths.size():
+		var places: Array[Vector2] = []
+		var line := _line_of(number)
+		var top := INF
+		var lowest := -INF
+		for knot: Knot in _knots:
+			if knot.path == number:
+				top = minf(top, knot.place.y)
+				lowest = maxf(lowest, knot.place.y)
 		var from := _root()
-		var way := Vector2.UP
+		var to := Vector2(line, lowest)
+		for step: int in 61:
+			_add_square(places, from.bezier_interpolate(from + Vector2.UP * 40.0, to + Vector2.DOWN * 70.0, to, step / 60.0))
+		var y := lowest
+		while y > top:
+			y -= PIXEL
+			_add_square(places, Vector2(line + sin((lowest - y) * 0.035) * PIXEL, y))
+		_squares.append(places)
+
+
+func _add_square(places: Array[Vector2], at: Vector2) -> void:
+	at = (at / PIXEL).floor() * PIXEL
+	if places.is_empty() or places.back() != at:
+		places.append(at)
+
+
+## First dry, and green as far as it has grown.
+func _draw_stalks() -> void:
+	for number: int in _squares.size():
+		var green := _root().y
 		for knot: Knot in _knots:
 			if knot.path != number:
 				continue
-			var part := 1.0 if knot.is_grown else _grow if knot == _growing else 0.0
-			_draw_stalk(from, knot.place, way, part, number)
-			from = knot.place
-			way = Vector2.UP
+			if knot.is_grown:
+				green = knot.place.y
+			elif knot == _growing:
+				green = lerpf(green, knot.place.y, _grow)
+		_draw_stalk(_squares[number], green)
 
 
-func _draw_stalk(from: Vector2, to: Vector2, way: Vector2, green: float, number: int) -> void:
-	var bend := maxf(60.0, absf(to.y - from.y) * 0.5)
-	var steps := int(from.distance_to(to) / PIXEL * 1.6)
-	var squares: Array[Vector2] = []
-	for step: int in steps + 1:
-		var at := from.bezier_interpolate(from + way * bend, to + Vector2.DOWN * bend, to, float(step) / steps)
-		at = (at / PIXEL).floor() * PIXEL
-		if squares.is_empty() or squares.back() != at:
-			squares.append(at)
+## green: up to this height.
+func _draw_stalk(squares: Array[Vector2], green: float) -> void:
+	var has_grown := green < _root().y - 1.0
 	for at: Vector2 in squares:
 		_stalks.draw_rect(Rect2(at - Vector2.ONE * PIXEL * 2.0, Vector2.ONE * PIXEL * 5.0), STALK_EDGE)
-	var last := int(green * squares.size())
-	for place: int in squares.size():
-		var is_green := place < last
-		var at := squares[place]
-		_stalks.draw_rect(Rect2(at - Vector2.ONE * PIXEL, Vector2.ONE * PIXEL * 3.0), STALK if is_green else DRY)
-	for place: int in squares.size():
-		_stalks.draw_rect(Rect2(squares[place] - Vector2(PIXEL, 0.0), Vector2.ONE * PIXEL), STALK_LIGHT if place < last else DRY_LIGHT)
-	for leaf: int in 2:
-		var place := int(squares.size() * (0.45 + 0.25 * leaf))
-		if place < last:
-			_draw_leaf(squares[place], 1.0 if (leaf + number) % 2 == 0 else -1.0)
-
-
-func _draw_leaf(at: Vector2, side: float) -> void:
-	const SHAPE: Array[Vector3i] = [Vector3i(2, 0, 2), Vector3i(3, -1, 3), Vector3i(4, -2, 3), Vector3i(5, -3, 3), Vector3i(6, -3, 2), Vector3i(7, -3, 1)]
-	for pass_number: int in 2:
-		for column: Vector3i in SHAPE:
-			var place := at + Vector2(column.x * side, column.y) * PIXEL
-			var tall := column.z * PIXEL
-			if pass_number == 0:
-				_stalks.draw_rect(Rect2(place - Vector2.ONE * PIXEL, Vector2(PIXEL * 3.0, tall + PIXEL * 2.0)), STALK_EDGE)
-			else:
-				_stalks.draw_rect(Rect2(place, Vector2(PIXEL, tall)), STALK)
-				_stalks.draw_rect(Rect2(place, Vector2.ONE * PIXEL), STALK_LIGHT)
+	for at: Vector2 in squares:
+		_stalks.draw_rect(Rect2(at - Vector2.ONE * PIXEL, Vector2.ONE * PIXEL * 3.0), STALK if has_grown and at.y >= green else DRY)
+	for at: Vector2 in squares:
+		_stalks.draw_rect(Rect2(at - Vector2(PIXEL, 0.0), Vector2.ONE * PIXEL), STALK_LIGHT if has_grown and at.y >= green else DRY_LIGHT)
 
 
 func _centred(text: String, font_size: int, colour: Color) -> Label:

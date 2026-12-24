@@ -19,6 +19,13 @@ func tint(colour: Color) -> void:
 	_number.add_theme_color_override("font_color", colour)
 
 
+## Only the number, to be read over a picture.
+func make_tag() -> void:
+	get_child(0).hide()
+	_number.add_theme_constant_override("outline_size", 14)
+	_number.add_theme_color_override("font_outline_color", Color("18142a"))
+
+
 func show_gold(gold: int) -> void:
 	_number.text = with_commas(gold)
 

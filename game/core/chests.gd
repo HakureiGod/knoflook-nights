@@ -17,6 +17,7 @@ class Chest:
 	var is_golden: bool = false  ## the one from a dungeon
 	var age: float = 0.0  ## seconds
 
+var is_better: bool = false  ## three or five upgrades twice as often
 var lying: Array[Chest] = []
 
 var _luck := RandomNumberGenerator.new()
@@ -47,7 +48,7 @@ func tick(hero: Vector2) -> Chest:
 
 
 func roll() -> int:
-	var ticket := _luck.randi() % (ONE_IN_FIVES * ONE_IN_THREES)
+	var ticket := _luck.randi() % (ONE_IN_FIVES * ONE_IN_THREES / (2 if is_better else 1))
 	if ticket < ONE_IN_THREES:
 		return 5
 	return 3 if ticket < ONE_IN_THREES + ONE_IN_FIVES else 1

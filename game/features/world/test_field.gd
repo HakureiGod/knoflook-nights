@@ -21,6 +21,11 @@ const CAMP_DARK := 85.0  # as dark as this many seconds into a night, so the fir
 const CAMERA_AT_CAMP := Vector3(0.85, 0.0, 0.3)  # from the hero: the fire is in the picture too
 const SKY_CATCHES_UP := 1.6  # per second: how fast the light follows the hour
 const PLANT_TAP := Vector2(170.0, 150.0)  # at least so large is the place to tap on the plant
+const SECOND_LIFE := 0.5  # of the most health
+const SECOND_REACH := 9.0  # metres
+const SECOND_PUSH := 4.0
+const SECOND_SAFE := 3.0  # seconds
+const SECOND_WEAPON_AT := 0.8  # seconds into the night
 const LUCK_SEED := 4242
 const MOST_TICKS := 3  # in one frame; after a hiccup the horde skips the rest instead of racing
 const STATS_SECONDS := 0.5
@@ -84,6 +89,8 @@ var _coins := Cloves.new()  # they move just like cloves
 var _coin_view := CoinView.new(_coins)
 var _arsenal := Arsenal.new()
 var _health := Health.new()
+var _lives_left: int = 0  # how often the hero can still get up tonight
+var _picks_weapon: bool = false  # a second one, as soon as the night has begun
 var _level_heal: int = Health.LEVEL_HEAL
 var _level_healed: int = 1  # health was given for the levels up to this one
 var _health_bar := HealthBar.new(_camera)
@@ -719,6 +726,9 @@ func _touch_hero() -> void:
 		_sounds.play(&"hurt")
 		return
 	_shake.start(4.0, 0.4)
+	if _lives_left > 0:
+		_get_up()
+		return
 	if _boss != null:
 		_boss.roots.clear()
 	_eat_show.stop()
@@ -746,6 +756,31 @@ func _end_night(title: String, wait: float = NightEnd.FALL_SECONDS) -> void:
 		Memory.add_gold(night.gold)
 	_night_end.use_gold(saved, Memory.gold)
 	_night_end.begin(night, best, counts, _level_up.build, _tally, title, wait)
+
+
+## From the plant: the hero goes on with half the health, and everyone is pushed far away.
+func _get_up() -> void:
+	_lives_left -= 1
+	_health.left = ceili(_health.most * SECOND_LIFE)
+	_eat_show.stop()
+	_level_up.go_on()  # slowly, with the ring of light
+	_horde.push_back(_hero.place, SECOND_REACH, SECOND_PUSH)
+	_health.keep_safe(SECOND_SAFE)
+	_hero.blink(SECOND_SAFE)
+	_hero.show_healing()
+	_sparkles.begin()
+	_health_bar.light_up()
+	_wave_text.say("Second Life!", LevelCard.GOLD)
+	_sounds.play(&"evolve")
+	_sounds.buzz(120)
+
+
+## From the plant: a weapon to begin with, once the garlic has walked out of the light.
+func _look_for_second_weapon() -> void:
+	if not _picks_weapon or _waves == null or _waves.seconds < SECOND_WEAPON_AT or _set_out_left > 0.0 or not _is_free():
+		return
+	_picks_weapon = false
+	_level_up.offer_weapon()
 
 
 ## So the gold of this night isn't lost when the app is closed halfway.
@@ -1019,6 +1054,7 @@ func _use_visitors() -> void:
 
 
 func _look_for_visitors() -> void:
+	_look_for_second_weapon()
 	if _waves == null or _health.left <= 0 or _is_inside:
 		return
 	var is_calm := _boss == null and _boss_due < 0 and not _waves.is_quiet and not _is_dawn
@@ -1204,6 +1240,8 @@ func _shine_fire() -> void:
 func _open_shop(guest: Visitors.Guest) -> void:
 	if guest.shop == null:
 		guest.shop = Shop.new(_level_up.build, randi(), _waves.seconds)
+		if guest.is_friend:
+			guest.shop.lower_prices(Visitors.FRIEND_PRICE)
 	_level_up.stand_still()
 	_shop_screen.begin(guest.shop, _level_up.build, guest.look)
 
@@ -1591,6 +1629,12 @@ func _use_plant() -> void:
 	_health = Health.new(Health.START + int(gifts.get(&"health", 0.0)))
 	_level_heal = Health.LEVEL_HEAL + int(gifts.get(&"level_heal", 0.0))
 	_level_up.build.lasting = gifts
+	_level_up.build.rerolls = int(gifts.get(&"reroll", 0.0))
+	_level_up.build.card_count = Build.CARDS + int(gifts.get(&"cards", 0.0))
+	_lives_left = int(gifts.get(&"revive", 0.0))
+	_picks_weapon = gifts.has(&"second_weapon")
+	_chests.is_better = gifts.has(&"chests")
+	_visitors.expects_friend = gifts.has(&"merchant")
 	_use_build()
 
 

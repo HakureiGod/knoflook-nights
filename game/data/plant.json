@@ -1,20 +1,36 @@
 {
-  "version": 1,
+  "version": 2,
   "paths": [
     { "name": "Fight", "upgrades": [
-      { "id": "damage_1", "name": "Sharp Taste", "text": "5% more damage", "icon": "icons/whetstone", "boosts": "damage", "part": 0.05, "price": 20 },
-      { "id": "pace_1", "name": "Quick Hands", "text": "All weapons 4% faster", "icon": "icons/hot_coals", "boosts": "pace", "part": 0.04, "price": 50 },
-      { "id": "reach_1", "name": "Strong Smell", "text": "5% more reach", "icon": "icons/olive_oil", "boosts": "reach", "part": 0.05, "price": 100 }
+      {"id": "damage_1", "name": "Sharp Taste", "text": "5% more damage", "icon": "icons/whetstone", "boosts": "damage", "part": 0.05, "price": 20},
+      {"id": "pace_1", "name": "Quick Hands", "text": "All weapons 4% faster", "icon": "icons/hot_coals", "boosts": "pace", "part": 0.04, "price": 50},
+      {"id": "reach_1", "name": "Strong Smell", "text": "5% more reach", "icon": "icons/olive_oil", "boosts": "reach", "part": 0.05, "price": 100},
+      {"id": "damage_2", "name": "Sharp Taste 2", "text": "5% more damage", "icon": "icons/whetstone", "boosts": "damage", "part": 0.05, "price": 160},
+      {"id": "pace_2", "name": "Quick Hands 2", "text": "All weapons 4% faster", "icon": "icons/hot_coals", "boosts": "pace", "part": 0.04, "price": 240},
+      {"id": "reach_2", "name": "Strong Smell 2", "text": "5% more reach", "icon": "icons/olive_oil", "boosts": "reach", "part": 0.05, "price": 330},
+      {"id": "damage_3", "name": "Sharp Taste 3", "text": "5% more damage", "icon": "icons/whetstone", "boosts": "damage", "part": 0.05, "price": 430},
+      {"id": "second_weapon", "name": "Full Hands", "text": "Begin with a second weapon", "icon": "icons/frying_pan", "boosts": "second_weapon", "part": 1, "price": 700, "big": true}
     ] },
     { "name": "Survive", "upgrades": [
-      { "id": "health_1", "name": "Thick Skin", "text": "10 more health", "icon": "shop/heart", "boosts": "health", "part": 10, "price": 15 },
-      { "id": "walking_1", "name": "Light Roots", "text": "Walk 3% faster", "icon": "icons/lamp_wick", "boosts": "walking", "part": 0.03, "price": 45 },
-      { "id": "level_heal_1", "name": "Fresh Juice", "text": "A level-up heals 3 more", "icon": "finds/food", "boosts": "level_heal", "part": 3, "price": 90 }
+      {"id": "health_1", "name": "Thick Skin", "text": "10 more health", "icon": "shop/heart", "boosts": "health", "part": 10, "price": 15},
+      {"id": "walking_1", "name": "Light Roots", "text": "Walk 3% faster", "icon": "icons/lamp_wick", "boosts": "walking", "part": 0.03, "price": 45},
+      {"id": "level_heal_1", "name": "Fresh Juice", "text": "A level-up heals 3 more", "icon": "finds/food", "boosts": "level_heal", "part": 3, "price": 90},
+      {"id": "health_2", "name": "Thick Skin 2", "text": "10 more health", "icon": "shop/heart", "boosts": "health", "part": 10, "price": 150},
+      {"id": "walking_2", "name": "Light Roots 2", "text": "Walk 3% faster", "icon": "icons/lamp_wick", "boosts": "walking", "part": 0.03, "price": 230},
+      {"id": "level_heal_2", "name": "Fresh Juice 2", "text": "A level-up heals 3 more", "icon": "finds/food", "boosts": "level_heal", "part": 3, "price": 320},
+      {"id": "health_3", "name": "Thick Skin 3", "text": "10 more health", "icon": "shop/heart", "boosts": "health", "part": 10, "price": 420},
+      {"id": "revive", "name": "Second Life", "text": "Get up again, once a night", "icon": "plant/revive", "boosts": "revive", "part": 1, "price": 750, "big": true}
     ] },
     { "name": "Luck", "upgrades": [
-      { "id": "pickup_1", "name": "Long Leaves", "text": "Cloves come from 20% further away", "icon": "icons/lucky_lure", "boosts": "pickup", "part": 0.2, "price": 25 },
-      { "id": "gold_1", "name": "Golden Peel", "text": "10% more gold", "icon": "chests/coin", "boosts": "gold", "part": 0.1, "price": 60 },
-      { "id": "pickup_2", "name": "Longer Leaves", "text": "Cloves come from 20% further away", "icon": "icons/lucky_lure", "boosts": "pickup", "part": 0.2, "price": 110 }
+      {"id": "pickup_1", "name": "Long Leaves", "text": "Cloves come from 20% further away", "icon": "icons/lucky_lure", "boosts": "pickup", "part": 0.2, "price": 25},
+      {"id": "gold_1", "name": "Golden Peel", "text": "10% more gold", "icon": "chests/coin", "boosts": "gold", "part": 0.1, "price": 60},
+      {"id": "pickup_2", "name": "Long Leaves 2", "text": "Cloves come from 20% further away", "icon": "icons/lucky_lure", "boosts": "pickup", "part": 0.2, "price": 110},
+      {"id": "reroll_1", "name": "Fresh Cards", "text": "Ask for new cards, once a night", "icon": "plant/reroll", "boosts": "reroll", "part": 1, "price": 160},
+      {"id": "gold_2", "name": "Golden Peel 2", "text": "10% more gold", "icon": "chests/coin", "boosts": "gold", "part": 0.1, "price": 220},
+      {"id": "chests_1", "name": "Full Chests", "text": "More upgrades in chests, more often", "icon": "chests/chest", "boosts": "chests", "part": 1, "price": 280},
+      {"id": "reroll_2", "name": "Fresh Cards 2", "text": "Ask for new cards once more", "icon": "plant/reroll", "boosts": "reroll", "part": 1, "price": 340},
+      {"id": "merchant", "name": "Old Friend", "text": "A merchant comes early, at half price", "icon": "visitors/merchant_cap", "boosts": "merchant", "part": 1, "price": 420, "big": true},
+      {"id": "fourth_card", "name": "Four Leaves", "text": "A fourth card at every level-up", "icon": "plant/card", "boosts": "cards", "part": 1, "price": 600, "big": true}
     ] }
   ]
 }

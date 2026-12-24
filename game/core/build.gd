@@ -34,6 +34,8 @@ var gold: int = 0  ## found this night
 
 var deals: Array[Deal] = []  ## made with the stranger this night
 
+var card_count: int = CARDS  ## at every level-up
+var rerolls: int = 0  ## how often the cards can still be swapped tonight
 var lasting: Dictionary = {}  ## what the garlic plant gives, every night: what to which part
 
 var _lent: StringName = &""  # what a shrine boosts for a while
@@ -117,7 +119,7 @@ func charm_ids() -> Array[StringName]:
 	return owned
 
 
-## Up to three different cards. When there's little left to improve, the extra card fills in.
+## A few different cards. When there's little left to improve, the extra card fills in.
 func offer() -> Array[Card]:
 	var cards := _possible()
 	for i: int in range(cards.size() - 1, 0, -1):  # shuffled with our own luck, so a seed repeats a night
@@ -125,8 +127,28 @@ func offer() -> Array[Card]:
 		var kept := cards[i]
 		cards[i] = cards[other]
 		cards[other] = kept
-	if cards.size() < CARDS:
+	if cards.size() < card_count:
 		cards.append(_card(_extra, 0))
+	return cards.slice(0, card_count)
+
+
+## Other cards than these, as far as there are others. Costs one reroll.
+func swap(old: Array[Card]) -> Array[Card]:
+	rerolls -= 1
+	var ids := old.map(func(card: Card) -> StringName: return card.id)
+	var cards := _possible()
+	cards.shuffle()
+	var fresh := cards.filter(func(card: Card) -> bool: return card.id not in ids)
+	fresh.append_array(cards.filter(func(card: Card) -> bool: return card.id in ids))
+	if fresh.size() < card_count:
+		fresh.append(_card(_extra, 0))
+	return fresh.slice(0, card_count)
+
+
+## The weapons the hero doesn't have yet, to begin the night with one of them.
+func offer_weapons() -> Array[Card]:
+	var cards := _possible().filter(func(card: Card) -> bool:
+		return card.level == 1 and _weapons.any(func(one: WeaponKind) -> bool: return one.id == card.id))
 	return cards.slice(0, CARDS)
 
 

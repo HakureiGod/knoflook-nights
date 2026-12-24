@@ -27,6 +27,7 @@ var build := Build.new()
 
 var _beat := Beat.NONE
 var _to_choose: int = 0
+var _offered: Array[Build.Card] = []
 var _show: Tween
 var _cards: LevelCards
 var _bar: ProgressBar
@@ -49,6 +50,9 @@ func _init(cards: LevelCards, bar: ProgressBar, label: Label, sounds: Sounds) ->
 	_sounds = sounds
 	_cards.sounds = sounds
 	_cards.chosen.connect(_release)
+	_cards.swapped.connect(func() -> void:
+		_offered = build.swap(_offered)
+		_show_cards())
 	_bar_fill = _bar.get_theme_stylebox("fill").duplicate()
 	_bar_colour = _bar_fill.bg_color
 	_bar.add_theme_stylebox_override("fill", _bar_fill)
@@ -141,7 +145,20 @@ func _begin_choice() -> void:
 
 
 func _offer() -> void:
-	_cards.show_cards(build.level - _to_choose + 1, build.offer())
+	_offered = build.offer()
+	_show_cards()
+
+
+func _show_cards() -> void:
+	_cards.show_cards("Level %d" % (build.level - _to_choose + 1), _offered, build.rerolls)
+
+
+## A weapon to begin the night with. Only when nothing else is going on.
+func offer_weapon() -> void:
+	_beat = Beat.CHOICE
+	_to_choose += 1  # it goes just like a level
+	stand_still()
+	_cards.show_cards("Second weapon", build.offer_weapons())
 
 
 ## The chosen card has landed in the hero.

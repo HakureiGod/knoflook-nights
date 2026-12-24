@@ -12,9 +12,10 @@ class Upgrade:
 	var name: String
 	var text: String
 	var icon: String  ## in assets/art, without .png
-	var boosts: StringName  ## anything Build knows, or health or level_heal
+	var boosts: StringName  ## anything Build knows, or what TestField._use_plant knows
 	var part: float
 	var price: int
+	var is_big: bool  ## at the end of a path: it changes how a night goes
 
 class Path:
 	var name: String
@@ -109,6 +110,7 @@ static func _load_all() -> Array[Path]:
 			upgrade.boosts = StringName(one.boosts)
 			upgrade.part = one.part
 			upgrade.price = int(one.price)
+			upgrade.is_big = one.get("big", false)
 			path.upgrades.append(upgrade)
 		found.append(path)
 	return found

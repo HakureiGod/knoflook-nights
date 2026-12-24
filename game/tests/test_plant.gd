@@ -39,7 +39,7 @@ func test_too_little_gold() -> void:
 
 
 func test_all_gold_comes_back() -> void:
-	_begin(5000)
+	_begin(9000)
 	for path: Plant.Path in Plant.paths:
 		for upgrade: Plant.Upgrade in path.upgrades:
 			check(Plant.buy(upgrade), upgrade.name)
@@ -47,7 +47,7 @@ func test_all_gold_comes_back() -> void:
 	check(not Plant.can_buy_something(), "nothing left")
 	Plant.take_back()
 	Memory.load_all()
-	check_equal(Memory.gold, 5000, "every coin")
+	check_equal(Memory.gold, 9000, "every coin")
 	check_equal(Plant.size(), 0, "a sprout again")
 	check(Plant.gifts().is_empty(), "it gives nothing")
 	_end()
@@ -71,7 +71,7 @@ func test_every_upgrade_does_something() -> void:
 		for upgrade: Plant.Upgrade in path.upgrades:
 			check(upgrade.id not in seen, "one of a kind: %s" % upgrade.id)
 			seen.append(upgrade.id)
-			check(upgrade.boosts in [&"damage", &"pace", &"reach", &"health", &"walking", &"level_heal", &"pickup", &"gold"], "known: %s" % upgrade.boosts)
+			check(upgrade.boosts in [&"damage", &"pace", &"reach", &"health", &"walking", &"level_heal", &"pickup", &"gold", &"reroll", &"chests", &"merchant", &"cards", &"revive", &"second_weapon"], "known: %s" % upgrade.boosts)
 			check(ResourceLoader.exists("res://assets/art/" + upgrade.icon + ".png"), "has a picture: %s" % upgrade.icon)
 			check(upgrade.price > 0 and upgrade.part > 0.0, "price and part")
 
@@ -88,7 +88,7 @@ func test_small_boosts_are_not_lost_in_rounding() -> void:
 
 
 func test_a_night_begins_with_what_the_plant_gives() -> void:
-	_begin(1000)
+	_begin(9000)
 	var tree := Engine.get_main_loop() as SceneTree
 	var game: TestField = load("res://features/menus/game.tscn").instantiate()
 	tree.root.add_child(game)
@@ -97,12 +97,12 @@ func test_a_night_begins_with_what_the_plant_gives() -> void:
 	for upgrade: Plant.Upgrade in Plant.paths[1].upgrades:
 		Plant.buy(upgrade)
 	game._plant_screen.changed.emit()
-	check_equal(game._health.most, Health.START + 10, "at once")
-	check_equal(game._health.left, Health.START + 10, "and full")
+	check_equal(game._health.most, Health.START + 30, "at once")
+	check_equal(game._health.left, Health.START + 30, "and full")
 	game._begin_night()
-	check_equal(game._health.most, Health.START + 10, "every night")
-	check_near(game._hero.speed, Hero.SPEED * 1.03, 0.001, "faster")
-	check_equal(game._level_heal, Health.LEVEL_HEAL + 3, "more at a level-up")
+	check_equal(game._health.most, Health.START + 30, "every night")
+	check_near(game._hero.speed, Hero.SPEED * 1.06, 0.001, "faster")
+	check_equal(game._level_heal, Health.LEVEL_HEAL + 6, "more at a level-up")
 	game.free()
 	_end()
 
@@ -131,3 +131,76 @@ func test_the_screen_buys_and_gives_back() -> void:
 	screen.free()
 	sounds.free()
 	_end()
+
+
+func test_the_big_ones_at_work() -> void:
+	_begin(9000)
+	for path: Plant.Path in Plant.paths:
+		check(path.upgrades.back().is_big, "a big one on top of %s" % path.name)
+		for upgrade: Plant.Upgrade in path.upgrades:
+			Plant.buy(upgrade)
+	var tree := Engine.get_main_loop() as SceneTree
+	var game: TestField = load("res://features/world/test_field.tscn").instantiate()
+	tree.root.add_child(game)
+	await tree.process_frame
+	check(not game._level_up.is_busy(), "the night begins first")
+	game._waves.seconds = 1.0
+	game._look_for_second_weapon()
+	check(game._level_up.is_busy(), "then it asks for a weapon")
+	game._level_up._release(&"pickaxe")
+	check_equal(game._level_up.build.weapons().size(), 2, "two weapons")
+	check_equal(game._level_up.build.level, 1, "and still the first level")
+	game._look_for_second_weapon()
+	check(not game._level_up.is_busy(), "only once")
+	check_equal(game._level_up.build.offer().size(), 4, "four cards")
+	check(game._chests.is_better, "better chests")
+	game._health.left = 0
+	game._get_up()
+	check_equal(game._health.left, ceili(game._health.most / 2.0), "up again")
+	check(game._health.is_safe(), "with a moment to get away")
+	check_equal(game._lives_left, 0, "only once a night")
+	game.free()
+	_end()
+
+
+func test_other_cards() -> void:
+	for number: int in 20:
+		var build := Build.new(number)
+		build.rerolls = 2
+		var old := build.offer()
+		var fresh := build.swap(old)
+		check_equal(fresh.size(), Build.CARDS, "as many")
+		check_equal(build.rerolls, 1, "costs one")
+		for card: Build.Card in fresh:
+			check(not old.any(func(one: Build.Card) -> bool: return one.id == card.id), "%s is another one" % card.id)
+	var weapons := Build.new(1).offer_weapons()
+	check(weapons.size() == 3 and weapons.all(func(card: Build.Card) -> bool: return card.level == 1 and card.id != Build.START_WEAPON), "three new weapons to begin with")
+
+
+func test_the_merchant_comes_early() -> void:
+	var map := GroundMap.from_file("res://data/places/greenwood.json") as EndlessMap
+	var hero := Vector2(map.start)
+	var visitors := Visitors.new(3)
+	visitors.tick(Visitors.FRIEND_AT + 1.0, hero, map, true)
+	check(visitors.guest == null, "not without the upgrade")
+	visitors.expects_friend = true
+	visitors.tick(Visitors.FRIEND_AT + 1.0, hero, map, true)
+	check(visitors.guest != null and visitors.guest.is_friend and visitors.guest.kind.id == Visitors.MERCHANT, "there he is")
+	visitors.send_away()
+	visitors.tick(Visitors.FRIEND_AT + 2.0, hero, map, true)
+	check(visitors.guest == null, "once")
+	var shop := Shop.new(Build.new(1), 3)
+	var before := shop.goods[0].price
+	shop.lower_prices(0.5)
+	check_equal(shop.goods[0].price, roundi(before * 0.5), "at half the price")
+
+
+func test_better_chests() -> void:
+	var usual := Chests.new(7)
+	var better := Chests.new(7)
+	better.is_better = true
+	var full := [0, 0]
+	for number: int in 4000:
+		full[0] += int(usual.roll() > 1)
+		full[1] += int(better.roll() > 1)
+	check_near(float(full[1]) / full[0], 2.0, 0.25, "twice as often more than one")
