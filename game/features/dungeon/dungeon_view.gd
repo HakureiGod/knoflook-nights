@@ -7,11 +7,11 @@ extends Node3D
 const ART := "res://assets/art/dungeon/"
 const SHADER := preload("res://assets/shaders/building.gdshader")
 const GATE_SHADER := preload("res://assets/shaders/gate.gdshader")
-const BANNER_TOP := 4.7
-const BANNER_ASIDE := 1.95  # metres from the middle
+const BANNER_TOP := 3.3
+const BANNER_ASIDE := 2.5  # metres from the middle
 const HOLE := 21.0  # pixels: how far it opens up round the hero
 const WIDE_HOLE := 62.0  # and when the hero is right behind it, to see who comes
-const BEHIND := 6.0  # metres that it hides behind it
+const BEHIND := 4.0  # metres that it hides behind it
 const TOOTH := 0.5  # metres; the battlements
 const PAVED := 3  # rows before the gate
 const CARPET_LONG := 2
