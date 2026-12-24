@@ -145,9 +145,12 @@ var _boss_fall: BossFall
 var _boss_bar := BossBar.new()
 var _root_view := RootView.new(_camera)
 var _soul_view := SoulView.new()
+var _hunt := SoulHunt.new()  # the souls of the Grave Candle
+var _hunt_view := HuntView.new()
 var _anvil := AnvilView.new(_sounds)
 var _chest_show := ChestShow.new(_sounds)
 var _evolution_show := EvolutionShow.new(_sounds)
+var _treasure_show := TreasureShow.new(_sounds)
 var _evolve_hint := EvolveHint.new()
 var _anvil_hint := AnvilHint.new()
 var _fusion_offer := FusionOffer.new()
@@ -183,6 +186,8 @@ func _ready() -> void:
 		_health.keep_safe(Health.LEVEL_SAFE_SECONDS))
 	add_child(_chest_show)
 	add_child(_evolution_show)
+	add_child(_treasure_show)
+	_treasure_show.finished.connect(func() -> void: _level_up.go_on())
 	add_child(_boss_show)
 	_boss_show.finished.connect(_send_boss)
 	add_child(_dawn_show)
@@ -392,6 +397,7 @@ func _warm_up() -> void:
 	_room_view.show()
 	_wave_text.say("Wave 123 of 456 Beaten!")
 	_soul_view.warm_up(_hero.place)
+	_hunt_view.warm_up(_hero.place)
 	sample.fight.coming.append(DungeonFight.Coming.new())
 	sample.fight.coming[0].place = _hero.place
 	_level_up.warm_up()
@@ -484,6 +490,7 @@ func _build_world() -> void:
 	_bomb_ring.warm_up(_hero.foot())
 	world.add_child(_root_view)
 	world.add_child(_soul_view)
+	world.add_child(_hunt_view)
 	world.add_child(_anvil)
 	world.add_child(_root_view.red_spots)
 	world.add_child(_sun_view)
@@ -514,6 +521,8 @@ func _build_world() -> void:
 		_killed += 1
 		if not kinds[kind].is_boss:
 			_bursts.add_dead(place, kind)
+		if _waves != null and not kinds[kind].is_boss and _level_up.build.level_of(Finds.GRAVE_CANDLE) > 0:
+			_hunt.has_died(place, _waves.health_of(kind))
 		if kinds[kind].cloves > 0:
 			_cloves.drop(place, kinds[kind].cloves, _hero.place)
 		if kinds[kind].has_chest:
@@ -542,6 +551,8 @@ func _move_horde(delta: float) -> void:
 		_horde.tick(_hero.place, _hero.heading)
 		if _health.left > 0:
 			_arsenal.tick(_horde, _hero.place)
+			if _hunt.tick(_horde, _hero.place) > 0:
+				_sounds.play(&"poof", randf_range(1.5, 1.8))
 			_touch_hero()
 		_gather(_cloves.tick(_hero.place, _level_up.build.boost(&"pickup")))
 		_earn(_coins.tick(_hero.place, _level_up.build.boost(&"pickup")))
@@ -577,6 +588,7 @@ func _move_horde(delta: float) -> void:
 	_flock_warning.follow(_hero.foot())
 	_root_view.show_roots()
 	_show_gravekeeper(delta)
+	_hunt_view.show_souls(_hunt.souls, _tick_time / Horde.TICK)
 	_point()
 	if _health.left > 0:
 		_eat_show.show_eating(_hero.foot(), delta)
@@ -625,7 +637,7 @@ func _touch_hero() -> void:
 
 ## Whether a show may begin.
 func _is_free() -> bool:
-	return _health.left > 0 and _sunrise == null and not (_level_up.is_busy() or _chest_show.visible or _boss_show.visible)
+	return _health.left > 0 and _sunrise == null and not (_level_up.is_busy() or _chest_show.visible or _boss_show.visible or _treasure_show.visible)
 
 
 func _look_for_boss() -> void:
@@ -752,8 +764,11 @@ func _end_boss(place: Vector2) -> void:
 	_sounds.buzz(200)
 	var is_last := _boss is Nightmare
 	_shake.start(5.0 if is_last else 4.0, FALLS_APART if is_last else 0.6)
-	if _is_inside:  # what you get here comes later
+	if _is_inside:
 		_forget_boss()
+		_chests.drop(_map.nearest_walkable(place + Vector2(-1.4, 0.0)), _dungeon.chest_items(), true)
+		if _dungeon.treasure != &"" and _level_up.build.level_of(_dungeon.treasure) == 0:
+			_finds.drop(_dungeon.treasure, _map.nearest_walkable(place + Vector2(1.4, 0.0)))
 		_dungeon.fight.boss_is_beaten()
 		return
 	_chests.drop(_map.nearest_walkable(place + Vector2(-1.4, 0.0)), LAST_CHEST if is_last else BOSS_CHEST)
@@ -779,11 +794,10 @@ func _point() -> void:
 		_boss_bar.show_health(_boss.health_part(_horde))
 	if _is_inside:  # only the way out
 		_pointers.point_out(_hero.foot(), PackedVector2Array([] if _dungeon.room.is_closed else [_dungeon.room.door()]),
-			_last_of_wave())
+			_rewards_here(), _last_of_wave())
 		return
 	var wanted := PackedVector2Array()
-	for chest: Chests.Chest in _chests.lying:
-		wanted.append(chest.place)
+	wanted.append_array(_rewards_here())
 	if _anvil.is_there():
 		wanted.append(_anvil.place)
 		_anvil.make_way(_hero.place)
@@ -802,6 +816,18 @@ func _point() -> void:
 	var is_hurt := _health.left < _health.most
 	_pointers.follow_spots(_spots.felt(_hero.place, Spots.SHRINE),
 		_spots.felt(_hero.place, Spots.CAMPFIRE) if is_hurt else PackedVector2Array())
+
+
+## Chests and unique things, but not those on the other side of a dungeon's door.
+func _rewards_here() -> PackedVector2Array:
+	var places := PackedVector2Array()
+	for chest: Chests.Chest in _chests.lying:
+		places.append(chest.place)
+	for find: Finds.Find in _finds.lying:
+		if find.kind == Finds.GRAVE_CANDLE:
+			places.append(find.place)
+	return PackedVector2Array(Array(places).filter(func(place: Vector2) -> bool:
+		return place.distance_to(_hero.place) < DungeonRoom.FAR_AWAY.x / 2.0))
 
 
 func _gather(worth: int) -> void:
@@ -999,6 +1025,7 @@ func _cross_over() -> void:
 	_land.visible = not _is_inside
 	_flock_warning.clear()
 	_arsenal.use([])  # nothing that was thrown comes along
+	_hunt.souls.clear()
 	_use_build()
 	if _is_inside:
 		_horde.park()
@@ -1130,7 +1157,7 @@ func _earn(gold: int) -> void:
 
 
 func _look_for_finds() -> void:
-	if _health.left <= 0:
+	if _health.left <= 0 or not _is_free():  # one of them has a show
 		return
 	match _finds.tick(_hero.place, _health.left < _health.most):
 		Finds.FOOD:
@@ -1148,6 +1175,9 @@ func _look_for_finds() -> void:
 			_sounds.play(&"bomb")
 			_sounds.buzz(90)
 			_shake.start(4.0, 0.4)
+		Finds.GRAVE_CANDLE:
+			_level_up.stand_still()
+			_treasure_show.begin(_level_up.build.take_treasure(Finds.GRAVE_CANDLE))
 
 
 ## Walking over a chest opens it. During a level-up it waits.
@@ -1167,7 +1197,7 @@ func _look_for_chest() -> void:
 	gold = roundi(gold * build.boost(&"gold"))
 	build.gold += gold
 	_level_up.stand_still()
-	_chest_show.begin(chest.items, upgrades, gold)
+	_chest_show.begin(chest.items, upgrades, gold, chest.is_golden)
 
 
 ## An evolved weapon can't fuse. So while the Anvil waits for two weapons, a chest doesn't evolve them.
@@ -1306,9 +1336,12 @@ func _go_to_dawn() -> void:
 	_waves.seconds = maxf(_waves.seconds, _waves.bosses[-1].at)
 
 
-## A chest beside the hero, with one, three and five upgrades in turn.
+## A chest beside the hero, with one, three and five upgrades in turn. In a dungeon first its unique thing.
 func _drop_chest() -> void:
 	if _waves == null:
+		return
+	if _is_inside and _level_up.build.level_of(Finds.GRAVE_CANDLE) == 0:
+		_finds.drop(Finds.GRAVE_CANDLE, _map.nearest_walkable(_hero.place + Vector2(2.5, 0.0)))
 		return
 	_chests.drop(_map.nearest_walkable(_hero.place + Vector2(2.5, 0.0)), [1, 3, 5][_chests_tried % 3])
 	_chests_tried += 1
@@ -1356,6 +1389,8 @@ func _start_over() -> void:
 	_flock_warning.clear()
 	_chest_show.stop()
 	_evolution_show.stop()
+	_treasure_show.stop()
+	_hunt = SoulHunt.new(randi())
 	_boss_show.stop()
 	_boss_fall.stop()
 	_boss_due = -1

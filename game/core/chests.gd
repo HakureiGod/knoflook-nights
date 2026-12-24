@@ -14,6 +14,7 @@ const GOLD_INSTEAD := 30
 class Chest:
 	var place: Vector2
 	var items: int
+	var is_golden: bool = false  ## the one from a dungeon
 	var age: float = 0.0  ## seconds
 
 var lying: Array[Chest] = []
@@ -26,10 +27,11 @@ func _init(luck_seed: int = 1) -> void:
 
 
 ## items: how many upgrades are in it; 0 leaves it to luck.
-func drop(place: Vector2, items: int = 0) -> void:
+func drop(place: Vector2, items: int = 0, is_golden: bool = false) -> void:
 	var chest := Chest.new()
 	chest.place = place
 	chest.items = items if items > 0 else roll()
+	chest.is_golden = is_golden
 	lying.append(chest)
 
 

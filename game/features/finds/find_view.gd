@@ -14,7 +14,7 @@ var _finds: Finds
 
 func _init() -> void:
 	super(SpriteSheet.new({Finds.FOOD: load(ART + "food.png"), Finds.MAGNET: load(ART + "magnet.png"),
-		Finds.BOMB: load(ART + "bomb.png")}), MOST)
+		Finds.BOMB: load(ART + "bomb.png"), Finds.GRAVE_CANDLE: load(ART + "grave_candle.png")}), MOST)
 	let_glow(1.0)
 	bring_forward(IN_FRONT)
 

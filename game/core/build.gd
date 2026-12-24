@@ -39,6 +39,7 @@ var _lent_part: float = 0.0
 var _levels: Dictionary = {START_WEAPON: 1}  # id to level, for weapons and charms
 var _weapons: Array[WeaponKind] = WeaponKind.load_all()
 var _charms: Array = []
+var _treasures: Array = []  # only found in special places; they take no slot and have one level
 var _extra: Dictionary = {}
 var _boosts: Dictionary = {}
 var _luck := RandomNumberGenerator.new()
@@ -48,6 +49,7 @@ func _init(luck_seed: int = 1) -> void:
 	_luck.seed = luck_seed
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(CHARM_FILE))
 	_charms = data.charms
+	_treasures = data.treasures
 	_extra = data.extra
 
 
@@ -93,10 +95,10 @@ func weapons() -> Array[WeaponKind]:
 	return owned
 
 
-## The charms the hero carries.
+## The charms the hero carries, with what was found in a dungeon at the end.
 func charm_ids() -> Array[StringName]:
 	var owned: Array[StringName] = []
-	for charm: Dictionary in _charms:
+	for charm: Dictionary in _charms + _treasures:
 		if level_of(charm.id) > 0:
 			owned.append(StringName(charm.id))
 	return owned
@@ -122,6 +124,15 @@ func choose(id: StringName) -> void:
 			_boosts[what] = _boosts.get(what, 0.0) + charm.part
 	if id != StringName(_extra.id):
 		_levels[id] = level_of(id) + 1
+
+
+## Takes up something unique, and returns what it is.
+func take_treasure(id: StringName) -> Card:
+	_levels[id] = 1
+	for treasure: Dictionary in _treasures:
+		if StringName(treasure.id) == id:
+			return _card(treasure, 1, true)
+	return null
 
 
 ## For a while, on top of everything else: 1 is double. Nothing takes it back.

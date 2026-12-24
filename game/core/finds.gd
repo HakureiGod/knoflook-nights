@@ -6,6 +6,7 @@ extends RefCounted
 const FOOD := &"food"
 const MAGNET := &"magnet"
 const BOMB := &"bomb"
+const GRAVE_CANDLE := &"grave_candle"  ## only in a dungeon
 const REACH := 1.0  # metres
 const LANDED := 0.35  # seconds; it first hops out
 const FOOD_HEALS := 45

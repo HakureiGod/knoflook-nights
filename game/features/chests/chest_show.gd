@@ -37,9 +37,9 @@ var _light := Color.WHITE
 var _will_evolve: bool = false
 var _rows: Array[Control] = []
 var _gold_label := Label.new()
-var _chest: Texture2D = load(ART + "chest.png")
-var _lid: Texture2D = load(ART + "chest_lid.png")
-var _body: Texture2D = load(ART + "chest_open.png")
+var _chest: Texture2D
+var _lid: Texture2D
+var _body: Texture2D
 var _coin: Texture2D = load(ART + "coin.png")
 
 
@@ -53,12 +53,16 @@ func _init(sounds: Sounds) -> void:
 
 
 ## upgrades: what the hero got. items: how many it promised, which also sets the light's colour.
-func begin(items: int, upgrades: Array[Build.Card], gold: int) -> void:
+func begin(items: int, upgrades: Array[Build.Card], gold: int, is_golden: bool = false) -> void:
 	_items = items
+	var look := ART + ("golden_" if is_golden else "")
+	_chest = load(look + "chest.png")
+	_lid = load(look + "chest_lid.png")
+	_body = load(look + "chest_open.png")
 	_gold = gold
 	_light = LIGHTS[items]
 	_will_evolve = not upgrades.is_empty() and upgrades[0].is_evolution
-	if _will_evolve:
+	if _will_evolve or is_golden:
 		_light = LIGHTS[5]
 	for old: Control in _rows:
 		old.queue_free()

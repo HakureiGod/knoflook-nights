@@ -11,7 +11,7 @@ var _chests: Chests
 
 
 func _init() -> void:
-	super(SpriteSheet.new({&"chest": load(ART + "chest.png")}), MOST)
+	super(SpriteSheet.new({&"chest": load(ART + "chest.png"), &"golden": load(ART + "golden_chest.png")}), MOST)
 	let_glow(1.0)
 	bring_forward(IN_FRONT)
 
@@ -24,4 +24,4 @@ func show_chests() -> void:
 	multimesh.visible_instance_count = 0
 	for chest: Chests.Chest in _chests.lying.slice(0, MOST):
 		var hop := minf(chest.age / Chests.LANDED, 1.0)
-		add(&"chest", Vector3(chest.place.x, 4.0 * hop * (1.0 - hop) * HOP_HEIGHT, chest.place.y))
+		add(&"golden" if chest.is_golden else &"chest", Vector3(chest.place.x, 4.0 * hop * (1.0 - hop) * HOP_HEIGHT, chest.place.y))

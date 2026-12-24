@@ -8,5 +8,8 @@
     { "id": "herb_pouch", "name": "Herb Pouch", "text": "Cloves count for 12% more", "boosts": "cloves", "part": 0.12 },
     { "id": "lamp_wick", "name": "Lamp Wick", "text": "Walk 8% faster", "boosts": "walking", "part": 0.08 }
   ],
+  "treasures": [
+    { "id": "grave_candle", "name": "Grave Candle", "text": "Beaten enemies sometimes let go of a soul that hits another enemy" }
+  ],
   "extra": { "id": "garlic_power", "name": "Garlic Power", "text": "5% more damage", "boosts": "damage", "part": 0.05 }
 }

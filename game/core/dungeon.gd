@@ -39,6 +39,7 @@ class Look:
 var area := Rect2i()  ## the building itself; empty while there is none
 var room: DungeonRoom  ## what is inside
 var fight: DungeonFight
+var treasure: StringName  ## the unique thing that lies here beside the chest, or ""
 var candles: Array[Candle] = []
 var gate: float = 0.0  ## 0 is closed, 1 is open
 var look: Look
@@ -48,6 +49,7 @@ var others := PackedVector2Array()  ## places to stay away from
 
 var _map: EndlessMap
 var _fight_data: Dictionary
+var _reward: Dictionary
 var _is_opening: bool = false
 var _luck := RandomNumberGenerator.new()
 var _away: Vector2
@@ -58,6 +60,7 @@ func _init(map: EndlessMap, luck_seed: int = 1) -> void:
 	_luck.seed = luck_seed
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FILE))
 	_fight_data = data.fight
+	_reward = data.reward
 	_away = Vector2(data.away[0], data.away[1])
 	for entry: Dictionary in data.looks:
 		var one := Look.new()
@@ -155,8 +158,14 @@ func light_at_door() -> float:
 	return float(outside.filter(func(candle: Candle) -> bool: return not candle.is_broken).size()) / maxi(1, outside.size())
 
 
+## How many upgrades are in the chest.
+func chest_items() -> int:
+	return int(_reward.items)
+
+
 func _furnish() -> void:
 	fight = DungeonFight.new(room, _fight_data, _luck.randi())
+	treasure = StringName(_reward.treasure) if _luck.randi() % int(_reward.one_in) == 0 else &""
 	candles.clear()
 	var places := PackedVector2Array()
 	for side: float in [-1.0, 1.0]:
