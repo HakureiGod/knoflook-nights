@@ -1,13 +1,19 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
 // Walls and floors of a building. Every point has the distance of the ground below it, just like the sprites:
-// so whoever stands in front of a wall is drawn whole, and whoever stands behind it is hidden by it.
+// so whoever stands in front of a wall is drawn whole, and whoever stands behind it is hidden by it. Only round
+// the hero it opens up, like the trees do.
 
 #include "res://assets/shaders/night.gdshaderinc"
 
 uniform sampler2D picture : filter_nearest, repeat_disable;
 uniform vec3 tint : source_color = vec3(1.0);
 uniform float tint_part = 0.0;
+uniform float strength = 1.0;  // of the light painted on the stones
+
+const float SEE_THROUGH = 21.0;  // round hole in front of the hero, in pixels
+const float HERO_MIDDLE = 0.6;  // metres above the hero's feet
+const float FLOOR = 0.1;  // metres; what lies this low hides nobody
 
 varying vec3 place;
 
@@ -18,11 +24,26 @@ void vertex() {
 	POSITION = vec4(clip.xy, low.z / low.w * clip.w, clip.w);
 }
 
+vec2 on_screen(vec3 seen, float size) {
+	return seen.xy / -seen.z * size;
+}
+
 void fragment() {
-	vec3 color = texture(picture, UV).rgb;
+	vec4 stone = texture(picture, UV);
+	if (stone.a < 0.5) {
+		discard;
+	}
+	if (place.y > FLOOR && place.z > hero_position.z + 0.3 && mod(floor(FRAGCOORD.x) + floor(FRAGCOORD.y), 2.0) > 0.5) {
+		float size = abs(PROJECTION_MATRIX[1][1]) * 0.5 * VIEWPORT_SIZE.y;
+		vec3 hero = (VIEW_MATRIX * vec4(hero_position + vec3(0.0, HERO_MIDDLE, 0.0), 1.0)).xyz;
+		if (distance(on_screen((VIEW_MATRIX * vec4(place, 1.0)).xyz, size), on_screen(hero, size)) < SEE_THROUGH) {
+			discard;
+		}
+	}
+	vec3 color = stone.rgb;
 	if (color.r < color.b + 0.05) {  // only the stone, not the carpet
 		float light = dot(color, vec3(0.3, 0.55, 0.15));
 		color = mix(color, tint * light * 1.25, tint_part);
 	}
-	ALBEDO = lit(color * COLOR.rgb, place);
+	ALBEDO = lit(color * COLOR.rgb * strength, place);
 }

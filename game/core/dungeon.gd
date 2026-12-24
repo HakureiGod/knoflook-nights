@@ -4,6 +4,7 @@ extends RefCounted
 ## the night began, and stays there.
 
 signal came
+signal gate_moved(opens: bool)
 
 const FILE := "res://data/dungeon.json"
 const SIZE := Vector2i(8, 4)  # squares that nobody can walk through
@@ -12,6 +13,8 @@ const SIDE := 1  # and beside and behind it
 const TRIES := 2  # places a tick, so looking never holds up the game
 const FELT := 60.0  # metres; from here an arrow shows it
 const FROM_CAMP := 24.0
+const GATE_NEAR := 5.0  # metres; then the gate goes up
+const GATE_SECONDS := 0.6
 const FROM_OTHERS := 11.0  # metres, from what else is worth a visit
 
 
@@ -20,15 +23,19 @@ class Look:
 	var tint: Color
 	var part: float  ## how much of the tint
 	var banner: int
+	var pillars: Array[Vector2i] = []
 
 
 var area := Rect2i()  ## the building itself; empty while there is none
+var room: DungeonRoom  ## what is inside
+var gate: float = 0.0  ## 0 is closed, 1 is open
 var look: Look
 var looks: Array[Look] = []
 var comes_at: float = INF  ## seconds
 var others := PackedVector2Array()  ## places to stay away from
 
 var _map: EndlessMap
+var _is_opening: bool = false
 var _luck := RandomNumberGenerator.new()
 var _away: Vector2
 
@@ -44,16 +51,42 @@ func _init(map: EndlessMap, luck_seed: int = 1) -> void:
 		one.tint = Color(entry.tint)
 		one.part = entry.part
 		one.banner = int(entry.banner)
+		for pillar: Array in entry.pillars:
+			one.pillars.append(Vector2i(int(pillar[0]), int(pillar[1])))
 		looks.append(one)
 	look = looks[_luck.randi() % looks.size()]
 	if _luck.randf() < float(data.share):
 		comes_at = _luck.randf_range(data.from, data.to)
 
 
+## One right here that isn't part of the world, to draw it once in time.
+static func sample(map: EndlessMap, place: Vector2) -> Dungeon:
+	var dungeon := Dungeon.new(map)
+	dungeon.area = Rect2i(Vector2i(place.floor()), SIZE)
+	dungeon.room = DungeonRoom.new(dungeon.area.position - DungeonRoom.FAR_AWAY, dungeon.look.pillars)
+	return dungeon
+
+
 ## Call it every horde tick.
 func tick(seconds: float, hero: Vector2) -> void:
 	if not is_there() and seconds >= comes_at:
 		look_for_place(hero, _away)
+
+
+## The gate goes up when the hero comes near. Call it every horde tick.
+func move_gate(hero: Vector2, may_open: bool) -> void:
+	if not is_there():
+		return
+	var opens := may_open and door().distance_to(hero) < GATE_NEAR
+	if opens != _is_opening:
+		_is_opening = opens
+		gate_moved.emit(opens)
+	gate = move_toward(gate, float(opens), Horde.TICK / GATE_SECONDS)
+
+
+## Whether the hero walks in through the open gate.
+func is_entering(hero: Vector2) -> bool:
+	return is_there() and gate >= 1.0 and hero.y < area.end.y + 0.5 and hero.y >= area.end.y and absf(hero.x - door().x) < 0.9
 
 
 func is_there() -> bool:
@@ -76,6 +109,7 @@ func look_for_place(hero: Vector2, away: Vector2, tries: int = TRIES) -> bool:
 		var building := Rect2i(Vector2i(spot.floor()) - Vector2i(SIZE.x / 2, SIZE.y), SIZE)
 		if _fits(building):
 			area = building
+			room = DungeonRoom.new(area.position, look.pillars)
 			_map.build(area, yard_of(area))
 			came.emit()
 			return true

@@ -19,6 +19,8 @@ const OPEN_ATTEMPTS := 60
 const OBJECT_ROOM := 2.5  # metres
 const FREE_START := 4.0  # squares round the start without trees
 
+var indoors: DungeonRoom  ## while the hero is in there, nothing else exists; null outside
+
 var _recipe: Dictionary
 var _seed: int = 1
 var _grounds: Dictionary[Vector2i, PackedByteArray] = {}
@@ -37,6 +39,7 @@ var _last_ground := PackedByteArray()
 ## Another world from the same recipe.
 func begin(new_seed: int) -> void:
 	_seed = new_seed
+	indoors = null
 	_building = Rect2i()
 	_yard = Rect2i()
 	_grounds.clear()
@@ -106,6 +109,8 @@ func is_water(column: int, row: int) -> bool:
 
 
 func is_blocked(column: int, row: int) -> bool:
+	if indoors != null:
+		return not indoors.is_floor(Vector2i(column, row))
 	return _ground_code(column, row) == WATER_CODE or _building.has_point(Vector2i(column, row))
 
 

@@ -8,6 +8,8 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 uniform sampler2D picture : filter_nearest, repeat_disable;
 uniform float rod = 0.16;  // the part of the picture at the top that is wood and stays still
 
+uniform float wind = 1.0;  // 0 is none
+
 const float BLOWN = 0.2;  // metres from the wall, at its lowest point
 const float WAVE = 0.17;
 const float SWAY = 0.1;
@@ -19,7 +21,7 @@ void vertex() {
 	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float down = clamp((UV.y - rod) / (1.0 - rod), 0.0, 1.0);
 	float own = place.x * 0.35;  // no two hang the same
-	float gust = 0.65 + 0.35 * sin(TIME * 0.8 + own) * sin(TIME * 0.37 + 1.0);
+	float gust = wind * (0.65 + 0.35 * sin(TIME * 0.8 + own) * sin(TIME * 0.37 + 1.0));
 	float wave = TIME * 3.2 - down * 4.2 + UV.x * 1.8 + own;
 	place.z += down * (BLOWN + WAVE * sin(wave)) * gust;
 	place.x += down * down * SWAY * (0.35 + 0.65 * sin(TIME * 1.3 + own * 0.3)) * gust;

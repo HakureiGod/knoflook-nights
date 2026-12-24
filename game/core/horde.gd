@@ -15,6 +15,10 @@ const ROOM_STEP := 100
 const BOSS_FURTHEST := 13.0  # metres from the hero
 const GROUND_PART := 0.35  # the part of a hop spent on the ground
 
+const PARKED: Array[StringName] = [&"count", &"standing", &"x", &"z", &"old_x", &"old_z", &"kind", &"phase", &"health",
+	&"flash", &"aim_x", &"aim_z", &"mood", &"timer", &"bored_again", &"burnt_again", &"bitten_again", &"_hurt_again",
+	&"_push_x", &"_push_z"]
+
 const HERO_RADIUS := 0.45
 const TOUCH := 0.2  # metres; enemies stop just short of the hero
 ## How much of an overlap is solved at once. Each pair is looked at every second tick, to spread the work.
@@ -49,6 +53,7 @@ var bored_again := PackedInt32Array()  ## for things that circle
 var burnt_again := PackedInt32Array()  ## for fire
 var bitten_again := PackedInt32Array()  ## for a monster that leaps
 
+var _parked: Dictionary = {}  # those that wait outside: the name of each list, and what was in it
 var _widest: float = 0.0  # the largest radius there is
 var _kinds: Array[EnemyKind]
 var _map: GroundMap
@@ -102,6 +107,27 @@ func clear() -> void:
 	speed_part = 1.0
 	count = 0
 	standing = 0
+	_parked.clear()
+
+
+## Everyone stays where they are and waits, and the field is empty: the hero has gone inside.
+func park() -> void:
+	for list: StringName in PARKED:
+		_parked[list] = get(list)
+	_way_finder.forget()
+	count = 0
+	standing = 0
+
+
+## The hero is outside again. Whoever came inside is gone.
+func unpark() -> void:
+	if _parked.is_empty():
+		return
+	for list: StringName in PARKED:
+		set(list, _parked[list])
+	_parked.clear()
+	_make_room(x.size())
+	_way_finder.forget()
 
 
 ## A new enemy, out of sight; ahead of the hero when they're walking.

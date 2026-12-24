@@ -32,6 +32,8 @@ const GOLDEN_SUN := Color("ffd98a")
 const ANVIL_REACH := 1.5  # metres
 const ANVIL_NEAR := 4.0
 const HIT_PUSH := 0.9
+const CROSS_SECONDS := 0.2  # through a door: this long to dark, and as long to light again
+const OUTSIDE_SAFE := 1.5  # seconds, coming out of the dungeon
 
 ## The game opens with the menu; tests begin with a night right away.
 @export var opens_menu: bool = false
@@ -102,6 +104,10 @@ var _spots := Spots.new(_map)
 var _spot_view := SpotView.new(_camera)
 var _dungeon: Dungeon
 var _dungeon_view := DungeonView.new()
+var _room_view := RoomView.new()
+var _is_inside: bool = false  # in the dungeon
+var _crossing: float = 0.0  # seconds until it is dark; the field waits
+var _curtain := ColorRect.new()
 var _power_line := PowerLine.new()
 var _spots_called: int = 0  # with the test button
 var _shake := Shake.new()
@@ -212,6 +218,11 @@ func _ready() -> void:
 		_use_build()
 		_sounds.play(&"power")
 		_level_up.go_on())
+	_curtain.color = Color(RoomView.NOTHING, 0.0)
+	_curtain.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_curtain)
+	move_child(_curtain, _screen.get_index() + 1)
 	add_child(_hurt_edge)
 	move_child(_hurt_edge, _screen.get_index() + 1)  # under everything you read or tap
 	_set_up_pause()
@@ -236,14 +247,22 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_count_frame()
-	_light = _light.lerp(_wanted_light(), 1.0 - exp(-delta * SKY_CATCHES_UP))
+	if not _is_inside:
+		_light = _light.lerp(_wanted_light(), 1.0 - exp(-delta * SKY_CATCHES_UP))
 	NightLight.apply(_light)
-	_spots.prepare(_hero.place, CAMP_WORK if _is_in_camp and _hop_left <= 0.0 else NIGHT_WORK)
+	_spots.prepare(_place_outside(), CAMP_WORK if _is_in_camp and _hop_left <= 0.0 else NIGHT_WORK)
 	_camera.shift(_shake.tick(delta) * Settings.shake_part())
 	_hurt_edge.show_edge(_health.part(), _screen.world_size(), delta)
 	if _freeze_left > 0.0:
 		_freeze_left -= delta
 		return
+	if _crossing > 0.0:
+		_crossing -= delta
+		_curtain.color.a = 1.0 - maxf(0.0, _crossing) / CROSS_SECONDS
+		if _crossing <= 0.0:
+			_cross_over()
+		return
+	_curtain.color.a = maxf(0.0, _curtain.color.a - delta / CROSS_SECONDS)
 	if _is_in_camp:
 		_sit(delta)
 	elif _health.left > 0:
@@ -360,8 +379,16 @@ func _go_to_camp() -> void:
 
 ## Draws once what the night begins with, behind the dark curtain: the first time takes long.
 func _warm_up() -> void:
+	var sample := Dungeon.sample(_map, _hero.place)
+	_dungeon_view.use(sample)
+	_room_view.use(sample.room, sample.look)
+	_room_view.show()
 	for frame: int in 3:
 		await get_tree().process_frame
+	if _dungeon.is_there():  # a night has begun meanwhile, and has its own
+		return
+	_dungeon_view.use(null)
+	_room_view.hide()
 	if _is_in_camp and _hop_left <= 0.0:
 		_arsenal.hide()
 		_pointers.hide()
@@ -433,6 +460,7 @@ func _build_world() -> void:
 	world.add_child(_spot_view)
 	world.add_child(_camp)
 	world.add_child(_dungeon_view)
+	world.add_child(_room_view)
 	world.add_child(_eat_show)
 	world.add_child(_sparkles)
 	_eat_show.bitten.connect(_bite)
@@ -489,8 +517,11 @@ func _move_horde(delta: float) -> void:
 	while _tick_time >= Horde.TICK:
 		_tick_time -= Horde.TICK
 		if _waves != null:
-			_waves.tick(_horde, _hero.place, _hero.heading)
-			_breakables.tick(_horde, _hero.place)
+			if _is_inside:
+				_waves.seconds += Horde.TICK  # the night goes on out there
+			else:
+				_waves.tick(_horde, _hero.place, _hero.heading)
+				_breakables.tick(_horde, _hero.place)
 		_horde.tick(_hero.place, _hero.heading)
 		if _health.left > 0:
 			_arsenal.tick(_horde, _hero.place)
@@ -507,7 +538,8 @@ func _move_horde(delta: float) -> void:
 		_look_for_spots()
 		_look_for_chest()
 		_look_for_anvil()
-		if get_tree().paused:  # a show has begun
+		_look_for_doors()
+		if get_tree().paused or _crossing > 0.0:  # a show has begun
 			break
 	var moved := Time.get_ticks_usec()
 	_clock.text = _waves.clock_text() if _waves != null else ""
@@ -521,6 +553,7 @@ func _move_horde(delta: float) -> void:
 	_visitor_view.show_visitors(delta)
 	_spot_view.show_spots(_hero.foot(), delta)
 	_dungeon_view.show_dungeon(delta)
+	_room_view.show_room(delta)
 	_camp.show_camp(_hero.place, _camera.half_width(), delta)
 	_power_line.show_power(_spots.power, _spots.power_left)
 	_shine_fire()
@@ -694,6 +727,9 @@ func _forget_boss() -> void:
 
 ## Arrows to what is out of sight.
 func _point() -> void:
+	if _is_inside:  # only the way out
+		_pointers.point_out(_hero.foot(), _dungeon.room.door())
+		return
 	var wanted := PackedVector2Array()
 	for chest: Chests.Chest in _chests.lying:
 		wanted.append(chest.place)
@@ -768,7 +804,7 @@ func _use_visitors() -> void:
 
 
 func _look_for_visitors() -> void:
-	if _waves == null or _health.left <= 0:
+	if _waves == null or _health.left <= 0 or _is_inside:
 		return
 	var is_calm := _boss == null and _boss_due < 0 and not _waves.is_quiet and not _is_dawn
 	_visitors.tick(_waves.seconds, _hero.place, _map, is_calm and _is_free(), _is_free())
@@ -807,8 +843,12 @@ func _use_dungeon() -> void:
 		_land.renew(Dungeon.yard_of(_dungeon.area))
 		_horde.make_way(Rect2(_dungeon.area))
 		_dungeon_view.use(_dungeon)
+		_room_view.use(_dungeon.room, _dungeon.look)
 		_sounds.play(&"thud", 0.7)
 		_sounds.buzz(25))
+	_dungeon.gate_moved.connect(func(opens: bool) -> void:
+		_sounds.play(&"rattle", 0.6 if opens else 0.5)
+		_sounds.buzz(20))
 
 
 func _keep_dungeon_apart() -> void:
@@ -826,10 +866,65 @@ func _keep_dungeon_apart() -> void:
 
 
 func _look_for_spots() -> void:
-	if _waves != null and _health.left > 0:
+	if _waves == null or _health.left <= 0:
+		return
+	if not _is_inside:
 		_keep_dungeon_apart()
 		_dungeon.tick(_waves.seconds, _hero.place)
-		_spots.tick(_hero.place, _health.left < _health.most)
+	_spots.tick(_place_outside(), _health.left < _health.most and not _is_inside)
+
+
+## Where the hero is, or the door they went in through.
+func _place_outside() -> Vector2:
+	return _dungeon.door() if _is_inside else _hero.place
+
+
+## Walking through the gate, or back out. Not during a boss fight or at dawn: then the gate stays down.
+func _look_for_doors() -> void:
+	if _waves == null or not _is_free():
+		return
+	if _is_inside:
+		if _dungeon.room.is_leaving(_hero.place):
+			_crossing = CROSS_SECONDS
+		return
+	var is_calm := _boss == null and _boss_due < 0 and not _waves.is_quiet and not _is_dawn
+	_dungeon.move_gate(_hero.place, is_calm)
+	if is_calm and _dungeon.is_entering(_hero.place):
+		_crossing = CROSS_SECONDS
+		_sounds.play(&"land", 0.7)
+
+
+## In the dark between the forest and the room.
+func _cross_over() -> void:
+	_is_inside = not _is_inside
+	_room_view.visible = _is_inside
+	_land.visible = not _is_inside
+	_flock_warning.clear()
+	_arsenal.use([])  # nothing that was thrown comes along
+	_use_build()
+	if _is_inside:
+		_horde.park()
+		_map.indoors = _dungeon.room
+		_hero.place = _dungeon.room.inside()
+		_light = RoomView.LIGHT
+	else:
+		_map.indoors = null
+		_horde.unpark()
+		_hero.place = _dungeon.door() + Vector2(0.0, 0.4)
+		_light = _wanted_light()
+		_horde.push_back(_hero.place, HIT_PUSH_REACH, HIT_PUSH)
+		_health.keep_safe(OUTSIDE_SAFE)
+	NightLight.apply(_light)
+	_follow_hero()
+	_move_horde(0.0)
+
+
+func _stay_outside() -> void:
+	_is_inside = false
+	_crossing = 0.0
+	_curtain.color.a = 0.0
+	_room_view.hide()
+	_land.show()
 
 
 ## The nearest fire lights up the ground round it.
@@ -1024,7 +1119,7 @@ func _set_up_horde_buttons() -> void:
 	_weapon_button.pressed.connect(_give_weapon)
 	_chest_button.pressed.connect(_drop_chest)
 	_spot_button.pressed.connect(func() -> void:
-		if _health.left <= 0 or _waves == null:
+		if _health.left <= 0 or _waves == null or _is_inside:
 			return
 		var is_fire := _spots_called % 2 == 1
 		_spots_called += 1
@@ -1034,14 +1129,14 @@ func _set_up_horde_buttons() -> void:
 		if is_fire:
 			_health.left = maxi(mini(20, _health.left), _health.left - BURN_TO_TRY))
 	_visitor_button.pressed.connect(func() -> void:
-		if _waves != null and _is_free():
+		if _waves != null and _is_free() and not _is_inside:
 			var kinds := _visitors.kinds
 			_visitors.invite(_hero.place, _map, kinds[_visitors_called % kinds.size()].id)
 			if _visitors.guest.kind.does == &"shop":
 				_earn(GOLD_TO_TRY)
 			_visitors_called += 1)
 	%DungeonButton.pressed.connect(func() -> void:
-		if _waves == null or _health.left <= 0:
+		if _waves == null or _health.left <= 0 or _is_inside or _crossing > 0.0:
 			return
 		var is_first := not _dungeon.is_there()
 		if not is_first:
@@ -1053,7 +1148,7 @@ func _set_up_horde_buttons() -> void:
 		if not _dungeon.look_for_place(_hero.place, Vector2(12.0, 20.0), 200):
 			_dungeon.look_for_place(_hero.place, Vector2(20.0, 40.0), 400))
 	_find_button.pressed.connect(func() -> void:
-		_finds.drop([Finds.FOOD, Finds.MAGNET, Finds.BOMB][_finds_tried % 3], _hero.place + Vector2(2.5, 0.0))
+		_finds.drop([Finds.FOOD, Finds.MAGNET, Finds.BOMB][_finds_tried % 3], _map.nearest_walkable(_hero.place + Vector2(2.5, 0.0)))
 		_finds_tried += 1)
 	_sound_button.pressed.connect(func() -> void:
 		_sounds.is_on = not _sounds.is_on
@@ -1081,7 +1176,7 @@ func _set_up_horde_buttons() -> void:
 
 ## Calls the new enemies in turn: the boss, a flock that flies over, one that stays, a ghoul, and a slime king.
 func _call_foe() -> void:
-	if _waves == null:
+	if _waves == null or _is_inside:
 		return
 	var turn := _foes_called % 5
 	if turn == 0:
@@ -1109,7 +1204,7 @@ func _go_to_dawn() -> void:
 func _drop_chest() -> void:
 	if _waves == null:
 		return
-	_chests.drop(_hero.place + Vector2(2.5, 0.0), [1, 3, 5][_chests_tried % 3])
+	_chests.drop(_map.nearest_walkable(_hero.place + Vector2(2.5, 0.0)), [1, 3, 5][_chests_tried % 3])
 	_chests_tried += 1
 
 
@@ -1150,6 +1245,7 @@ func _send_waves() -> void:
 
 
 func _start_over() -> void:
+	_stay_outside()
 	_night_end.stop()
 	_flock_warning.clear()
 	_chest_show.stop()
@@ -1217,8 +1313,12 @@ func _set_horde_size(wanted: int) -> void:
 
 
 func _follow_hero() -> void:
-	_land.follow(_hero.place)
+	_land.follow(_place_outside())
 	RenderingServer.global_shader_parameter_set("hero_position", _hero.foot())
+	if _is_inside:
+		var middle := _dungeon.room.looked_at(_hero.place)
+		_camera.follow(Vector3(middle.x, 0.0, middle.y))
+		return
 	_camera.follow(_hero.foot() + _camera_shift)
 
 
