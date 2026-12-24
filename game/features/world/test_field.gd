@@ -264,7 +264,7 @@ func _ready() -> void:
 	_set_up_horde_buttons()
 	_show_tests()
 	if opens_menu:
-		_land.extra_above = NightSky.WORLD
+		_land.extra_above = NightSky.FURTHER
 		_go_to_camp(true)
 		_begin_sky()
 	else:
@@ -295,7 +295,7 @@ func _process(delta: float) -> void:
 		_hero.walk(_way_to_walk(delta), delta)
 	_camera_shift = _camera_shift.lerp(CAMERA_AT_CAMP if _is_in_camp else Vector3.ZERO, 1.0 - exp(-delta * 3.0))
 	if _sky != null:
-		_camera_shift = CAMERA_AT_CAMP + _sky.camera_away()
+		_camera.look_up(_sky.looks_up())
 	_follow_hero()
 	_move_horde(delta)
 	_show_hints(delta)
@@ -406,12 +406,16 @@ func _show_tests() -> void:
 ## The menu: a new world, and the garlic sits at its fire.
 ## Only when the game has just been opened.
 func _begin_sky() -> void:
-	_sky = NightSky.new(_screen.world_size(), _screen.size.x, NightLight.sky(CAMP_DARK))
+	_sky = NightSky.new(_screen.world_size())
 	add_child(_sky)
+	_sky.position = _screen.position  # over the world's picture, pixel for pixel
+	_sky.size = _screen.size
+	_camera.look_up(_sky.looks_up())
 	move_child(_sky, _menu.get_index())  # the menu's dark curtain opens on it
 	_sky.landed.connect(_menu.come_in)
 	_sky.tree_exited.connect(func() -> void:
 		_sky = null
+		_camera.look_up(0.0)
 		_land.extra_above = 0.0)
 
 

@@ -1,75 +1,77 @@
 class_name NightSky
-extends Control
-## The first thing you see: a sky full of stars over the tops of the trees. Then the view glides down to the
-## fire. A tap makes it hurry. It's drawn in game pixels, over the real world, which glides along.
+extends ColorRect
+## The first thing you see: the camera looks up at a sky full of stars, then tilts down to the fire. A tap makes
+## it hurry. The sky is drawn over the world, but only above the horizon, and follows the camera exactly; the
+## far end of the world disappears in mist.
 
 signal landed
 
+const SHADER := preload("res://assets/shaders/night_sky.gdshader")
 const HOLD := 1.1  # seconds before it moves
-const GLIDE := 3.2
+const TILTS := 3.4
 const NEARLY := 0.55  # seconds before the end the title comes in
 const HURRY := 7.0  # times as fast after a tap
-const WORLD := 30.0  # metres the world glides
-const STARS := 90
-const TWINKLES := 5  # one in this many
-const SLOW := 0.55  # how much of the way the stars go: they are far away
-const HILLS := 0.8
-const HORIZON := 46.0  # game pixels from the bottom, where the sky ends behind the trees
+const LOOKS_UP := deg_to_rad(25.0)  # above the horizon, at first
+const FURTHER := 32.0  # metres of world more than usual, because you can see that far
 const TOP := Color(0.169, 0.122, 0.302)  # like the splash of the app
 const MIDDLE := Color("2b3f7a")
-const LOW := Color("3f7f8f")
-const FAR_TREES := Color("24445f")
-const NEAR_TREES := Color("17323f")
+const LOW := Color("2f6575")
+const HILLS := Color("16303f")
+const STARS := 170
+const TWINKLES := 5  # one in this many
 const STAR := Color("f4ecd8")
+const WIDE := deg_to_rad(24.0)  # to both sides
+const STAR_LOW := deg_to_rad(5.0)
+const STAR_HIGH := deg_to_rad(64.0)
+const MOON_AT := Vector2(deg_to_rad(6.5), deg_to_rad(38.0))  # to the right, and above the horizon
 const MOON := Color("fff1c4")
 const MOON_SHADE := Color("dcc58e")
 const MOON_SIZE := 15
-const BANDS := 26
-const TREES: Array[String] = ["oak", "maple", "willow", "elder", "oak", "yew"]
-const TREE_STEP := 15
 const FALLS_AT := 0.7  # seconds; one falling star
 const FALLS := 0.55
+const FALL_FROM := Vector2(deg_to_rad(3.0), deg_to_rad(48.0))
+const FALL_WAY := Vector2(deg_to_rad(-14.0), deg_to_rad(-7.0))
 
 var _seconds: float = 0.0
 var _speed: float = 1.0
 var _is_near: bool = false
 var _pixels := Vector2(216.0, 480.0)
-var _scale: float = 1.0
-var _light := Color.WHITE
-var _stars: Array[Vector3] = []  # place, and its own moment to twinkle
-var _trees: Array[Texture2D] = []
-var _dark_trees: Array[Texture2D] = []
-var _gradient: ImageTexture
+var _stars: Array[Vector3] = []  # to the side, above the horizon, and its own moment to twinkle
 var _moon: ImageTexture
+var _lights := Control.new()
 
 
-## pixels: the size of the world's picture in game pixels, and wide: how wide that is on the screen.
-func _init(pixels: Vector2i, wide: float, light: Color) -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+## pixels: the size of the world's picture in game pixels.
+func _init(pixels: Vector2i) -> void:
 	_pixels = Vector2(pixels)
-	_scale = wide / pixels.x
-	_light = Color(light, 1.0)
+	var look := ShaderMaterial.new()
+	look.shader = SHADER
+	look.set_shader_parameter("pixels", _pixels)
+	look.set_shader_parameter("focal", _focal())
+	look.set_shader_parameter("camera_height", sin(FieldCamera.TILT) * FieldCamera.DISTANCE + FieldCamera.LOOK_AT.y)
+	for part_of_sky: Array in [["top", TOP], ["middle", MIDDLE], ["low", LOW], ["hills", HILLS]]:
+		look.set_shader_parameter(part_of_sky[0], part_of_sky[1])
+	material = look
 	var luck := RandomNumberGenerator.new()
 	luck.seed = 5
 	for number: int in STARS:
-		_stars.append(Vector3(floorf(luck.randf() * _pixels.x), floorf(luck.randf() * _pixels.y), luck.randf() * TAU))
-	for kind: String in TREES:
-		var picture: Texture2D = load("res://assets/art/greenwood/tree_%s.png" % kind)
-		_trees.append(picture)
-		_dark_trees.append(_shadow_of(picture))
-	_gradient = _make_gradient()
+		_stars.append(Vector3(luck.randf_range(-WIDE, WIDE), luck.randf_range(STAR_LOW, STAR_HIGH), luck.randf() * TAU))
 	_moon = _make_moon()
+	_lights.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_lights.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lights.draw.connect(_draw_lights)
+	add_child(_lights)
 
 
 func _process(delta: float) -> void:
 	_seconds += minf(delta, 0.05) * _speed  # a slow first frame doesn't skip anything
-	if not _is_near and _seconds >= HOLD + GLIDE - NEARLY:
+	if not _is_near and _seconds >= HOLD + TILTS - NEARLY:
 		_is_near = true
 		landed.emit()
-	if _seconds >= HOLD + GLIDE:
+	if _seconds >= HOLD + TILTS:
 		queue_free()
-	queue_redraw()
+	(material as ShaderMaterial).set_shader_parameter("looks", _looks())
+	_lights.queue_redraw()
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -77,91 +79,60 @@ func _gui_input(event: InputEvent) -> void:
 		_speed = HURRY
 
 
-## How far the view has come down: 0 is the sky, 1 the fire.
+## How far the camera has come down: 0 is the sky, 1 the fire.
 func part() -> float:
-	var straight := clampf((_seconds - HOLD) / GLIDE, 0.0, 1.0)
+	var straight := clampf((_seconds - HOLD) / TILTS, 0.0, 1.0)
 	return straight * straight * straight * (straight * (straight * 6.0 - 15.0) + 10.0)
 
 
-## Where the camera is, from its place at the fire.
-func camera_away() -> Vector3:
-	return Vector3(0.0, 0.0, -WORLD * (1.0 - part()))
+## How much further up than usual the camera looks, in radians.
+func looks_up() -> float:
+	return (FieldCamera.TILT + LOOKS_UP) * (1.0 - part())
 
 
-func _draw() -> void:
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * _scale)
-	var gone := roundf((_pixels.y + 24.0) * part())
-	var horizon := _pixels.y - HORIZON - gone
-	if horizon > 0.0:
-		draw_texture_rect(_gradient, Rect2(0.0, horizon - _pixels.y, _pixels.x, _pixels.y), false)
-		_draw_stars(roundf(gone * SLOW), horizon)
-		_draw_row(_dark_trees, FAR_TREES, horizon + 2.0 + roundf(gone * (1.0 - HILLS)), 11, 5, horizon)
-	_draw_row(_dark_trees, NEAR_TREES, horizon + 18.0, 12, 0, INF)
-	_draw_row(_trees, _light.darkened(0.35), horizon + 28.0, TREE_STEP, 3, INF)
-	_draw_row(_trees, _light, horizon + 42.0, TREE_STEP + 6, 9, INF)
+## How far above the horizon it looks.
+func _looks() -> float:
+	return looks_up() - FieldCamera.TILT
 
 
-func _draw_stars(gone: float, horizon: float) -> void:
+func _focal() -> float:
+	return FieldCamera.DISTANCE * FieldCamera.PIXELS_PER_METRE
+
+
+## Where you see something in the sky, in game pixels; far outside the picture when it's behind you.
+func _place_of(at: Vector2) -> Vector2:
+	var ahead := cos(at.x) * cos(at.y)
+	var looks := _looks()
+	var deep := ahead * cos(looks) + sin(at.y) * sin(looks)
+	if deep < 0.1:
+		return Vector2(-1000.0, -1000.0)
+	var high := sin(at.y) * cos(looks) - ahead * sin(looks)
+	return (_pixels / 2.0 + Vector2(sin(at.x) * cos(at.y), -high) * _focal() / deep).round()
+
+
+func _draw_lights() -> void:
+	_lights.draw_set_transform(Vector2.ZERO, 0.0, size / _pixels)
 	for number: int in _stars.size():
-		var place := Vector2(_stars[number].x, _stars[number].y - gone)
-		if place.y > horizon - 14.0:
+		var place := _place_of(Vector2(_stars[number].x, _stars[number].y))
+		if place.y < -2.0:
 			continue
 		if number % TWINKLES > 0:
-			draw_rect(Rect2(place, Vector2.ONE), Color(STAR, 0.35 + 0.1 * (number % 4)))
+			_dot(place, 0.4 + 0.13 * (number % 4))
 			continue
 		var shine := 0.5 + 0.5 * sin(_seconds * 3.0 + _stars[number].z)
-		draw_rect(Rect2(place, Vector2.ONE), Color(STAR, 0.6 + 0.4 * shine))
+		_dot(place, 0.7 + 0.3 * shine)
 		if shine > 0.6:
 			for side: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
-				draw_rect(Rect2(place + side, Vector2.ONE), Color(STAR, 0.35))
-	draw_texture(_moon, Vector2(roundf(_pixels.x * 0.68), roundf(_pixels.y * 0.2) - gone))
+				_dot(place + side, 0.4)
+	_lights.draw_texture(_moon, _place_of(MOON_AT) - Vector2.ONE * MOON_SIZE)
 	var fall := (_seconds - FALLS_AT) / FALLS
 	if fall > 0.0 and fall < 1.0:
-		var head := (Vector2(_pixels.x * 0.55, _pixels.y * 0.12) + Vector2(-90.0, 50.0) * fall).round()
-		for tail: int in 14:
-			var at := (head + Vector2(1.8, -1.0) * tail).round() - Vector2(0.0, gone)
-			draw_rect(Rect2(at, Vector2.ONE), Color(STAR, (1.0 - tail / 14.0) * sin(PI * fall)))
+		for tail: int in 16:
+			_dot(_place_of(FALL_FROM + FALL_WAY * (fall - tail * 0.016)), (1.0 - tail / 16.0) * sin(PI * fall))
 
 
-## A row of trees that stand on this line; nothing of it below the end.
-func _draw_row(pictures: Array[Texture2D], colour: Color, ground: float, step: int, first: int, end: float) -> void:
-	if ground < 0.0:
-		return
-	var number := first
-	var x := -float(first) * 2.0 - 8.0
-	while x < _pixels.x + 8.0:
-		var picture := pictures[(number * 7 + first) % pictures.size()]
-		var tall := float(picture.get_height())
-		var top := ground - tall + (number * 5 + first) % 7
-		var shown := minf(tall, end - top)
-		if shown > 0.0:
-			draw_texture_rect_region(picture, Rect2(roundf(x), top, picture.get_width(), shown),
-				Rect2(0.0, 0.0, picture.get_width(), shown), colour)
-		x += step + (number * 3) % 5
-		number += 1
-
-
-func _shadow_of(picture: Texture2D) -> ImageTexture:
-	var image := picture.get_image()
-	image.convert(Image.FORMAT_RGBA8)
-	for y: int in image.get_height():
-		for x: int in image.get_width():
-			image.set_pixel(x, y, Color(1.0, 1.0, 1.0, float(image.get_pixel(x, y).a > 0.5)))
-	return ImageTexture.create_from_image(image)
-
-
-## Bands of colour from top to bottom, with a checkered line between two of them.
-func _make_gradient() -> ImageTexture:
-	var image := Image.create_empty(int(_pixels.x), int(_pixels.y), false, Image.FORMAT_RGBA8)
-	var high := ceili(_pixels.y / BANDS)
-	for band: int in BANDS:
-		var down := band / (BANDS - 1.0)
-		var colour := TOP.lerp(MIDDLE, minf(1.0, down * 1.6)).lerp(LOW, smoothstep(0.55, 1.0, down))
-		image.fill_rect(Rect2i(0, band * high, image.get_width(), high), colour)
-		for x: int in range(0, image.get_width(), 2):
-			if band > 0:
-				image.set_pixel(x, band * high - 1, colour)
-	return ImageTexture.create_from_image(image)
+func _dot(place: Vector2, strength: float) -> void:
+	_lights.draw_rect(Rect2(place, Vector2.ONE), Color(STAR, strength))
 
 
 func _make_moon() -> ImageTexture:

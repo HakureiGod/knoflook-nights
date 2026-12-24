@@ -29,6 +29,11 @@ func fit(pixels: Vector2i) -> void:
 	fov = rad_to_deg(2.0 * _half_angle())
 
 
+## Turns up from its usual angle, by this many radians. It stays where it is.
+func look_up(angle: float) -> void:
+	rotation.x = angle - TILT
+
+
 func follow(point: Vector3) -> void:
 	position = point + LOOK_AT + Vector3(0.0, sin(TILT), cos(TILT)) * DISTANCE
 
