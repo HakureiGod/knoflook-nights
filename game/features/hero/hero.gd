@@ -72,6 +72,13 @@ func lift(height: float) -> void:
 	_draw_hero()
 
 
+## Which way the hero looks: below 0 to the left, above 0 to the right.
+func look(way: float) -> void:
+	if way != 0.0:
+		_picture = &"garlic_blue_left" if way < 0.0 else &"garlic_blue_right"
+	_draw_hero()
+
+
 ## All white for a moment.
 func flash() -> void:
 	_flash_left = FLASH_SECONDS

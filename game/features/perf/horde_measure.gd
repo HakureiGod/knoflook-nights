@@ -62,6 +62,6 @@ func _report() -> String:
 	var screen := DisplayServer.window_get_size()
 	var rate := DisplayServer.screen_get_refresh_rate()
 	return "Knoflook Nights %s (%s)\n%s, %s\n%d x %d, %s\n%s" % [
-		BootScreen.version_text(), "web page" if OS.has_feature("web") else "app",
+		GameVersion.text(), "web page" if OS.has_feature("web") else "app",
 		OS.get_model_name(), RenderingServer.get_video_adapter_name(),
 		screen.x, screen.y, "%.0f Hz" % rate if rate > 0.0 else "? Hz", "\n".join(_lines)]

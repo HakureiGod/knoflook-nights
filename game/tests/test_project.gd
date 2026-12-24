@@ -8,7 +8,7 @@ func test_version_has_the_agreed_form() -> void:
 	var version: String = ProjectSettings.get_setting("application/config/version", "")
 	var form := RegEx.create_from_string("^\\d+\\.\\d+\\.\\d+(-[a-z]+)?$")
 	check(form.search(version) != null, "'%s' looks like 0.0.1-alpha" % version)
-	check(BootScreen.version_text().begins_with("v" + version), "the start screen shows it")
+	check(GameVersion.text().begins_with("v" + version), "the start screen shows it")
 
 
 func test_screen_is_upright() -> void:

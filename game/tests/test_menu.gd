@@ -1,0 +1,64 @@
+extends TestCase
+## The camp where every night begins, and who comes by.
+
+const TRY := "user://test_memory.cfg"
+
+
+func test_people_are_remembered() -> void:
+	Memory.file = TRY
+	DirAccess.remove_absolute(TRY)
+	Memory.load_all()
+	check(Memory.met.is_empty(), "nobody yet")
+	Memory.remember(&"worker")
+	Memory.remember(&"stranger")
+	Memory.remember(&"worker")
+	Memory.load_all()
+	check_equal(Memory.met, [&"worker", &"stranger"] as Array[StringName], "each of them once")
+	DirAccess.remove_absolute(TRY)
+	Memory.file = Memory.FILE
+	Memory.load_all()
+
+
+func test_only_friends_come_by() -> void:
+	var camp := Camp.new()
+	camp.build_up(Vector2(10.0, 10.0))
+	for frame: int in 60 * 20:
+		camp.show_camp(camp.start, 6.75, 1.0 / 60.0)
+	check(camp._look == &"", "nobody met, nobody comes")
+	camp.friends = [&"gone_from_the_game", &"worker"]
+	var came := 0
+	var rested := 0
+	var before := &""
+	for frame: int in 60 * 60:
+		camp.show_camp(camp.start, 6.75, 1.0 / 60.0)
+		if camp._look != before:
+			before = camp._look
+			came += int(before == &"worker")
+		rested += int(is_equal_approx(absf(camp._x), Camp.STOP))
+	check(came >= 2 and came <= 6, "a friend came %d times in a minute" % came)
+	check(rested > came * 60, "and stood at the fire")
+	camp.free()
+
+
+func test_play_begins_the_night_in_the_same_world() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var field: TestField = load("res://features/menus/game.tscn").instantiate()
+	tree.root.add_child(field)
+	await tree.process_frame
+	check(field._is_in_camp and field._waves == null and field._menu.visible, "the menu")
+	field._pause()
+	check(not tree.paused, "nothing to pause yet")
+	field._menu.wants_to_play.emit()
+	for frame: int in 60:
+		field._process(1.0 / 60.0)
+	check(field._waves != null and not field._is_in_camp and field._arsenal.visible, "the night began")
+	check(field._hero.place.distance_to(field._camp.start) > 1.5, "and the garlic sets out by itself")
+	field._steering.press(0, Vector2(300.0, 300.0))
+	field._steering.drag(Vector2(400.0, 300.0))
+	var x := field._hero.place.x
+	for frame: int in 20:
+		field._process(1.0 / 60.0)
+	check(field._hero.place.x > x + 0.5, "until you steer")
+	field._leave()
+	check(field._is_in_camp and field._waves == null and field._horde.count == 0, "back at the fire")
+	field.free()

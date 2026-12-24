@@ -1,0 +1,133 @@
+class_name Menu
+extends Control
+## The menu, over the garlic at its fire: the name of the game, Play and Settings. When you play, it slides
+## away and the night begins right there. Tapping the version five times shows or hides the test buttons.
+
+signal wants_to_play
+signal wants_settings
+signal tests_switched
+
+const TAPS := 5
+const TAP_SECONDS := 0.6  # at most, between two taps
+const SLIDE_SECONDS := 0.35
+const FADE_SECONDS := 0.7
+const DARK := Color(0.169, 0.122, 0.302)  # like the splash of the app
+
+var _title := VBoxContainer.new()
+var _buttons := VBoxContainer.new()
+var _curtain := ColorRect.new()
+var _version := Button.new()
+var _taps: int = 0
+var _last_tap: int = 0
+var _slide: Tween
+
+
+func _init() -> void:
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_curtain.color = DARK
+	_curtain.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_curtain)
+	_title.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	_title.add_theme_constant_override("separation", -24)
+	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_title)
+	_add_title("Knoflook", 108, Color("f4ecd8"))
+	_add_title("Nights", 108, LevelCard.GOLD)
+	_buttons.anchor_top = 1.0
+	_buttons.anchor_bottom = 1.0
+	_buttons.anchor_right = 1.0
+	_buttons.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_buttons.add_theme_constant_override("separation", 22)
+	_buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_buttons)
+	var play := _add_button("Play", 72, 420.0)
+	play.add_theme_stylebox_override("normal", LevelCard.make_box(Color(0.3, 0.24, 0.1), LevelCard.GOLD))
+	play.add_theme_stylebox_override("hover", LevelCard.make_box(Color(0.3, 0.24, 0.1), LevelCard.GOLD))
+	play.pressed.connect(wants_to_play.emit)
+	_add_button("Settings", 42, 420.0).pressed.connect(wants_settings.emit)
+	_version.flat = true
+	_version.focus_mode = Control.FOCUS_NONE
+	_version.add_theme_font_size_override("font_size", 28)
+	for state: String in ["font_color", "font_hover_color", "font_pressed_color"]:
+		_version.add_theme_color_override(state, Color("95a0bd"))
+	for state: String in ["normal", "hover", "pressed"]:
+		_version.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	_version.custom_minimum_size.y = 80.0
+	_version.pressed.connect(_count_tap)
+	_buttons.add_child(_version)
+	hide()
+
+
+func open() -> void:
+	show()
+	show_version()
+	_let_tap(true)
+	_place(0.0)
+	_curtain.color.a = 1.0
+	_new_slide().tween_property(_curtain, "color:a", 0.0, FADE_SECONDS)
+
+
+func close() -> void:
+	_let_tap(false)
+	_curtain.color.a = 0.0
+	var slide := _new_slide()
+	slide.tween_method(_place, 0.0, 1.0, SLIDE_SECONDS).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	slide.tween_callback(hide)
+
+
+func show_version() -> void:
+	_version.text = GameVersion.text() + (" · tests on" if Settings.tests else "")
+
+
+## away: 0 in its place, 1 off the screen.
+func _place(away: float) -> void:
+	_title.position.y = lerpf(size.y * 0.13, -360.0, away)
+	_buttons.offset_bottom = lerpf(-size.y * 0.05, 560.0, away)
+	_buttons.offset_top = _buttons.offset_bottom
+
+
+func _count_tap() -> void:
+	var now := Time.get_ticks_msec()
+	_taps = _taps + 1 if now - _last_tap < TAP_SECONDS * 1000.0 else 1
+	_last_tap = now
+	if _taps < TAPS:
+		return
+	_taps = 0
+	Settings.tests = not Settings.tests
+	Settings.save_all()
+	show_version()
+	tests_switched.emit()
+
+
+func _let_tap(may: bool) -> void:
+	for button: Button in _buttons.get_children():
+		button.mouse_filter = Control.MOUSE_FILTER_STOP if may else Control.MOUSE_FILTER_IGNORE
+
+
+func _new_slide() -> Tween:
+	if _slide != null:
+		_slide.kill()
+	_slide = create_tween()
+	return _slide
+
+
+func _add_title(text: String, font_size: int, colour: Color) -> void:
+	var line := LevelCard.make_line(text, font_size, colour)
+	line.add_theme_constant_override("outline_size", 28)
+	line.add_theme_color_override("font_outline_color", Color("18142a"))
+	line.autowrap_mode = TextServer.AUTOWRAP_OFF
+	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title.add_child(line)
+
+
+func _add_button(text: String, font_size: int, wide: float) -> Button:
+	var button := Button.new()
+	button.text = text
+	button.focus_mode = Control.FOCUS_NONE
+	button.custom_minimum_size.x = wide
+	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	button.add_theme_font_size_override("font_size", font_size)
+	_buttons.add_child(button)
+	return button

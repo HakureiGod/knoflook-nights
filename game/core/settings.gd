@@ -13,6 +13,7 @@ static var sounds: int = 10
 static var vibration: bool = true
 static var shake: bool = true
 static var flashes: bool = true
+static var tests: bool = false  # the test buttons; five taps on the version in the menu
 
 
 static func _static_init() -> void:
@@ -27,6 +28,7 @@ static func load_all() -> void:
 		vibration = bool(saved.get_value("feel", "vibration", vibration))
 		shake = bool(saved.get_value("feel", "shake", shake))
 		flashes = bool(saved.get_value("feel", "flashes", flashes))
+		tests = bool(saved.get_value("hidden", "tests", tests))
 	use_volumes()
 
 
@@ -37,6 +39,7 @@ static func save_all() -> void:
 	saved.set_value("feel", "vibration", vibration)
 	saved.set_value("feel", "shake", shake)
 	saved.set_value("feel", "flashes", flashes)
+	saved.set_value("hidden", "tests", tests)
 	var problem := saved.save(file)
 	if problem != OK:
 		push_warning("Settings weren't kept: %s" % error_string(problem))

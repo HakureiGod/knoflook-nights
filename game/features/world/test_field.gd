@@ -9,7 +9,12 @@ const DEAL_ICON := 44.0
 const GOLD_TO_TRY := 60  # the test button for visitors gives this with a merchant
 const PLACE := "res://data/places/greenwood.json"
 const WAVES := "res://data/waves/greenwood.json"
-const BOOT_SCENE := "res://features/menus/boot.tscn"
+const HOP_SECONDS := 0.4  # off the stump
+const HOP_HEIGHT := 1.1  # metres
+const SET_OUT_SECONDS := 1.5  # the garlic walks by itself; steering takes over at once
+const SET_OUT := Vector2(-0.35, 0.94)  # which way
+const CAMP_DARK := 85.0  # as dark as this many seconds into a night, so the fire glows
+const CAMERA_AT_CAMP := Vector3(0.85, 0.0, 0.3)  # from the hero: the fire is in the picture too
 const SKY_CATCHES_UP := 1.6  # per second: how fast the light follows the hour
 const LUCK_SEED := 4242
 const MOST_TICKS := 3  # in one frame; after a hiccup the horde skips the rest instead of racing
@@ -24,6 +29,9 @@ const GOLDEN_SUN := Color("ffd98a")
 const ANVIL_REACH := 1.5  # metres
 const ANVIL_NEAR := 4.0
 const HIT_PUSH := 0.9
+
+## The game opens with the menu; tests begin with a night right away.
+@export var opens_menu: bool = false
 
 @onready var _screen: RetroScreen = %RetroScreen
 @onready var _steering: Steering = %Steering
@@ -90,6 +98,12 @@ var _spots := Spots.new(_map)
 var _spot_view := SpotView.new(_camera)
 var _power_line := PowerLine.new()
 var _spots_called: int = 0  # with the test button
+var _menu := Menu.new()
+var _camp := Camp.new()
+var _is_in_camp: bool = false  # sitting at the fire, in the menu
+var _hop_left: float = 0.0  # seconds, off the stump
+var _set_out_left: float = 0.0  # seconds that the garlic still walks by itself
+var _camera_shift := Vector3.ZERO  # from the hero
 var _pause_screen := PauseScreen.new(_sounds)
 var _settings_screen := SettingsScreen.new(_sounds)
 var _deal_offer := DealOffer.new()
@@ -190,10 +204,10 @@ func _ready() -> void:
 		_sounds.play(&"power")
 		_level_up.go_on())
 	_set_up_pause()
+	_set_up_menu()
 	_night_end.again.connect(_begin_night)
 	_night_end.left.connect(_leave)
 	_build_world()
-	_version.text = BootScreen.version_text()
 	_light_button.pressed.connect(_switch_light)
 	_back_button.pressed.connect(_leave)
 	_screen.resized_world.connect(_fit)
@@ -202,15 +216,22 @@ func _ready() -> void:
 	NightLight.apply(_light)
 	_follow_hero()
 	_set_up_horde_buttons()
-	_begin_night()
+	_show_tests()
+	if opens_menu:
+		_go_to_camp()
+	else:
+		_begin_night()
 
 
 func _process(delta: float) -> void:
 	_count_frame()
 	_light = _light.lerp(_wanted_light(), 1.0 - exp(-delta * SKY_CATCHES_UP))
 	NightLight.apply(_light)
-	if _health.left > 0:
-		_hero.walk(_steering.direction(), delta)
+	if _is_in_camp:
+		_sit(delta)
+	elif _health.left > 0:
+		_hero.walk(_way_to_walk(delta), delta)
+	_camera_shift = _camera_shift.lerp(CAMERA_AT_CAMP if _is_in_camp else Vector3.ZERO, 1.0 - exp(-delta * 3.0))
 	_follow_hero()
 	_move_horde(delta)
 
@@ -222,6 +243,8 @@ func _wanted_light() -> Color:
 		return Color(NightLight.MORNING, NightLight.MORNING_LANTERN)
 	if _is_dawn:  # it can be called early
 		return NightLight.sky(NightLight.RED_AT)
+	if _is_in_camp:
+		return NightLight.sky(CAMP_DARK)
 	return NightLight.sky(_waves.seconds if _waves != null else NightLight.DARK_FROM)
 
 
@@ -234,7 +257,9 @@ func _set_up_pause() -> void:
 		_end_pause()
 		_last_frame_usec = 0)
 	_pause_screen.wants_settings.connect(_settings_screen.begin)
-	_settings_screen.closed.connect(_pause_screen.open_again)
+	_settings_screen.closed.connect(func() -> void:
+		if not _is_in_camp:
+			_pause_screen.open_again())
 	_pause_screen.stopped.connect(func() -> void:
 		_end_pause()
 		_night_end.begin(_clock.text, _killed, _level_up.build, NightEnd.STOPPED, 0.0))
@@ -242,7 +267,7 @@ func _set_up_pause() -> void:
 
 ## Not while something else has stopped the game, or is about to.
 func _pause() -> void:
-	if get_tree().paused or _health.left <= 0 or _level_up.is_busy():
+	if _is_in_camp or get_tree().paused or _health.left <= 0 or _level_up.is_busy():
 		return
 	get_tree().paused = true
 	_steering.release()
@@ -268,6 +293,8 @@ func _notification(what: int) -> void:
 		NOTIFICATION_WM_GO_BACK_REQUEST:
 			if _settings_screen.visible:
 				_settings_screen.close()
+			elif _is_in_camp:
+				get_tree().quit()
 			elif _pause_screen.is_counting():
 				_pause_screen.open_again()
 			elif _pause_screen.visible:
@@ -277,7 +304,88 @@ func _notification(what: int) -> void:
 
 
 func _leave() -> void:
-	get_tree().change_scene_to_file(BOOT_SCENE)
+	_measure.stop()
+	_go_to_camp()
+
+
+func _set_up_menu() -> void:
+	add_child(_menu)
+	move_child(_menu, _pause_screen.get_index())
+	_menu.wants_to_play.connect(_set_out)
+	_menu.wants_settings.connect(_settings_screen.begin)
+	_menu.tests_switched.connect(func() -> void:
+		_show_tests()
+		_sounds.play(&"power" if Settings.tests else &"poof"))
+
+
+## The version, the numbers and the test buttons.
+func _show_tests() -> void:
+	_version.text = GameVersion.text() if Settings.tests else ""
+	_stats_label.visible = Settings.tests
+	for row: Control in [%NightButtons, _foe_button.get_parent(), _back_button.get_parent(), _visitor_button.get_parent()]:
+		row.visible = Settings.tests
+
+
+## The menu: a new world, and the garlic sits at its fire.
+func _go_to_camp() -> void:
+	_waves = null
+	_start_over()
+	_is_in_camp = true
+	_camp.friends = Memory.met
+	_arsenal.hide()
+	_pointers.hide()
+	$Margin.hide()
+	_camera_shift = CAMERA_AT_CAMP
+	_light = NightLight.sky(CAMP_DARK)
+	_hero.look(1.0)
+	_hop_left = 0.0
+	_menu.open()
+
+
+func _sit(delta: float) -> void:
+	if _hop_left <= 0.0:
+		_hero.lift(Camp.SEAT_HEIGHT)
+		_hero.look(_camp.side_of_friend())
+		return
+	_hop_left = maxf(0.0, _hop_left - delta)
+	var part := 1.0 - _hop_left / HOP_SECONDS
+	_hero.place = _camp.start + SET_OUT * part
+	_hero.lift(lerpf(Camp.SEAT_HEIGHT, 0.0, part) + 4.0 * part * (1.0 - part) * HOP_HEIGHT)
+	if _hop_left > 0.0:
+		return
+	_hero.lift(0.0)
+	_sounds.play(&"land")
+	_is_in_camp = false
+	_set_out_left = SET_OUT_SECONDS
+	_arsenal.show()
+	_pointers.show()
+	_send_waves()
+	$Margin.show()
+	$Margin.modulate.a = 0.0
+	create_tween().tween_property($Margin, "modulate:a", 1.0, 0.5)
+
+
+## Play: the garlic hops off its stump and walks out of the light, into the night.
+func _set_out() -> void:
+	if not _is_in_camp or _hop_left > 0.0:
+		return
+	_steering.release()
+	_menu.close()
+	_sounds.play(&"choose")
+	_sounds.buzz(20)
+	_hop_left = HOP_SECONDS
+	_hero.look(SET_OUT.x)
+
+
+func _way_to_walk(delta: float) -> Vector2:
+	var way := _steering.direction()
+	if _set_out_left <= 0.0:
+		return way
+	_set_out_left -= delta
+	if _steering.is_held() or not way.is_zero_approx():
+		_set_out_left = 0.0
+		return way
+	return SET_OUT
 
 
 func _build_world() -> void:
@@ -297,6 +405,7 @@ func _build_world() -> void:
 	world.add_child(_visitor_view)
 	world.add_child(_spot_view.circles)
 	world.add_child(_spot_view)
+	world.add_child(_camp)
 	world.add_child(_eat_show)
 	world.add_child(_sparkles)
 	_eat_show.bitten.connect(_bite)
@@ -384,6 +493,7 @@ func _move_horde(delta: float) -> void:
 	_find_view.show_finds()
 	_visitor_view.show_visitors(delta)
 	_spot_view.show_spots(_hero.foot(), delta)
+	_camp.show_camp(_hero.place, _camera.half_width(), delta)
 	_power_line.show_power(_spots.power, _spots.power_left)
 	_shine_fire()
 	_flock_warning.follow(_hero.foot())
@@ -503,7 +613,7 @@ func _send_boss() -> void:
 		_sounds.buzz(60 if is_last else 0))
 	_root_view.use(_boss)
 	_boss_bar.begin(EnemyKind.load_all()[_boss.kind].name)
-	_stats_label.visible = not is_last  # it would cover the giant face
+	_stats_label.visible = Settings.tests and not is_last  # it would cover the giant face
 	_boss_bar.reparent(%NightButtons.get_parent())  # at the top it would cover their faces
 	_boss_bar.get_parent().move_child(_boss_bar, 0)
 	_level_up.go_on()
@@ -541,7 +651,7 @@ func _end_boss(place: Vector2) -> void:
 
 func _forget_boss() -> void:
 	_boss = null
-	_stats_label.show()
+	_stats_label.visible = Settings.tests
 	_root_view.use(null)
 	_boss_bar.hide()
 
@@ -599,6 +709,7 @@ func _use_visitors() -> void:
 		_sounds.play(&"visitor")
 		_sounds.buzz(25))
 	_visitors.was_met.connect(func(guest: Visitors.Guest) -> void:
+		Memory.remember(guest.look)
 		_sounds.play(&"hello")
 		_sounds.buzz(25)
 		if guest.kind.does == &"shop":
@@ -660,6 +771,9 @@ func _look_for_spots() -> void:
 func _shine_fire() -> void:
 	var nearest := INF
 	var light := Vector4.ZERO
+	if _camp.visible:
+		nearest = _camp.fire().distance_to(_hero.place)
+		light = Vector4(_camp.fire().x, _camp.fire().y, FIRE_REACH, _spot_view.fire_strength(Spots.BURNS))
 	for spot: Spots.Spot in _spots.near:
 		var away := spot.place.distance_to(_hero.place)
 		if spot.kind == Spots.CAMPFIRE and not spot.is_used and away < nearest:
@@ -943,6 +1057,10 @@ func _give_weapon() -> void:
 func _begin_night() -> void:
 	_measure.stop()
 	_start_over()
+	_send_waves()
+
+
+func _send_waves() -> void:
 	_waves = Waves.from_file(WAVES, EnemyKind.load_all(), randi())
 	_waves.boss_due.connect(func(kind: int) -> void: _boss_due = kind)
 	_waves.flocks.coming.connect(func(way: Vector2) -> void:
@@ -986,6 +1104,13 @@ func _start_over() -> void:
 	_use_spots()
 	_breakables = Breakables.new(_map, EnemyKind.load_all())
 	_hero.start_over()
+	_camp.build_up(_hero.place)
+	_is_in_camp = false
+	_set_out_left = 0.0
+	_camera_shift = Vector3.ZERO
+	_pointers.show()
+	$Margin.show()
+	$Margin.modulate.a = 1.0
 	_land.start_over(_hero.place)
 	_arsenal.show()
 	_last_frame_usec = 0
@@ -1009,7 +1134,7 @@ func _set_horde_size(wanted: int) -> void:
 func _follow_hero() -> void:
 	_land.follow(_hero.place)
 	RenderingServer.global_shader_parameter_set("hero_position", _hero.foot())
-	_camera.follow(_hero.foot())
+	_camera.follow(_hero.foot() + _camera_shift)
 
 
 func _switch_light() -> void:
