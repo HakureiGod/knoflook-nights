@@ -178,6 +178,20 @@ func is_near(place: Vector2, hero: Vector2) -> bool:
 	return not _sight.is_left_behind(hero.x - place.x, hero.y - place.y)
 
 
+## Whether one of this kind stands exactly here.
+func has_at(wanted: int, place: Vector2) -> bool:
+	for i: int in count:
+		if kind[i] == wanted and Vector2(x[i], z[i]).distance_to(place) < 0.1:
+			return true
+	return false
+
+
+func take_away_all(unwanted: int) -> void:
+	for i: int in range(count - 1, -1, -1):
+		if kind[i] == unwanted:
+			_remove(i)
+
+
 func is_boss(i: int) -> bool:
 	return _kinds[kind[i]].is_boss
 
@@ -428,6 +442,7 @@ func _move(hero: Vector2, hero_direction: Vector2) -> void:
 		if my_kind.stands():
 			if _sight.is_left_behind(to_x, to_z):
 				gone.append(i)
+			phase[i] = fmod(phase[i] + TICK / my_kind.step_seconds, 1.0)  # a flame flickers
 			continue
 		if my_kind.is_boss:
 			_move_boss(i, my_kind, Vector2(to_x, to_z))

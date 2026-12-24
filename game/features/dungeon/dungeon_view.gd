@@ -1,6 +1,7 @@
 class_name DungeonView
 extends Node3D
-## Draws the old building: walls of stone blocks with a gate, a carpet that comes out, candles and two banners.
+## Draws the old building: walls of stone blocks with a gate, a carpet that comes out and two banners.
+## The candles stand among the enemies, because they can break.
 ## The tiles are those of the Dungeon in Knoflook Idle.
 
 const ART := "res://assets/art/dungeon/"
@@ -18,7 +19,6 @@ var _stones := MeshInstance3D.new()
 var _look := ShaderMaterial.new()
 var _gate := MeshInstance3D.new()
 var _bars := ShaderMaterial.new()
-var _candles := Candles.new(4)
 var _banners := Banners.new(1.0)
 
 
@@ -32,7 +32,7 @@ func _init() -> void:
 	door.size = Vector2(DungeonRoom.DOOR_WIDE, GATE_HIGH)
 	_gate.mesh = door
 	_gate.material_override = _bars
-	for part: GeometryInstance3D in [_stones, _gate, _candles, _banners]:
+	for part: GeometryInstance3D in [_stones, _gate, _banners]:
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(part)
 	hide()
@@ -50,18 +50,12 @@ func use(dungeon: Dungeon) -> void:
 	var front := float(dungeon.area.end.y)
 	_gate.position = Vector3(middle, GATE_HIGH / 2.0, front + 0.02)
 	_banners.hang(PackedFloat32Array([middle - 2.5, middle + 2.5]), front, dungeon.look.banner)
-	var places := PackedVector2Array()
-	for number: int in 4:
-		places.append(Vector2(middle + (-1.55 if number % 2 == 0 else 1.55), front + 0.35 + (number / 2) * 1.9))
-	_candles.put(places)
 
 
 ## Call it once a frame.
-func show_dungeon(delta: float) -> void:
-	if not visible:
-		return
-	_bars.set_shader_parameter("risen", _dungeon.gate)
-	_candles.flicker(delta)
+func show_dungeon() -> void:
+	if visible:
+		_bars.set_shader_parameter("risen", _dungeon.gate)
 
 
 func _build(area: Rect2i) -> void:

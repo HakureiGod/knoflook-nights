@@ -40,6 +40,17 @@ func inside() -> Vector2:
 	return door() - Vector2(0.0, STEP_IN)
 
 
+func candle_places() -> PackedVector2Array:
+	var places := PackedVector2Array()
+	var middle := door().x
+	for side: float in [-1.0, 1.0]:
+		places.append(Vector2(middle + side * 4.2, area.position.y + 0.5))
+		places.append(Vector2(middle + side * 1.6, area.end.y - 0.4))
+		for part: float in [0.3, 0.65]:
+			places.append(Vector2(middle + side * (SIZE.x / 2.0 - 0.5), area.position.y + SIZE.y * part))
+	return places
+
+
 ## Where the camera looks when the hero is here: not too far past the walls.
 func looked_at(hero: Vector2) -> Vector2:
 	var seen := Rect2(area).grow_individual(-CAMERA_ASIDE, -CAMERA_ABOVE, -CAMERA_ASIDE, -CAMERA_BELOW)

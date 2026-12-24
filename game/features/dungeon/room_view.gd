@@ -1,34 +1,37 @@
 class_name RoomView
 extends Node3D
-## Draws the room inside a dungeon: a floor with a carpet and a rug, walls, pillars, candles and banners, in the
-## dark. The wall on our side is low, so it hides nothing.
+## Draws the room inside a dungeon: a floor with a rug in the middle, walls, pillars and banners, in the dark.
+## The candles light it up until they break. The wall on our side is low, so it hides nothing.
 
 const HIGH := 3  # metres
 const LOW := 0.6  # the wall on our side
-const PILLAR_WIDE := 0.875  # metres: 14 pixels
-const PILLAR_HIGH := 2
-const RUG_TILES := Vector2i(5, 3)  # between its edges
-const RUG_FROM_WALL := 1.5  # metres
+const RUG_TILES := Vector2i(5, 5)  # between its edges
 const DARK := 0.5
-const PILLAR_DARK := 0.85  # you have to see them well
-const REACH := 5.5  # metres, of a candle
 const STRENGTH := 2.1
-const FLICKER := 0.07
+const FLICKER := 0.08
+const OUT_SECONDS := 0.35  # how long the light of a broken candle takes to go
+const MOST_CANDLES := 8  # as in the shader
+const PILLARS := 8
+const PILLAR_GLOW := 0.25  # you have to see them well
 const MOONLIGHT := Color(0.62, 0.78, 1.0)
 const NOTHING := Color("0d0a18")  # what lies behind the walls
 const LIGHT := Color(0.58, 0.54, 0.7, 0.8)  ## the light of the hour in here; its alpha is the lantern
 
+var _dungeon: Dungeon
 var _stones := MeshInstance3D.new()
 var _look := ShaderMaterial.new()
 var _nothing := MeshInstance3D.new()
-var _candles := Candles.new(16)
+var _pillars: SpriteBatch
 var _banners := Banners.new(0.3)
+var _burning := PackedFloat32Array()  # per candle inside: 1 while it burns, then down to 0
 var _seconds: float = 0.0
 
 
 func _init() -> void:
 	_look.shader = DungeonView.SHADER
 	_look.set_shader_parameter("picture", load(DungeonView.ART + "tiles.png"))
+	_look.set_shader_parameter("dark", DARK)
+	_look.set_shader_parameter("strength", STRENGTH)
 	_stones.material_override = _look
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(300.0, 300.0)
@@ -37,22 +40,26 @@ func _init() -> void:
 	paint.albedo_color = NOTHING
 	_nothing.mesh = plane
 	_nothing.material_override = paint
-	for part: GeometryInstance3D in [_nothing, _stones, _candles, _banners]:
+	for part: GeometryInstance3D in [_nothing, _stones, _banners]:
 		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(part)
 	hide()
 
 
-func use(room: DungeonRoom, look: Dungeon.Look) -> void:
+func use(dungeon: Dungeon) -> void:
+	_dungeon = dungeon
+	var room := dungeon.room
+	var look := dungeon.look
 	_look.set_shader_parameter("tint", look.tint)
 	_look.set_shader_parameter("tint_part", look.part)
 	var middle := room.door().x
 	var back := float(room.area.position.y)
 	_nothing.position = Vector3(middle, -0.1, back)
-	var places := _candle_places(room)
-	_candles.put(places)
+	_burning.resize(MOST_CANDLES)
+	_burning.fill(1.0)
 	_banners.hang(PackedFloat32Array([middle - 6.0, middle - 2.5, middle + 2.5, middle + 6.0]), back, look.banner)
-	_build(room, places)
+	_put_pillars(room, dungeon)
+	_build(room)
 
 
 ## Call it once a frame.
@@ -60,26 +67,47 @@ func show_room(delta: float) -> void:
 	if not visible:
 		return
 	_seconds += delta
-	_candles.flicker(delta)
-	_look.set_shader_parameter("strength", STRENGTH + FLICKER * sin(_seconds * 5.0) * sin(_seconds * 2.3))
+	var lights := PackedVector4Array()
+	for candle: Dungeon.Candle in _dungeon.candles:
+		if not candle.is_inside or lights.size() == MOST_CANDLES:
+			continue
+		var number := lights.size()
+		_burning[number] = move_toward(_burning[number], 0.0 if candle.is_broken else 1.0, delta / OUT_SECONDS)
+		var flicker := 1.0 + FLICKER * sin(_seconds * 7.0 + number * 2.1) * sin(_seconds * 2.9 + number)
+		lights.append(Vector4(candle.place.x, candle.place.y, _burning[number] * flicker, 0.0))
+	lights.resize(MOST_CANDLES)
+	_look.set_shader_parameter("candles", lights)
 
 
-func _candle_places(room: DungeonRoom) -> PackedVector2Array:
-	var places := PackedVector2Array()
-	var area := Rect2(room.area)
-	for side: float in [-1.0, 1.0]:
-		places.append(Vector2(room.door().x + side * 4.2, area.position.y + 0.5))
-		places.append(Vector2(room.door().x + side * 1.6, area.end.y - 0.4))
-		for part: float in [0.3, 0.65]:
-			places.append(Vector2(area.get_center().x + side * (area.size.x / 2.0 - 0.5), area.position.y + area.size.y * part))
-	return places
+## Flat pictures, like the trees outside, in the colour of the stones.
+func _put_pillars(room: DungeonRoom, dungeon: Dungeon) -> void:
+	if _pillars == null:
+		var pictures: Dictionary = {}
+		for look: Dungeon.Look in dungeon.looks:
+			pictures[look.id] = _coloured(load(DungeonView.ART + "pillar.png"), look)
+		_pillars = SpriteBatch.new(SpriteSheet.new(pictures), PILLARS)
+		_pillars.let_glow(PILLAR_GLOW)
+		add_child(_pillars)
+	_pillars.multimesh.visible_instance_count = 0
+	for pillar: Vector2i in room.pillars:
+		_pillars.add(dungeon.look.id, Vector3(pillar.x + 0.5, 0.0, pillar.y + 0.9))
 
 
-func _build(room: DungeonRoom, candles: PackedVector2Array) -> void:
+## The same as the shader does with the stones.
+static func _coloured(picture: Texture2D, look: Dungeon.Look) -> ImageTexture:
+	var image := picture.get_image()
+	image.convert(Image.FORMAT_RGBA8)
+	for y: int in image.get_height():
+		for x: int in image.get_width():
+			var colour := image.get_pixel(x, y)
+			var light := (colour.r * 0.3 + colour.g * 0.55 + colour.b * 0.15) * 1.25
+			var stone := Color(look.tint.r * light, look.tint.g * light, look.tint.b * light)
+			image.set_pixel(x, y, Color(colour.lerp(stone, look.part), colour.a))
+	return ImageTexture.create_from_image(image)
+
+
+func _build(room: DungeonRoom) -> void:
 	var stone := StoneMesh.new()
-	stone.candles = candles
-	stone.dark = DARK
-	stone.candle_reach = REACH
 	var area := room.area
 	var left := float(area.position.x)
 	var right := float(area.end.x)
@@ -99,41 +127,32 @@ func _build(room: DungeonRoom, candles: PackedVector2Array) -> void:
 		for high: int in HIGH:
 			stone.face(column, back, high, 1.0, StoneMesh.HIGH_WALL if high > 0 else StoneMesh.WALL, StoneMesh.FRONT_LIGHT)
 		stone.flat(column, back - 1.0, HIGH, StoneMesh.TOP, StoneMesh.TOP_LIGHT)
-		if not doorway.has_point(Vector2i(column, area.end.y)):
-			stone.flat(column, front, LOW, StoneMesh.TOP, StoneMesh.TOP_LIGHT)
-			stone.face(column, front + 1.0, 0.0, LOW, StoneMesh.HIGH_WALL, StoneMesh.SIDE_LIGHT)
+		if doorway.has_point(Vector2i(column, area.end.y)):  # the light of the night falls in
+			stone.flat(column, front, 0.0, StoneMesh.FLOOR, MOONLIGHT)
+			continue
+		stone.flat(column, front, LOW, StoneMesh.TOP, StoneMesh.TOP_LIGHT)
+		stone.face(column, front + 1.0, 0.0, LOW, StoneMesh.HIGH_WALL, StoneMesh.SIDE_LIGHT)
 	for x: float in [left - 1.0, right]:
 		for row: int in range(area.position.y - 1, area.end.y + 1):
 			stone.flat(x, row, HIGH, StoneMesh.TOP, StoneMesh.TOP_LIGHT)
 		for high: int in HIGH:
 			stone.face(x, front + 1.0, high, 1.0, StoneMesh.HIGH_WALL, StoneMesh.SIDE_LIGHT)
-	_lay_carpet(stone, room)
-	stone.dark = PILLAR_DARK
-	for pillar: Vector2i in room.pillars:
-		_put_pillar(stone, Vector2(pillar) + Vector2(0.5, 0.5))
+	_lay_rug(stone, Rect2(area).get_center())
 	_stones.mesh = stone.finish()
 	_stones.custom_aabb = AABB(Vector3(left, 0.0, back), Vector3(right - left, 5.0, front - back)).grow(3.0)
 
 
-## From the door to the rug at the other end. The light of the night falls in through the door.
-func _lay_carpet(stone: StoneMesh, room: DungeonRoom) -> void:
-	var edge := StoneMesh.RUG_EDGE / StoneMesh.TILE
-	var middle := room.door().x
-	var rug := Rect2(middle - RUG_TILES.x / 2.0 - edge, room.area.position.y + RUG_FROM_WALL,
-		RUG_TILES.x + edge * 2.0, RUG_TILES.y + edge * 2.0)
-	for row: int in range(ceili(rug.end.y) - 1, room.area.end.y + 1):
-		var is_doorway := row == room.area.end.y
-		for column: int in DungeonRoom.DOOR_WIDE:
-			stone.flat(room.doorway().position.x + column, row, StoneMesh.CARPET_HIGH, StoneMesh.CARPET + Vector2(column * 16.0, 0.0),
-				MOONLIGHT if is_doorway else StoneMesh.FRONT_LIGHT)
-	var y := rug.position.y
+func _lay_rug(stone: StoneMesh, middle: Vector2) -> void:
+	var size := Vector2(RUG_TILES) + Vector2.ONE * StoneMesh.RUG_EDGE / StoneMesh.TILE * 2.0
+	var y := middle.y - size.y / 2.0
 	for row: int in RUG_TILES.y + 2:
 		var down := _rug_part(row, RUG_TILES.y)
-		var x := rug.position.x
+		var x := middle.x - size.x / 2.0
 		for column: int in RUG_TILES.x + 2:
 			var along := _rug_part(column, RUG_TILES.x)
 			var part := Rect2(StoneMesh.RUG + Vector2(along.x, down.x), Vector2(along.y, down.y))
-			stone.flat_part(Rect2(x, y, along.y / StoneMesh.TILE, down.y / StoneMesh.TILE), StoneMesh.CARPET_HIGH * 2.0, part, StoneMesh.FRONT_LIGHT)
+			stone.flat_part(Rect2(x, y, along.y / StoneMesh.TILE, down.y / StoneMesh.TILE), StoneMesh.CARPET_HIGH, part,
+				StoneMesh.FRONT_LIGHT)
 			x += along.y / StoneMesh.TILE
 		y += down.y / StoneMesh.TILE
 
@@ -145,13 +164,3 @@ static func _rug_part(number: int, between: int) -> Vector2:
 	if number > between:
 		return Vector2(StoneMesh.RUG_EDGE + StoneMesh.TILE, StoneMesh.RUG_EDGE)
 	return Vector2(StoneMesh.RUG_EDGE, StoneMesh.TILE)
-
-
-func _put_pillar(stone: StoneMesh, middle: Vector2) -> void:
-	var half := PILLAR_WIDE / 2.0
-	for high: int in PILLAR_HIGH:
-		stone.face_part(Rect2(middle.x - half, high, PILLAR_WIDE, 1.0), middle.y + half, StoneMesh.PILLAR, StoneMesh.FRONT_LIGHT)
-		for x: float in [middle.x - half, middle.x + half]:
-			stone.side_part(x, Rect2(middle.y - half, high, PILLAR_WIDE, 1.0), StoneMesh.PILLAR, StoneMesh.SIDE_LIGHT)
-	stone.flat_part(Rect2(middle - Vector2(half, half), Vector2(PILLAR_WIDE, PILLAR_WIDE)), PILLAR_HIGH,
-		Rect2(StoneMesh.TOP, Vector2(16.0, 16.0)), StoneMesh.FRONT_LIGHT)

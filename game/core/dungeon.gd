@@ -6,6 +6,7 @@ extends RefCounted
 signal came
 signal gate_moved(opens: bool)
 
+const CANDLE := &"candle"  # the kind of enemy they are
 const FILE := "res://data/dungeon.json"
 const SIZE := Vector2i(8, 4)  # squares that nobody can walk through
 const YARD := 6  # squares before the door without trees, so you can see it
@@ -15,7 +16,15 @@ const FELT := 60.0  # metres; from here an arrow shows it
 const FROM_CAMP := 24.0
 const GATE_NEAR := 5.0  # metres; then the gate goes up
 const GATE_SECONDS := 0.6
+const SAME_PLACE := 0.1  # metres
 const FROM_OTHERS := 11.0  # metres, from what else is worth a visit
+
+
+## They stand among the enemies, so every weapon hits them. What is broken stays broken.
+class Candle:
+	var place: Vector2
+	var is_inside: bool
+	var is_broken: bool = false
 
 
 class Look:
@@ -28,6 +37,7 @@ class Look:
 
 var area := Rect2i()  ## the building itself; empty while there is none
 var room: DungeonRoom  ## what is inside
+var candles: Array[Candle] = []
 var gate: float = 0.0  ## 0 is closed, 1 is open
 var look: Look
 var looks: Array[Look] = []
@@ -64,6 +74,7 @@ static func sample(map: EndlessMap, place: Vector2) -> Dungeon:
 	var dungeon := Dungeon.new(map)
 	dungeon.area = Rect2i(Vector2i(place.floor()), SIZE)
 	dungeon.room = DungeonRoom.new(dungeon.area.position - DungeonRoom.FAR_AWAY, dungeon.look.pillars)
+	dungeon._put_candles()
 	return dungeon
 
 
@@ -110,10 +121,47 @@ func look_for_place(hero: Vector2, away: Vector2, tries: int = TRIES) -> bool:
 		if _fits(building):
 			area = building
 			room = DungeonRoom.new(area.position, look.pillars)
+			_put_candles()
 			_map.build(area, yard_of(area))
 			came.emit()
 			return true
 	return false
+
+
+## Puts the candles near the hero on the field. Call it now and then, and right after going in or out.
+func light_candles(horde: Horde, kind: int, health: int, hero: Vector2, is_inside: bool) -> void:
+	if not is_there():
+		return
+	for candle: Candle in candles:
+		if candle.is_broken or candle.is_inside != is_inside or not horde.is_near(candle.place, hero):
+			continue
+		if not horde.has_at(kind, candle.place):
+			horde.add_at(kind, health, candle.place, Vector2.ZERO)
+
+
+func has_broken(place: Vector2) -> void:
+	for candle: Candle in candles:
+		if candle.place.distance_to(place) < SAME_PLACE:
+			candle.is_broken = true
+
+
+## The part of the candles at the gate that still burns.
+func light_at_door() -> float:
+	var outside := candles.filter(func(candle: Candle) -> bool: return not candle.is_inside)
+	return float(outside.filter(func(candle: Candle) -> bool: return not candle.is_broken).size()) / maxi(1, outside.size())
+
+
+func _put_candles() -> void:
+	candles.clear()
+	var places := PackedVector2Array()
+	for side: float in [-1.0, 1.0]:
+		for row: int in 2:
+			places.append(Vector2(door().x + side * 1.55, area.end.y + 0.35 + row * 1.9))
+	for place: Vector2 in places + room.candle_places():
+		var candle := Candle.new()
+		candle.place = place
+		candle.is_inside = candles.size() >= places.size()
+		candles.append(candle)
 
 
 static func yard_of(building: Rect2i) -> Rect2i:

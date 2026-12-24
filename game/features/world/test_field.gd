@@ -104,6 +104,8 @@ var _spots := Spots.new(_map)
 var _spot_view := SpotView.new(_camera)
 var _dungeon: Dungeon
 var _dungeon_view := DungeonView.new()
+var _candle: int = 0  # the number of its kind
+var _candle_health: int = 1
 var _room_view := RoomView.new()
 var _is_inside: bool = false  # in the dungeon
 var _crossing: float = 0.0  # seconds until it is dark; the field waits
@@ -381,7 +383,7 @@ func _go_to_camp() -> void:
 func _warm_up() -> void:
 	var sample := Dungeon.sample(_map, _hero.place)
 	_dungeon_view.use(sample)
-	_room_view.use(sample.room, sample.look)
+	_room_view.use(sample)
 	_room_view.show()
 	for frame: int in 3:
 		await get_tree().process_frame
@@ -449,6 +451,8 @@ func _build_world() -> void:
 	world.add_child(_hero)
 	var kinds := EnemyKind.load_all()
 	_horde = Horde.new(kinds, _map, LUCK_SEED)
+	_candle = EnemyKind.find(kinds, Dungeon.CANDLE)
+	_candle_health = kinds[_candle].health
 	_horde_view = HordeView.new(_horde, kinds, HordeMeasure.SIZES.max())
 	world.add_child(_horde_view)
 	world.add_child(_clove_view)
@@ -552,7 +556,7 @@ func _move_horde(delta: float) -> void:
 	_find_view.show_finds()
 	_visitor_view.show_visitors(delta)
 	_spot_view.show_spots(_hero.foot(), delta)
-	_dungeon_view.show_dungeon(delta)
+	_dungeon_view.show_dungeon()
 	_room_view.show_room(delta)
 	_camp.show_camp(_hero.place, _camera.half_width(), delta)
 	_power_line.show_power(_spots.power, _spots.power_left)
@@ -758,7 +762,22 @@ func _gather(worth: int) -> void:
 		_level_up.gather(worth)
 
 
+## A candle gives little: one coin or a few cloves. There are many of them.
+func _break_candle(place: Vector2) -> void:
+	_dungeon.has_broken(place)
+	_bursts.add_dead(place, _candle)
+	_sounds.play(&"break", randf_range(1.2, 1.45))
+	var spot := _map.nearest_walkable(place + Vector2(0.0, 0.4))
+	if _finds.gives_gold():
+		_coins.drop(spot, Breakables.coin_worth(_waves.seconds), _hero.place)
+	else:
+		_cloves.drop(spot, Breakables.clove_worth(_waves.seconds) * 2, _hero.place)
+
+
 func _break(place: Vector2, kind: int) -> void:
+	if kind == _candle:
+		_break_candle(place)
+		return
 	_breakables.has_broken(place)
 	_bursts.add_dead(place, kind)
 	_sounds.play(&"break", randf_range(0.9, 1.15))
@@ -843,7 +862,8 @@ func _use_dungeon() -> void:
 		_land.renew(Dungeon.yard_of(_dungeon.area))
 		_horde.make_way(Rect2(_dungeon.area))
 		_dungeon_view.use(_dungeon)
-		_room_view.use(_dungeon.room, _dungeon.look)
+		_room_view.use(_dungeon)
+		_horde.take_away_all(_candle)  # of one that was here before
 		_sounds.play(&"thud", 0.7)
 		_sounds.buzz(25))
 	_dungeon.gate_moved.connect(func(opens: bool) -> void:
@@ -871,6 +891,7 @@ func _look_for_spots() -> void:
 	if not _is_inside:
 		_keep_dungeon_apart()
 		_dungeon.tick(_waves.seconds, _hero.place)
+	_dungeon.light_candles(_horde, _candle, _candle_health, _hero.place, _is_inside)
 	_spots.tick(_place_outside(), _health.left < _health.most and not _is_inside)
 
 
@@ -915,6 +936,7 @@ func _cross_over() -> void:
 		_horde.push_back(_hero.place, HIT_PUSH_REACH, HIT_PUSH)
 		_health.keep_safe(OUTSIDE_SAFE)
 	NightLight.apply(_light)
+	_dungeon.light_candles(_horde, _candle, _candle_health, _hero.place, _is_inside)
 	_follow_hero()
 	_move_horde(0.0)
 
@@ -941,7 +963,8 @@ func _shine_fire() -> void:
 			light = Vector4(spot.place.x, spot.place.y, FIRE_REACH, _spot_view.fire_strength(spot.left))
 	if _dungeon.is_there() and _dungeon.door().distance_to(_hero.place) < nearest:
 		nearest = _dungeon.door().distance_to(_hero.place)
-		light = Vector4(_dungeon.door().x, _dungeon.door().y, FIRE_REACH, _spot_view.fire_strength(Spots.BURNS))
+		light = Vector4(_dungeon.door().x, _dungeon.door().y, FIRE_REACH,
+			_spot_view.fire_strength(Spots.BURNS) * _dungeon.light_at_door())
 	var guest := _visitors.guest
 	if guest != null and guest.goal.distance_to(_hero.place) < nearest:
 		light = Vector4(guest.goal.x, guest.goal.y, FIRE_REACH, _spot_view.fire_strength(Spots.BURNS))

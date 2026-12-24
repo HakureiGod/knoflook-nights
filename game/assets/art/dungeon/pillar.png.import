@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://msq20ttrmav0"
-path="res://.godot/imported/candle_2.png-cf7ad513fdbe88402bd36314328181a5.ctex"
+uid="uid://cofmgq100hmjg"
+path="res://.godot/imported/pillar.png-9c466ee88545f46689aa701e9fc65ba0.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/art/dungeon/candle_2.png"
-dest_files=["res://.godot/imported/candle_2.png-cf7ad513fdbe88402bd36314328181a5.ctex"]
+source_file="res://assets/art/dungeon/pillar.png"
+dest_files=["res://.godot/imported/pillar.png-9c466ee88545f46689aa701e9fc65ba0.ctex"]
 
 [params]
 

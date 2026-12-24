@@ -78,7 +78,7 @@ func test_every_room_can_be_walked_through() -> void:
 		for pillar: Vector2i in room.pillars:
 			check(room.area.grow(-1).has_point(pillar), "they stand free of the wall")
 			check(not map.can_walk(Vector2(pillar) + Vector2(0.5, 0.5)), "and in the way")
-			check(absf(pillar.x + 0.5 - room.door().x) > 1.6, "but not on the carpet")
+			check(absf(pillar.x + 0.5 - room.door().x) > 1.6, "but not in the way to the door")
 		check(map.can_walk(room.inside()) and map.can_walk(room.door() + Vector2(0.0, 0.5)), "in and out")
 		check(not map.can_walk(room.door() + Vector2(3.0, 0.5)), "not through the wall")
 		check(not map.can_walk(room.door() + Vector2(0.0, 1.5)), "nor past the door")
@@ -115,7 +115,7 @@ func test_in_and_out() -> void:
 		field._horde.add(0, 5000, field._hero.place, Vector2.ZERO)
 	_walk(field, Vector2.UP, 90)
 	check(field._is_inside, "walked in")
-	check(field._horde.count == 0, "alone")
+	check(field._horde.count == field._horde.standing, "nobody there but candles")
 	var waiting: int = field._horde._parked[&"count"]
 	check(waiting >= 12, "%d wait outside" % waiting)
 	var seconds := field._waves.seconds
@@ -129,7 +129,7 @@ func test_in_and_out() -> void:
 	_walk(field, Vector2.DOWN, 60)
 	check(not field._is_inside and field._map.indoors == null, "walked out")
 	check(field._hero.place.distance_to(field._dungeon.door()) < 6.0, "at the gate")
-	check(field._horde.count >= waiting, "they are still there")
+	check(field._horde.count - field._horde.standing >= 12, "they are still there")
 	field._hero.place = field._dungeon.door()
 	field._waves.is_quiet = false
 	field._begin_night()
@@ -144,3 +144,37 @@ func _walk(field: TestField, way: Vector2, frames: int) -> void:
 	for frame: int in frames:
 		field._process(1.0 / 60.0)
 	field._steering.release()
+
+
+func test_candles_break_for_good() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var field: TestField = load("res://features/world/test_field.tscn").instantiate()
+	tree.root.add_child(field)
+	await tree.process_frame
+	field._health.keep_safe(1000.0)
+	field._waves.is_quiet = true
+	var dungeon := field._dungeon
+	check(dungeon.look_for_place(field._hero.place, Vector2(12.0, 60.0), 2000), "there is room")
+	field._hero.place = dungeon.door() + Vector2(0.0, 1.0)
+	_walk(field, Vector2.ZERO, 300)  # the garlic cloud reaches them
+	check(dungeon.light_at_door() == 0.0, "all four at the gate are broken")
+	check(_candles_of(field) == 0, "and gone")
+	field._hero.place = dungeon.door() - Vector2(0.0, 0.3)
+	field._waves.is_quiet = false
+	_walk(field, Vector2.ZERO, 60)
+	check(field._is_inside, "inside")
+	check(_candles_of(field) >= 6, "%d candles burn inside" % _candles_of(field))
+	field._hero.place = dungeon.room.candle_places()[0] + Vector2(0.0, 1.0)
+	_walk(field, Vector2.ZERO, 300)
+	var left := dungeon.candles.filter(func(candle: Dungeon.Candle) -> bool: return candle.is_inside and not candle.is_broken)
+	check(left.size() == 7, "one broke, %d burn" % left.size())
+	check(not field._horde.has_at(field._candle, dungeon.room.candle_places()[0]), "and it doesn't come back")
+	tree.paused = false
+	field.free()
+
+
+func _candles_of(field: TestField) -> int:
+	var found := 0
+	for i: int in field._horde.count:
+		found += int(field._horde.kind[i] == field._candle)
+	return found

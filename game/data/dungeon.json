@@ -7,7 +7,7 @@
   "looks": [
     {"id": "stone", "tint": "ffffff", "part": 0.0, "banner": 3, "pillars": [[4, 5], [13, 5], [4, 13], [13, 13]]},
     {"id": "moss", "tint": "8fc06a", "part": 0.4, "banner": 0, "pillars": [[4, 4], [13, 4], [4, 9], [13, 9], [4, 14], [13, 14]]},
-    {"id": "frost", "tint": "a8dcff", "part": 0.45, "banner": 4, "pillars": [[3, 7], [14, 7], [6, 13], [11, 13]]},
+    {"id": "frost", "tint": "a8dcff", "part": 0.45, "banner": 4, "pillars": [[3, 7], [14, 7], [4, 14], [13, 14]]},
     {"id": "shadow", "tint": "a488e0", "part": 0.45, "banner": 1, "pillars": [[5, 5], [12, 5], [3, 10], [14, 10], [5, 15], [12, 15]]}
   ]
 }

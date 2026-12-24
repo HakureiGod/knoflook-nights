@@ -13,15 +13,9 @@ const ARCH := Vector2(32.0, 32.0)
 const RUG := Vector2(64.0, 0.0)
 const CARPET_HIGH := 0.006  # metres; lower than everything that is drawn on the ground
 const RUG_EDGE := 9.0  # pixels; between two edges lies one tile that repeats
-const PILLAR := Rect2(104.0, 0.0, 14.0, 16.0)
 const FRONT_LIGHT := Color(1.0, 1.0, 1.0)
 const SIDE_LIGHT := Color(0.68, 0.68, 0.74)
 const TOP_LIGHT := Color(0.86, 0.86, 0.9)
-const GLOW := Color(1.0, 0.72, 0.42)
-
-var candles := PackedVector2Array()  ## these light up the stones round them
-var candle_reach: float = 4.5  ## metres
-var dark: float = 1.0  ## how light it is far from any candle
 
 var _tool := SurfaceTool.new()
 
@@ -69,17 +63,6 @@ func quad(corners: Array[Vector3], part: Rect2, light: Color) -> void:
 	var points: Array[Vector2] = [part.position, Vector2(part.end.x, part.position.y), part.end,
 		Vector2(part.position.x, part.end.y)]
 	for corner: int in [0, 1, 2, 0, 2, 3]:
-		_tool.set_color(_lit(corners[corner], light))
+		_tool.set_color(light)
 		_tool.set_uv(points[corner] / SHEET)
 		_tool.add_vertex(corners[corner])
-
-
-func _lit(corner: Vector3, light: Color) -> Color:
-	if candles.is_empty():
-		return light
-	var glow := 0.0
-	for candle: Vector2 in candles:
-		var away := Vector2(corner.x, corner.z).distance_to(candle)
-		glow += pow(maxf(0.0, 1.0 - away / candle_reach), 1.5)
-	var warm := Color(dark, dark, dark).lerp(GLOW, minf(glow, 1.0))
-	return Color(warm.r * light.r, warm.g * light.g, warm.b * light.b)

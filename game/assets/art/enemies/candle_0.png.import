@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://gr7lnbppo62o"
-path="res://.godot/imported/candle_1.png-5da5b9e6e41c77d4e927c830d1dcda36.ctex"
+uid="uid://ddokm3quo636w"
+path="res://.godot/imported/candle_0.png-94536ad876c4893f604a58aedc15ad9a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/art/dungeon/candle_1.png"
-dest_files=["res://.godot/imported/candle_1.png-5da5b9e6e41c77d4e927c830d1dcda36.ctex"]
+source_file="res://assets/art/enemies/candle_0.png"
+dest_files=["res://.godot/imported/candle_0.png-94536ad876c4893f604a58aedc15ad9a.ctex"]
 
 [params]
 

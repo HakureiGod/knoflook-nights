@@ -11,14 +11,25 @@ uniform vec3 tint : source_color = vec3(1.0);
 uniform float tint_part = 0.0;
 uniform float strength = 1.0;  // of the light painted on the stones
 
+uniform float dark = 1.0;  // how light it is far from any candle
+uniform vec4 candles[8];  // x, z, how brightly it burns
+
+const float REACH = 5.5;  // metres, of a candle
+const vec3 GLOW = vec3(1.0, 0.72, 0.42);
 const float SEE_THROUGH = 21.0;  // round hole in front of the hero, in pixels
 const float HERO_MIDDLE = 0.6;  // metres above the hero's feet
 const float FLOOR = 0.1;  // metres; what lies this low hides nobody
 
 varying vec3 place;
+varying vec3 warm;
 
 void vertex() {
 	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	float glow = 0.0;
+	for (int i = 0; i < 8; i++) {
+		glow += pow(max(0.0, 1.0 - distance(place.xz, candles[i].xy) / REACH), 1.5) * candles[i].z;
+	}
+	warm = mix(vec3(dark), GLOW, min(glow, 1.0));
 	vec4 clip = PROJECTION_MATRIX * VIEW_MATRIX * vec4(place, 1.0);
 	vec4 low = PROJECTION_MATRIX * VIEW_MATRIX * vec4(place.x, min(place.y, 0.03), place.z, 1.0);
 	POSITION = vec4(clip.xy, low.z / low.w * clip.w, clip.w);
@@ -45,5 +56,5 @@ void fragment() {
 		float light = dot(color, vec3(0.3, 0.55, 0.15));
 		color = mix(color, tint * light * 1.25, tint_part);
 	}
-	ALBEDO = lit(color * COLOR.rgb * strength, place);
+	ALBEDO = lit(color * COLOR.rgb * warm * strength, place);
 }

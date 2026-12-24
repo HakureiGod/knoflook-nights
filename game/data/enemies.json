@@ -161,6 +161,20 @@
       "pictures": ["crate"]
     },
     {
+      "id": "candle",
+      "share": 0,
+      "health": 12,
+      "cloves": 0,
+      "damage": 0,
+      "speed": 0,
+      "radius": 0.55,
+      "moves": "stand",
+      "pushed": 0,
+      "hops": false,
+      "step_seconds": 0.57,
+      "pictures": ["candle_0", "candle_1", "candle_2", "candle_3"]
+    },
+    {
       "id": "lantern",
       "share": 0,
       "health": 10,
