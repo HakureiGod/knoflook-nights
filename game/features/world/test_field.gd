@@ -10,6 +10,8 @@ const GOLD_TO_TRY := 60  # the test button for visitors gives this with a mercha
 const PLACE := "res://data/places/greenwood.json"
 const WAVES := "res://data/waves/greenwood.json"
 const FREEZE_SECONDS := 0.07  # the field stands still when the hero is hit
+const CAMP_WORK := 5000  # microseconds per frame for what lies further on
+const NIGHT_WORK := 1200
 const HOP_SECONDS := 0.4  # off the stump
 const HOP_HEIGHT := 1.1  # metres
 const SET_OUT_SECONDS := 1.5  # the garlic walks by itself; steering takes over at once
@@ -233,6 +235,7 @@ func _process(delta: float) -> void:
 	_count_frame()
 	_light = _light.lerp(_wanted_light(), 1.0 - exp(-delta * SKY_CATCHES_UP))
 	NightLight.apply(_light)
+	_spots.prepare(_hero.place, CAMP_WORK if _is_in_camp and _hop_left <= 0.0 else NIGHT_WORK)
 	_camera.shift(_shake.tick(delta) * Settings.shake_part())
 	_hurt_edge.show_edge(_health.part(), _screen.world_size(), delta)
 	if _freeze_left > 0.0:
@@ -343,14 +346,23 @@ func _go_to_camp() -> void:
 	_start_over()
 	_is_in_camp = true
 	_camp.friends = Memory.met
-	_arsenal.hide()
-	_pointers.hide()
-	$Margin.hide()
+	_breakables.tick(_horde, _hero.place)  # they stand there before the night begins
+	_warm_up()
 	_camera_shift = CAMERA_AT_CAMP
 	_light = NightLight.sky(CAMP_DARK)
 	_hero.look(1.0)
 	_hop_left = 0.0
 	_menu.open()
+
+
+## Draws once what the night begins with, behind the dark curtain: the first time takes long.
+func _warm_up() -> void:
+	for frame: int in 3:
+		await get_tree().process_frame
+	if _is_in_camp and _hop_left <= 0.0:
+		_arsenal.hide()
+		_pointers.hide()
+		$Margin.hide()
 
 
 func _sit(delta: float) -> void:
@@ -758,6 +770,7 @@ func _look_for_visitors() -> void:
 
 func _use_spots() -> void:
 	_spots = Spots.new(_map, randi())
+	_spots.is_patient = true
 	_spot_view.use(_spots)
 	_spots.counted.connect(func(spot: Spots.Spot) -> void:
 		_sounds.play(&"item", 0.8 + 0.7 * spot.charge)

@@ -11,6 +11,7 @@ const TAPS := 5
 const TAP_SECONDS := 0.6  # at most, between two taps
 const SLIDE_SECONDS := 0.35
 const FADE_SECONDS := 0.7
+const DARK_SECONDS := 0.12  # before that, everything the night needs is drawn once
 const DARK := Color(0.169, 0.122, 0.302)  # like the splash of the app
 
 var _title := VBoxContainer.new()
@@ -66,7 +67,9 @@ func open() -> void:
 	_let_tap(true)
 	_place(0.0)
 	_curtain.color.a = 1.0
-	_new_slide().tween_property(_curtain, "color:a", 0.0, FADE_SECONDS)
+	var slide := _new_slide()
+	slide.tween_interval(DARK_SECONDS)
+	slide.tween_property(_curtain, "color:a", 0.0, FADE_SECONDS)
 
 
 func close() -> void:

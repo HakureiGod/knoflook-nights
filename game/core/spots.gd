@@ -39,6 +39,8 @@ class Power:
 
 var power: Power  ## the one that is running, or null
 var power_left: float = 0.0  ## seconds
+## Whether it leaves out what prepare() has not found yet, instead of working it out at once.
+var is_patient: bool = false
 var near: Array[Spot] = []  ## those in the cells round the hero
 
 var _map: EndlessMap
@@ -68,6 +70,34 @@ func _init(map: EndlessMap, luck_seed: int = 1) -> void:
 		one.part = entry.part
 		one.seconds = entry.seconds
 		_powers.append(one)
+
+
+## Call it every frame when is_patient. Works for about this many microseconds on the places the hero may come
+## near, the nearest first, so finding them never holds up the game.
+func prepare(hero: Vector2, budget: int) -> void:
+	var from := Time.get_ticks_usec()
+	var middle := Vector2i((hero / _apart).floor())
+	while Time.get_ticks_usec() - from < budget:
+		var cell := _nearest_unknown(middle)
+		if cell == Vector2i.MAX:
+			return
+		var reach := Vector2.ONE * (_apart * 0.4 + 8.0)
+		var place := (Vector2(cell) + Vector2(0.5, 0.5)) * _apart
+		if _has_spot(cell) and _map.prepare(Rect2(place - reach, reach * 2.0)):
+			continue
+		_cells[cell] = _make_spot(cell)
+		_cell = Vector2i.MAX  # look again
+
+
+func _nearest_unknown(middle: Vector2i) -> Vector2i:
+	var found := Vector2i.MAX
+	for row: int in range(-1, 2):
+		for column: int in range(-1, 2):
+			var cell := middle + Vector2i(column, row)
+			if not _cells.has(cell) and (found == Vector2i.MAX
+					or cell.distance_squared_to(middle) < found.distance_squared_to(middle)):
+				found = cell
+	return found
 
 
 ## Call it every horde tick.
@@ -142,6 +172,8 @@ func _look_round(hero: Vector2) -> void:
 	near = _extra.duplicate()
 	for row: int in range(-1, 2):
 		for column: int in range(-1, 2):
+			if is_patient and not _cells.has(cell + Vector2i(column, row)):
+				continue
 			var spot := _spot_in(cell + Vector2i(column, row))
 			if spot != null:
 				near.append(spot)
@@ -151,6 +183,10 @@ func _spot_in(cell: Vector2i) -> Spot:
 	if not _cells.has(cell):
 		_cells[cell] = _make_spot(cell)
 	return _cells[cell]
+
+
+func _has_spot(cell: Vector2i) -> bool:
+	return _map.luck_for("spot", cell).randf() < _share
 
 
 func _make_spot(cell: Vector2i) -> Spot:

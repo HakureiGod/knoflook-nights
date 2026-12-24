@@ -60,5 +60,5 @@ func test_play_begins_the_night_in_the_same_world() -> void:
 		field._process(1.0 / 60.0)
 	check(field._hero.place.x > x + 0.5, "until you steer")
 	field._leave()
-	check(field._is_in_camp and field._waves == null and field._horde.count == 0, "back at the fire")
+	check(field._is_in_camp and field._waves == null and field._horde.count == field._horde.standing, "back at the fire")
 	field.free()

@@ -7,7 +7,7 @@ extends GroundMap
 ## another grid, so ponds never touch: there is always a way around.
 
 const BLOCK := 16  # squares on each side
-const KEPT := 7  # blocks from the hero; further ones are forgotten
+const KEPT := 13  # blocks from the hero; further ones are forgotten
 const POND_ROUNDS := 3  # a pond is a few circles in a row
 const POND_ATTEMPTS := 8
 const LAKES_ARE_RARE := 1.6  # 1: every size is as common
@@ -62,6 +62,31 @@ func forget_far(from: Vector2) -> void:
 		for block: Vector2i in blocks.keys():
 			if maxi(absi(block.x - here.x), absi(block.y - here.y)) > KEPT:
 				blocks.erase(block)
+
+
+## Works out one more block, or one more object, of what lies round here, for who will soon ask about it. Returns whether there was
+## something to do.
+func prepare(area: Rect2) -> bool:
+	var first := block_of(area.position)
+	var last := block_of(area.end)
+	for blocks: Dictionary in [_grounds, _covers]:
+		for y: int in range(first.y, last.y + 1):
+			for x: int in range(first.x, last.x + 1):
+				if blocks.has(Vector2i(x, y)):
+					continue
+				if blocks == _grounds:
+					_ground_code(x * BLOCK, y * BLOCK)
+				else:
+					thing_at(x * BLOCK, y * BLOCK)
+				return true
+	var start_cell := object_cell(area.position)
+	var end_cell := object_cell(area.end)
+	for y: int in range(start_cell.y, end_cell.y + 1):
+		for x: int in range(start_cell.x, end_cell.x + 1):
+			if not _objects.has(Vector2i(x, y)):
+				object_in(Vector2i(x, y))
+				return true
+	return false
 
 
 func is_inside(_column: int, _row: int) -> bool:

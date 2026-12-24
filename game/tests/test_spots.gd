@@ -26,6 +26,24 @@ func test_every_world_has_its_own_far_apart() -> void:
 			check(one == other or one.distance_to(other) > 15.0, "far apart")
 
 
+func test_found_bit_by_bit() -> void:
+	var patient := Spots.new(_greenwood(3))
+	patient.is_patient = true
+	var hero := Vector2(20.0, 20.0)
+	patient.tick(hero, false)
+	check(patient.near.is_empty(), "nothing yet, and nobody waits")
+	var turns := 0
+	while patient._nearest_unknown(Vector2i((hero / patient._apart).floor())) != Vector2i.MAX and turns < 5000:
+		patient.prepare(hero, 1)
+		turns += 1
+	check(turns > 50 and turns < 5000, "in %d small bites" % turns)
+	patient.tick(hero, false)
+	var hasty := Spots.new(_greenwood(3))
+	hasty.tick(hero, false)
+	check_equal(patient.near.map(func(spot: Spots.Spot) -> Vector2: return spot.place),
+		hasty.near.map(func(spot: Spots.Spot) -> Vector2: return spot.place), "the same places as at once")
+
+
 func test_a_shrine() -> void:
 	var spots := Spots.new(_greenwood(1), 3)
 	var given: Array[int] = [0, 0]
