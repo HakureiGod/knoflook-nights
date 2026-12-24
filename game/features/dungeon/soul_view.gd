@@ -4,13 +4,14 @@ extends SpriteBatch
 
 const ART := "res://assets/art/dungeon/"
 const PICTURES := 3
-const PER_SECOND := 9.0
+const PER_SECOND := 8.0
 const MOST := 60
 const HEIGHT := 0.25  # metres
 const BOB := 0.08
 const LIGHT_UP := 0.2  # seconds in which one grows out of the floor
 const GOES_OUT := 0.15
 
+var _tall: int  # pixels
 var _last: Array[Gravekeeper.Soul] = []
 var _going: Array[Dictionary] = []  # place, age: those that have just stopped
 
@@ -19,6 +20,7 @@ func _init() -> void:
 	var pictures: Dictionary = {}
 	for number: int in PICTURES:
 		pictures[StringName(str(number))] = load(ART + "soul_%d.png" % number)
+	_tall = (pictures[&"0"] as Texture2D).get_height()
 	super(SpriteSheet.new(pictures), MOST)
 	let_glow(1.0)
 
@@ -54,4 +56,4 @@ func _put(place: Vector2, turn: float, part: float) -> void:
 	var picture := StringName(str(int(turn) % PICTURES))
 	var number := add(picture, Vector3(place.x, HEIGHT + sin(turn * 0.7) * BOB, place.y))
 	if part < 1.0:
-		show_lower_part(number, picture, int((1.0 - part) * 13.0))
+		show_lower_part(number, picture, int((1.0 - part) * (_tall - 1)))
