@@ -10,6 +10,7 @@ const WALL := Vector2(0.0, 16.0)
 const HIGH_WALL := Vector2(16.0, 16.0)
 const TOP := Vector2(32.0, 16.0)
 const ARCH := Vector2(32.0, 32.0)
+const SEAM := 0.03  # pixels; keeps the colours of the next tile out
 const RUG := Vector2(64.0, 0.0)
 const CARPET_HIGH := 0.006  # metres; lower than everything that is drawn on the ground
 const RUG_EDGE := 9.0  # pixels; between two edges lies one tile that repeats
@@ -60,6 +61,7 @@ func side_part(x: float, wall: Rect2, part: Rect2, light: Color) -> void:
 
 
 func quad(corners: Array[Vector3], part: Rect2, light: Color) -> void:
+	part = part.grow(-SEAM)
 	var points: Array[Vector2] = [part.position, Vector2(part.end.x, part.position.y), part.end,
 		Vector2(part.position.x, part.end.y)]
 	for corner: int in [0, 1, 2, 0, 2, 3]:
