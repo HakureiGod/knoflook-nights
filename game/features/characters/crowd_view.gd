@@ -9,6 +9,7 @@ const FIRE := Vector2(1.7, 0.0)
 const IN_THE_WAY: Array[Vector2] = [Vector2.ZERO, FIRE, PlantView.PLACE, BoardView.PLACE]
 const ROOM := 1.1  # to stay away from those
 const APART := 1.35  # from each other, when they stop
+const BESIDE := 1.2  # nobody stops right behind or in front of the hero: they would look like one
 const TRIES := 20
 const SPEED := 0.75  # metres a second
 const WAITS := Vector2(1.5, 5.0)  # seconds, from and to
@@ -121,5 +122,7 @@ func _is_open(from: Vector2, to: Vector2, walker: Stroller) -> bool:
 	for thing: Vector2 in IN_THE_WAY:
 		if Geometry2D.get_closest_point_to_segment(thing, from, to).distance_to(thing) < ROOM:
 			return false
+	if absf(to.x) < BESIDE:
+		return false
 	return strollers.all(func(other: Stroller) -> bool:
 		return other == walker or minf(other.place.distance_to(to), other.goal.distance_to(to)) >= APART)

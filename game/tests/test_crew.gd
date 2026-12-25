@@ -156,15 +156,19 @@ func test_only_who_came_strolls_round_the_fire() -> void:
 	check_equal(crowd.strollers.size(), 3, "three came, and nobody who is still coming")
 	var went: Array[float] = [0.0, 0.0, 0.0]
 	var closest := INF
+	var beside := INF
 	for frame: int in 60 * 60:
 		var before := crowd.strollers.map(func(one: CrowdView.Stroller) -> Vector2: return one.place)
 		crowd.show_crowd(1.0 / 60.0)
 		for number: int in 3:
 			var place := crowd.strollers[number].place
 			went[number] += place.distance_to(before[number])
+			if place == before[number]:
+				beside = minf(beside, absf(place.x))
 			for thing: Vector2 in CrowdView.IN_THE_WAY:
 				closest = minf(closest, place.distance_to(thing))
 	check(went.min() > 3.0, "everybody walks: %s" % str(went))
+	check(beside >= CrowdView.BESIDE, "nobody stops behind the hero: %.2f" % beside)
 	check(closest > 1.0, "never through the fire: %.2f" % closest)
 	crowd.free()
 	_end()

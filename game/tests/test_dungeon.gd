@@ -109,6 +109,7 @@ func test_in_and_out() -> void:
 	tree.root.add_child(field)
 	await tree.process_frame
 	field._health.keep_safe(1000.0)
+	field._level_up.build.level = 40  # so the cloves never give a level-up, which holds the door
 	check(field._dungeon.look_for_place(field._hero.place, Vector2(12.0, 60.0), 2000), "there is room")
 	field._hero.place = field._dungeon.door()
 	for number: int in 12:
