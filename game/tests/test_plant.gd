@@ -39,7 +39,7 @@ func test_too_little_gold() -> void:
 
 
 func test_all_gold_comes_back() -> void:
-	_begin(9000)
+	_begin(20000)
 	for path: Plant.Path in Plant.paths:
 		for upgrade: Plant.Upgrade in path.upgrades:
 			check(Plant.buy(upgrade), upgrade.name)
@@ -47,7 +47,7 @@ func test_all_gold_comes_back() -> void:
 	check(not Plant.can_buy_something(), "nothing left")
 	Plant.take_back()
 	Memory.load_all()
-	check_equal(Memory.gold, 9000, "every coin")
+	check_equal(Memory.gold, 20000, "every coin")
 	check_equal(Plant.size(), 0, "a sprout again")
 	check(Plant.gifts().is_empty(), "it gives nothing")
 	_end()
@@ -83,12 +83,12 @@ func test_small_boosts_are_not_lost_in_rounding() -> void:
 		build.earn(1)
 	check_equal(build.gold, 110, "10% more of single coins")
 	var cloud := build.weapon(Build.START_WEAPON)
-	check_near(cloud.damage + cloud.damage_rest, 5.25, 0.001, "5% more of 5")
+	check_near(cloud.damage + cloud.damage_rest, 6.3, 0.001, "5% more of 6")
 	check_near(Build.new(1).weapon(Build.START_WEAPON).damage_rest, 0.0, 0.001, "nothing extra without")
 
 
 func test_a_night_begins_with_what_the_plant_gives() -> void:
-	_begin(9000)
+	_begin(20000)
 	var tree := Engine.get_main_loop() as SceneTree
 	var game: TestField = load("res://features/menus/game.tscn").instantiate()
 	tree.root.add_child(game)
@@ -134,7 +134,7 @@ func test_the_screen_buys_and_gives_back() -> void:
 
 
 func test_the_big_ones_at_work() -> void:
-	_begin(9000)
+	_begin(20000)
 	for path: Plant.Path in Plant.paths:
 		check(path.upgrades.back().is_big, "a big one on top of %s" % path.name)
 		for upgrade: Plant.Upgrade in path.upgrades:

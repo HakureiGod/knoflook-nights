@@ -74,12 +74,12 @@
       "text": "Flung at the farthest enemy, hits all in between",
       "attack": "cast",
       "helped_by": ["damage", "reach", "pace"],
-      "damage": 11,
+      "damage": 13,
       "damage_spread": 2,
       "seconds": 1.45,
       "reach": 6.5,
-      "width": 0.3,
-      "knockback": 0.2,
+      "width": 0.4,
+      "knockback": 0.7,
       "levels": [
         { "text": "5 more damage", "damage": 5 },
         { "text": "Hits further beside the line", "width": 0.25 },
@@ -134,7 +134,7 @@
       "knockback": 0.4,
       "kills_to_heal": 12,
       "levels": [
-        { "text": "9 more damage", "damage": 9 },
+        { "text": "10 more damage", "damage": 10 },
         { "text": "A wider cloud", "reach": 0.4 },
         { "text": "Hits faster", "seconds": -0.07 },
         { "text": "Wider, and 10 more damage", "reach": 0.4, "damage": 10 }
@@ -157,7 +157,7 @@
       "count": 4,
       "knockback": 0.5,
       "levels": [
-        { "text": "12 more damage", "damage": 12 },
+        { "text": "16 more damage", "damage": 16 },
         { "text": "Bigger drills", "splash": 0.2 },
         { "text": "12 more damage", "damage": 12 },
         { "text": "A wider circle, and 16 more damage", "reach": 0.5, "damage": 16 }
@@ -182,10 +182,10 @@
       "burn_seconds": 3,
       "burn_part": 0.3,
       "levels": [
-        { "text": "14 more damage", "damage": 14 },
+        { "text": "20 more damage", "damage": 20 },
         { "text": "A wider swing", "width": 40 },
         { "text": "The fire burns longer", "burn_seconds": 1.5 },
-        { "text": "Longer, and 14 more damage", "reach": 0.4, "damage": 14 }
+        { "text": "Longer, and 8 more damage", "reach": 0.4, "damage": 8 }
       ]
     },
     {

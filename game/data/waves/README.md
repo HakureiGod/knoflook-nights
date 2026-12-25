@@ -21,6 +21,7 @@ One JSON file per place: which enemies come in which minute. Change a number, an
 - `peaks_again`: once the list is over, there is a peak every so many seconds.
 - `bosses`: `at` is the second it comes, `calm` the part of the others that comes while it's there, `health` times its
   own health. The last one is the one at dawn.
+- `hard`: what a hard night does to the crowd, the health, the speed and the damage. 1 is no difference.
 - `carrier`: the enemy with a chest. `first` is the second it comes, `every` the seconds between two of them.
 - `endless`: from `from_minute` on, every minute adds this part of the health and speed. The speed never
   gets higher than `most_speed` times the normal one, so the hero can still get away.
