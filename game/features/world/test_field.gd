@@ -45,6 +45,7 @@ const ANVIL_NEAR := 4.0
 const HIT_PUSH := 0.9
 const LAST_FEW := 3  # of a wave in the dungeon: arrows show where they are
 const CROSS_SECONDS := 0.2  # through a door: this long to dark, and as long to light again
+const HARD_GOLD := 1.5  # times the gold of a normal night
 const OUTSIDE_SAFE := 1.5  # seconds, coming out of the dungeon
 
 ## The game opens with the menu; tests begin with a night right away.
@@ -161,6 +162,7 @@ var _pointers := Pointers.new(_camera)
 var _boss: Boss  # null while there is none
 var _anger: float = 0.0  # how red the Nightmare is; follows its health smoothly
 var _boss_due: int = -1  # its kind; its show begins as soon as nothing else is going on
+var _wages := Wages.new()
 var _since_dug: float = 1.0  # seconds since the sound of moving soil
 var _sunrise: Sunrise  # null while no light sweeps over the field
 var _sun_view := SunView.new(_camera)
@@ -894,6 +896,7 @@ func _end_night(title: String, wait: float = NightEnd.FALL_SECONDS) -> void:
 	night.level = _level_up.build.level
 	night.killed = _killed
 	night.gold = _level_up.build.gold
+	night.is_hard = _waves != null and _waves.is_hard
 	var counts := _waves != null and not _is_test_night
 	var best := Memory.best
 	var saved := Memory.gold
@@ -968,6 +971,7 @@ func _watch_goals() -> void:
 	if _waves == null or _health.left <= 0:
 		return
 	_count_goal(&"seconds", Night.whole_seconds(_waves.seconds))
+	_earn(_wages.due(_waves.seconds))
 	var is_there := _camp.visible and not _is_inside and _hero.place.distance_to(_camp.fire()) < BY_FIRE
 	_by_fire = _by_fire + Horde.TICK if is_there else 0.0
 	_count_goal(&"by_the_fire", int(_by_fire))
@@ -1749,6 +1753,10 @@ func _begin_night() -> void:
 func _send_waves() -> void:
 	_waves = Waves.from_file(WAVES, EnemyKind.load_all(), randi())
 	_waves.is_first_night = Memory.is_new
+	_wages = Wages.new()
+	_waves.is_hard = Memory.is_hard()
+	_level_up.build.gold_part = HARD_GOLD if _waves.is_hard else 1.0
+	_clock.add_theme_color_override("font_color", Menu.RED if _waves.is_hard else Color.WHITE)
 	if Characters.tried != &"":
 		_is_test_night = true
 	_make_grove()

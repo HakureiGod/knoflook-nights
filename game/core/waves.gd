@@ -62,6 +62,7 @@ var waves: Array[Wave] = []
 var bosses: Array[BossTime] = []
 var treants: Dictionary = {}  ## for the Grove
 var is_quiet: bool = false  ## nobody comes, but the clock goes on
+var is_hard: bool = false  ## chosen by someone who has reached dawn: tougher, for more gold
 var is_first_night: bool = false  ## gentle at the start, for someone who has never played
 var errors: PackedStringArray = []
 
@@ -72,6 +73,7 @@ var _next_carrier: float = 0.0  # seconds
 var _carrier_every: float = 0.0
 var _due: float = 0.0
 var _first_night: Dictionary = {}
+var _hard: Dictionary = {}
 var _rest_seconds: float = 0.0
 var _rest_part: float = 1.0
 var _peaks_again: float = 0.0  # seconds from one peak to the next, once the list is over
@@ -113,6 +115,7 @@ func _init(data: Dictionary, kinds: Array[EnemyKind], luck_seed: int = 1) -> voi
 			bosses.append(boss)
 	treants = data.get("treants", {})
 	_first_night = data.get("first_night", {})
+	_hard = data.get("hard", {})
 	_rest_seconds = data.get("rest", {}).get("seconds", 0.0)
 	_rest_part = data.get("rest", {}).get("part", 1.0)
 	_peaks_again = data.get("peaks_again", 0.0)
@@ -149,6 +152,7 @@ func tick(horde: Horde, hero: Vector2, hero_direction: Vector2) -> void:
 	diggers.tick(horde)
 	if calm == 1.0:
 		calm = flow()
+	calm *= _harder(&"crowd")
 	if is_quiet:
 		diggers.clear()
 		_walls.clear()
@@ -295,7 +299,7 @@ func _boss_health(kind: int) -> float:
 	var health := health_of(kind)
 	for boss: BossTime in bosses:
 		if boss.kind == kind and boss.is_called and boss.health > 0.0:
-			health = _kinds[kind].health * boss.health
+			health = _kinds[kind].health * boss.health * _harder(&"health")
 	return health
 
 
@@ -308,16 +312,21 @@ func now() -> Wave:
 
 
 func health_part() -> float:
-	return now().health * (1.0 + _endless_health * _endless_minutes())
+	return now().health * (1.0 + _endless_health * _endless_minutes()) * _harder(&"health")
 
 
 func speed_part() -> float:
-	return minf(now().speed * (1.0 + _endless_speed * _endless_minutes()), _most_speed) * _gentle(&"speed")
+	return minf(now().speed * (1.0 + _endless_speed * _endless_minutes()) * _harder(&"speed"), _most_speed) * _gentle(&"speed")
 
 
 ## Times what a hit takes from the hero.
 func damage_part() -> float:
-	return now().damage * _gentle(&"damage")
+	return now().damage * _harder(&"damage") * _gentle(&"damage")
+
+
+## 1 on a normal night.
+func _harder(what: StringName) -> float:
+	return _hard.get(String(what), 1.0) if is_hard else 1.0
 
 
 ## 1 on every night but the first. That one begins with its own part and gets back to normal bit by bit.

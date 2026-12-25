@@ -4,6 +4,7 @@
   "endless": { "from_minute": 12, "health": 0.25, "speed": 0.03, "most_speed": 1.95 },
   "carrier": {"enemy": "slime_king", "first": 90, "every": 120},
   "first_night": {"speed": 0.8, "damage": 0.5, "until": 180, "gone": 360},
+  "hard": {"crowd": 1.2, "health": 1.4, "speed": 1.05, "damage": 1.3},
   "treants": {"from": 500, "every": 22, "most": 3, "asleep": 0.5},
   "bosses": [
     {"enemy": "treant", "at": 240, "calm": 0.35, "health": 4},

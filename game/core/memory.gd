@@ -9,6 +9,8 @@ extends RefCounted
 const FILE := "user://memory.cfg"
 const SPARE := ".spare"
 const NEW := ".new"
+enum {HARD_NEW = -1, HARD_OFF, HARD_ON}  # new: never tried the switch
+
 const REAL_NIGHT := 60.0  # seconds; a shorter one doesn't use up the gentle first night
 
 static var file: String = FILE  # tests use another one
@@ -25,6 +27,7 @@ static var hero: StringName = Characters.FIRST  # who plays
 static var bests: Dictionary[StringName, Night] = {}  # the best night of each of them
 static var looked_at: int = 0  # how many goals you have seen on the notice board
 static var recipes: Array[StringName] = []  # evolutions and fusions you have made, the oldest first
+static var hard: int = HARD_NEW  # whether the next night is a hard one
 static var read_recipes: int = 0  # how many of those you have seen in the book
 
 
@@ -56,6 +59,7 @@ static func load_all() -> void:
 		for what: Variant in counts:
 			counted[StringName(str(what))] = int(counts[what])
 	_read_names(saved.get_value("recipes", "found", []), recipes)
+	hard = int(saved.get_value("nights", "hard", HARD_NEW))
 	read_recipes = int(saved.get_value("recipes", "read", 0))
 	_read_names(saved.get_value("heroes", "bought", []), heroes)
 	hero = StringName(str(saved.get_value("heroes", "plays", Characters.FIRST)))
@@ -151,6 +155,20 @@ static func keep_hero(id: StringName, gold_left: int) -> void:
 	saved.set_value("heroes", "bought", _as_text(heroes))
 	saved.set_value("nights", "gold", gold)
 	_write(saved)
+
+
+## The hard night is there for whoever has reached dawn.
+static func can_be_hard() -> bool:
+	return &"dawn" in reached or counted.get(&"dawn", 0) > 0
+
+
+static func is_hard() -> bool:
+	return can_be_hard() and hard == HARD_ON
+
+
+static func switch_hard() -> void:
+	hard = HARD_OFF if hard == HARD_ON else HARD_ON
+	_keep("nights", "hard", hard)
 
 
 static func play_as(id: StringName) -> void:

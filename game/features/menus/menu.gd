@@ -10,10 +10,15 @@ signal wants_goals
 signal wants_recipes
 signal wants_characters
 signal tests_switched
+signal night_switched
 
 const MARGIN := 36.0
 const GOAL_HEIGHT := 124.0  # room for two lines and the bar
 const TAPS := 5
+const HARD_ON := "Hard night: on\npays 50% more"
+const HARD_OFF := "Hard night: off\npays 50% more"
+const HARD_NEW := "New: hard night\npays 50% more"
+const RED := Color("ff5a4d")
 const TAP_SECONDS := 0.6  # at most, between two taps
 const SLIDE_SECONDS := 0.35
 const COME_SECONDS := 0.6
@@ -26,6 +31,7 @@ var _board := Button.new()  # the same, for the notice board
 var _book := Button.new()  # and the recipe book
 var _people := Button.new()  # and for the garlic, and who else is at the fire
 var _next_goal := Button.new()
+var _hard: Button  # only there after the first dawn
 var _purse := Purse.new(44)
 var _title := VBoxContainer.new()
 var _buttons := VBoxContainer.new()
@@ -77,6 +83,12 @@ func _init() -> void:
 	play.add_theme_stylebox_override("normal", LevelCard.make_box(Color(0.3, 0.24, 0.1), LevelCard.GOLD))
 	play.add_theme_stylebox_override("hover", LevelCard.make_box(Color(0.3, 0.24, 0.1), LevelCard.GOLD))
 	play.pressed.connect(wants_to_play.emit)
+	_hard = _add_button("", 34, 420.0)
+	_hard.custom_minimum_size.y = 116.0
+	_hard.pressed.connect(func() -> void:
+		Memory.switch_hard()
+		show_hard()
+		night_switched.emit())
 	_add_button("Settings", 42, 420.0).pressed.connect(wants_settings.emit)
 	_version.flat = true
 	_version.focus_mode = Control.FOCUS_NONE
@@ -102,6 +114,7 @@ func open(waits_for_sky: bool = false) -> void:
 	show_version()
 	show_gold()
 	show_goal()
+	show_hard()
 	_let_tap(not waits_for_sky)
 	_place(1.0 if waits_for_sky else 0.0)
 	_curtain.color.a = 1.0
@@ -126,6 +139,16 @@ func close() -> void:
 func show_gold() -> void:
 	_purse.visible = Memory.gold > 0  # a new player has nothing to look at yet
 	_purse.show_gold(Memory.gold)
+
+
+## Red while the next night is a hard one.
+func show_hard() -> void:
+	_hard.visible = Memory.can_be_hard()
+	var is_on := Memory.is_hard()
+	_hard.text = HARD_ON if is_on else HARD_NEW if Memory.hard == Memory.HARD_NEW else HARD_OFF
+	var box := LevelCard.make_box(Color(0.36, 0.08, 0.1), RED) if is_on else LevelCard.make_box(Color(0.13, 0.12, 0.17), Color.WHITE)
+	for state: String in ["normal", "hover", "pressed"]:
+		_hard.add_theme_stylebox_override(state, box)
 
 
 ## The goal that is closest to done.

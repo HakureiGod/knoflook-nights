@@ -6,6 +6,7 @@ var seconds: float = 0.0
 var level: int = 1
 var killed: int = 0
 var gold: int = 0
+var is_hard: bool = false
 
 
 static func from(saved: Dictionary) -> Night:
@@ -14,11 +15,12 @@ static func from(saved: Dictionary) -> Night:
 	night.level = int(saved.get("level", 1))
 	night.killed = int(saved.get("killed", 0))
 	night.gold = int(saved.get("gold", 0))
+	night.is_hard = bool(saved.get("is_hard", false))
 	return night
 
 
 func to_dictionary() -> Dictionary:
-	return {"seconds": seconds, "level": level, "killed": killed, "gold": gold}
+	return {"seconds": seconds, "level": level, "killed": killed, "gold": gold, "is_hard": is_hard}
 
 
 ## Whole seconds count, because that's what you see. The same time: whoever beat more enemies.

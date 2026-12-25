@@ -39,6 +39,7 @@ var gold: int = 0  ## found this night
 var deals: Array[Deal] = []  ## made with the stranger this night
 
 var card_count: int = CARDS  ## at every level-up
+var gold_part: float = 1.0  ## a hard night pays more
 var rerolls: int = 0  ## how often the cards can still be swapped tonight
 var lasting: Dictionary = {}  ## what the garlic plant gives, every night: what to which part
 
@@ -93,7 +94,7 @@ func boost(what: StringName) -> float:
 ## Adds gold that was found, with its boost, and returns how much that came to. What is less than one coin counts
 ## with the next.
 func earn(found: int) -> int:
-	var exact := found * boost(&"gold") + _gold_rest
+	var exact := found * boost(&"gold") * gold_part + _gold_rest
 	var whole := floori(exact + 0.0001)
 	_gold_rest = exact - whole
 	gold += whole

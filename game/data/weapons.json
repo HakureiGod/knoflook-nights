@@ -7,7 +7,7 @@
       "text": "Hurts everything close to you",
       "attack": "cloud",
       "helped_by": ["damage", "reach", "pace"],
-      "damage": 5,
+      "damage": 6,
       "damage_spread": 1,
       "seconds": 0.55,
       "reach": 2.1,
@@ -41,8 +41,8 @@
         { "text": "One more pickaxe", "count": 1 },
         { "text": "Throws faster", "seconds": -0.3 },
         { "text": "One more, and 8 more damage", "count": 1, "damage": 8 },
-        { "text": "8 more damage", "damage": 8 },
-        { "text": "Faster, and 8 more damage", "seconds": -0.2, "damage": 8 }
+        { "text": "11 more damage", "damage": 11 },
+        { "text": "Faster, and 10 more damage", "seconds": -0.2, "damage": 10 }
       ]
     },
     {
@@ -53,7 +53,7 @@
       "helped_by": ["damage", "reach", "pace"],
       "damage": 13,
       "damage_spread": 2,
-      "seconds": 1.35,
+      "seconds": 1.2,
       "reach": 2.5,
       "width": 110,
       "knockback": 1.6,
@@ -61,7 +61,7 @@
         { "text": "6 more damage", "damage": 6 },
         { "text": "A wider swing", "width": 40 },
         { "text": "Swings behind you too", "count": 1 },
-        { "text": "Swings faster", "seconds": -0.35 },
+        { "text": "Swings faster", "seconds": -0.25 },
         { "text": "Longer, and 10 more damage", "reach": 0.5, "damage": 10 },
         { "text": "10 more damage", "damage": 10 },
         { "text": "Faster, and 12 more damage", "seconds": -0.2, "damage": 12 }
@@ -172,7 +172,7 @@
       "riddle": "It needs something that glows and keeps a pan warm",
       "attack": "burning",
       "helped_by": ["damage", "reach", "pace"],
-      "damage": 38,
+      "damage": 32,
       "damage_spread": 4,
       "seconds": 1.0,
       "reach": 3.4,
@@ -180,7 +180,7 @@
       "count": 2,
       "knockback": 1.6,
       "burn_seconds": 3,
-      "burn_part": 0.35,
+      "burn_part": 0.3,
       "levels": [
         { "text": "14 more damage", "damage": 14 },
         { "text": "A wider swing", "width": 40 },

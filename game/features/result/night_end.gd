@@ -9,6 +9,7 @@ signal left
 const HELD_OUT := "You held out for"
 const REACHED_DAWN := "You reached dawn!"
 const FELL_AFTER_DAWN := "You reached dawn\nand held out for"
+const HARD_NIGHT := "Hard night!\n"
 const STOPPED := "You stopped after"
 const SLOW := 0.25
 const FALL_SECONDS := 0.8  # from dying to the result
@@ -73,7 +74,7 @@ func use_goals(goals: Array[Goals.Goal]) -> void:
 func begin(night: Night, best: Night, counts: bool, build: Build, tally: Tally, title: String = HELD_OUT,
 		wait: float = FALL_SECONDS) -> void:
 	_night = night
-	%Title.text = title
+	%Title.text = HARD_NIGHT + title if night.is_hard else title
 	_is_hurried = false
 	_fill(night, best, counts, build, tally)
 	Engine.time_scale = SLOW if wait > 0.0 else 1.0
