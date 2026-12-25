@@ -33,6 +33,7 @@ var _floats: Array[bool] = []
 var _hovers: Array[bool] = []
 var _ghosts: Array[bool] = []
 var _ready: Array[Color] = []  # per kind: its picture just before a dive
+var _dazed: Array[Color] = []
 var _first_picture := PackedInt32Array()  # per kind: its first picture in _pictures
 var _picture_count := PackedInt32Array()
 var _pictures: Array[Color] = []
@@ -45,6 +46,8 @@ func _init(horde: Horde, kinds: Array[EnemyKind], room: int) -> void:
 			textures[picture] = load(ART + picture + ".png")
 		if kind.ready_picture != &"":
 			textures[kind.ready_picture] = load(ART + kind.ready_picture + ".png")
+		if kind.dazed_picture != &"":
+			textures[kind.dazed_picture] = load(ART + kind.dazed_picture + ".png")
 		if kind.hurt_picture != &"":
 			textures[kind.hurt_picture] = load(ART + kind.hurt_picture + ".png")
 	super(SpriteSheet.new(textures), room)
@@ -66,6 +69,9 @@ func _init(horde: Horde, kinds: Array[EnemyKind], room: int) -> void:
 		var ready := Color() if kind.ready_picture == &"" else _sheet.shader_place(kind.ready_picture)
 		ready.r += SpriteSheet.FLASH * float(kind.has_fog)
 		_ready.append(ready)
+		var dazed := Color() if kind.dazed_picture == &"" else _sheet.shader_place(kind.dazed_picture)
+		dazed.a += SpriteSheet.FLASH
+		_dazed.append(dazed)
 		_first_picture.append(_pictures.size())
 		_picture_count.append(kind.pictures.size())
 		for picture: StringName in kind.pictures:
@@ -126,7 +132,9 @@ func show_horde(between: float) -> void:
 			height = 4.0 * air * (1.0 - air) * HOP_HEIGHT
 			picture = 1 if air < 0.55 else 2
 		var place := _pictures[_first_picture[kind] + picture]
-		if moods[i] == Flight.READY:
+		if moods[i] == Flight.DAZED:
+			place = _dazed[kind]
+		elif moods[i] == Flight.READY:
 			place = _ready[kind]
 			place.a += SpriteSheet.FLASH
 		elif _has_hurt[kind]:
@@ -143,7 +151,7 @@ func show_horde(between: float) -> void:
 			height = 0.0
 			var hidden := rising[i] / Diggers.RISING if rising[i] > 0.0 else 1.0 + rising[i] / Horde.SINKING
 			place.a -= mini(int(hidden * _heights[kind]), _heights[kind] - 2)
-		if _flies[kind] and not _hovers[kind] and _horde.is_in_rock(i):
+		if _flies[kind] and _horde.is_in_rock(i):
 			place.g += GHOST if _ghosts[kind] else IN_ROCK
 		_numbers[at + 3] = old_x[i] + (x[i] - old_x[i]) * between + shake
 		_numbers[at + 7] = height

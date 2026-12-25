@@ -28,6 +28,7 @@ var hurt_picture: StringName = &""  ## its face now and then when it is hit, ins
 var ready_seconds: float = 0.5  ## how long a diving one shows itself before it dives
 var splits_into: StringName = &""  ## two of these are left when it dies
 var lays_webs: bool = false  ## runs round the hero first, and leaves webs
+var dazed_picture: StringName = &""  ## shown while a boss lies on the ground
 var ready_picture: StringName = &""  ## shown just before it dives or bites, or while a boss attacks
 
 
@@ -55,6 +56,7 @@ static func load_all() -> Array[EnemyKind]:
 		kind.ready_seconds = entry.get("ready_seconds", 0.5)
 		kind.splits_into = StringName(entry.get("splits_into", ""))
 		kind.lays_webs = entry.get("lays_webs", false)
+		kind.dazed_picture = StringName(entry.get("dazed_picture", ""))
 		kind.stomp = int(entry.get("stomp", 0))
 		kind.hurt_picture = StringName(entry.get("hurt_picture", ""))
 		kind.has_chest = entry.get("has_chest", false)

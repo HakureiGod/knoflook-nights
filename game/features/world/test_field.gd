@@ -189,6 +189,7 @@ var _cart_damage: int = 0
 var _kinds: Array[EnemyKind] = EnemyKind.load_all()
 var _root_view := RootView.new(_camera)
 var _soul_view := SoulView.new()
+var _bat_view := GiantBatView.new(_camera)
 var _grove: Grove
 var _grove_damage: int = 0
 var _hunt := SoulHunt.new()  # the souls of the Grave Candle
@@ -808,9 +809,11 @@ func _build_world() -> void:
 	world.add_child(_mine_view)
 	world.add_child(_soil_view)
 	world.add_child(_soul_view)
+	world.add_child(_bat_view)
 	world.add_child(_hunt_view)
 	world.add_child(_anvil)
 	world.add_child(_root_view.red_spots)
+	world.add_child(_bat_view.on_ground)
 	world.add_child(_sun_view)
 	_sun_view.use(null)
 	world.add_child(_arsenal)
@@ -934,6 +937,7 @@ func _move_horde(delta: float) -> void:
 		_carts.look_at_next(_hero.place)
 	_mine_view.show_mine(_carts, _horde, _kinds, _hero.place, _tick_time / Horde.TICK)
 	_show_gravekeeper(delta)
+	_show_giant_bat()
 	_hunt_view.show_souls(_hunt.souls, _tick_time / Horde.TICK)
 	_point()
 	if _health.left > 0:
@@ -999,7 +1003,7 @@ func _touch_hero() -> void:
 		_get_up()
 		return
 	if _boss != null:
-		_boss.roots.clear()
+		_boss.stop()
 	_eat_show.stop()
 	_sparkles.stop()
 	_hero.hide()
@@ -1174,7 +1178,7 @@ func _send_boss() -> void:
 		_boss.most_health = _waves.send_boss(_boss.kind, _horde, _hero.place)
 	_boss.warned.connect(func() -> void: _sounds.play(&"rumble", randf_range(0.95, 1.05)))
 	_boss.burst.connect(func() -> void:
-		_sounds.play(&"slam" if is_last or _is_inside else &"roots", randf_range(0.9, 1.1))
+		_sounds.play(&"slam" if is_last or _is_inside else &"break" if _boss is GiantBat else &"roots", randf_range(0.9, 1.1))
 		_sounds.buzz(60 if is_last else 0)
 		_shake.start(3.0 if is_last else 2.0, 0.25))
 	_root_view.use(_boss)
@@ -1188,7 +1192,29 @@ func _send_boss() -> void:
 func _make_boss(kind: int) -> Boss:
 	if _is_inside:
 		return _make_gravekeeper(kind)
-	return _make_nightmare(kind) if _waves.is_last_boss(kind) else Boss.new(kind)
+	if _waves.is_last_boss(kind):
+		return _make_nightmare(kind)
+	return _make_giant_bat(kind) if _kinds[kind].id == &"giant_bat" else Boss.new(kind)
+
+
+func _make_giant_bat(kind: int) -> GiantBat:
+	var bat := GiantBat.new(kind, _map, randi())
+	bat.screamed.connect(func() -> void: _sounds.play(&"screech", randf_range(0.9, 1.05)))
+	bat.swooped.connect(func() -> void: _sounds.play(&"whip", 0.6))
+	bat.landed.connect(func() -> void:
+		_sounds.play(&"thud", 0.8)
+		_shake.start(2.5, 0.25))
+	return bat
+
+
+func _show_giant_bat() -> void:
+	var bat := _boss as GiantBat
+	var number := bat.find(_horde) if bat != null else -1
+	if number < 0:
+		_bat_view.show_bat(null, Vector2.ZERO)
+		return
+	_bat_view.show_bat(bat, Vector2(_horde.old_x[number], _horde.old_z[number]).lerp(
+		Vector2(_horde.x[number], _horde.z[number]), clampf(_tick_time / Horde.TICK, 0.0, 1.0)))
 
 
 func _make_gravekeeper(kind: int) -> Gravekeeper:
@@ -1281,7 +1307,7 @@ func _point() -> void:
 		_boss_bar.show_health(_boss.health_part(_horde))
 		_anger = lerpf(_anger, 1.0 - _boss.health_part(_horde), 0.06)
 		_horde_view.colour_fog(_anger)
-		_horde_view.boss_height = (_boss as Nightmare).height if _boss is Nightmare else 0.0
+		_horde_view.boss_height = (_boss as Nightmare).height if _boss is Nightmare else (_boss as GiantBat).height if _boss is GiantBat else 0.0
 	_pointers.follow(_hero.foot(), wanted, feared)
 	var friend := _visitors.pointed_at()
 	_pointers.follow_friends(PackedVector2Array([friend] if friend != Vector2.INF else []), _visitors.is_in_a_hurry())
@@ -1818,13 +1844,16 @@ func _set_up_horde_buttons() -> void:
 ## The test button, one after the other: everybody who lives in the mine, and a cart. After those come the usual ones.
 func _call_in_mine(turn: int) -> bool:
 	const LIVE_HERE: Array[StringName] = [&"mole", &"rock_slime", &"spider", &"ghost_miner"]
-	if turn < LIVE_HERE.size():
-		var foe := EnemyKind.find(_kinds, LIVE_HERE[turn])
+	if turn == 0:
+		if _boss == null and _boss_due < 0:
+			_waves.call_boss(0)
+	elif turn <= LIVE_HERE.size():
+		var foe := EnemyKind.find(_kinds, LIVE_HERE[turn - 1])
 		for number: int in 3:
 			_horde.add(foe, roundi(_waves.health_of(foe)), _hero.place, _hero.heading)
-	elif turn == 4:
-		_waves.flocks.call_flock(true)
 	elif turn == 5:
+		_waves.flocks.call_flock(true)
+	elif turn == 6:
 		var near: Rails.Line = null
 		for line: Rails.Line in _carts.lines:
 			if near == null or line.distance_to(_hero.place) < near.distance_to(_hero.place):

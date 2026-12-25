@@ -99,6 +99,11 @@ func _other_damage(_hero: Vector2) -> int:
 	return 0
 
 
+## The hero has fallen: nothing is on its way any more.
+func stop() -> void:
+	roots.clear()
+
+
 func _attack(horde: Horde, me: int, hero: Vector2) -> void:
 	var place := Vector2(horde.x[me], horde.z[me])
 	var is_angry := health_part(horde) < ANGRY_PART

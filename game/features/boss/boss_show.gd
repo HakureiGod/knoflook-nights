@@ -14,6 +14,8 @@ const LOOKS := {
 		"light": Color(0.45, 0.75, 0.5, 0.14)},
 	&"gravekeeper": {"zoom": 6.5, "eyes": Vector2(5.0, -69.0), "aside": 0.0, "size": Vector2(2.0, 2.0), "eye_colour": Color("2ce8f5"),
 		"light": Color(0.15, 0.65, 1.0, 0.13)},
+	&"giant_bat": {"zoom": 5.8, "eyes": Vector2(9.0, -39.0), "aside": 0.0, "size": Vector2(7.0, 4.0), "eye_colour": Color("ff3b30"),
+		"light": Color(0.35, 0.75, 1.0, 0.14)},
 	&"nightmare": {"zoom": 3.5, "eyes": Vector2(30.0, -108.5), "below": 42.0, "size": Vector2(6.0, 6.0), "eye_colour": Color("ff3b30"),
 		"light": Color(0.6, 0.3, 1.0, 0.16)},
 }

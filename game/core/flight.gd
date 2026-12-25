@@ -3,7 +3,7 @@ extends RefCounted
 ## How the flying ones move. Some fly straight over. Others circle round the hero, hang still for a moment,
 ## and dive right through the place where the hero was.
 
-enum {CIRCLE, READY, DIVE}
+enum {CIRCLE, READY, DIVE, DAZED}
 
 const CIRCLE_METRES := 4.8
 const CIRCLE_PART := 0.75  # of its speed

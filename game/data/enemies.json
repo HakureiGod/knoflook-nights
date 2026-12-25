@@ -196,6 +196,25 @@
       "has_fog": true
     },
     {
+      "id": "giant_bat",
+      "name": "Echowing",
+      "share": 0,
+      "health": 260,
+      "cloves": 40,
+      "damage": 0,
+      "speed": 1,
+      "radius": 1.1,
+      "moves": "hover",
+      "pushed": 0,
+      "is_boss": true,
+      "hops": false,
+      "step_seconds": 0.6,
+      "pictures": ["giant_bat_a", "giant_bat_b", "giant_bat_c", "giant_bat_b"],
+      "ready_picture": "giant_bat_ready",
+      "dazed_picture": "giant_bat_dazed",
+      "shakes": true
+    },
+    {
       "id": "nightmare",
       "name": "Nightmare",
       "share": 0,

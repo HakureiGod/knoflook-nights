@@ -3,6 +3,7 @@ extends SpriteBatch
 ## A beaten boss: it shakes for a moment, then crumbles into its own pixels from the top down.
 
 const SHAKE_SECONDS := 0.5
+const GIANT := 128  # pixels wide
 const SHAKES_PER_SECOND := 10.0
 
 var _bursts: Bursts
@@ -19,7 +20,7 @@ func _init(bursts: Bursts, looks: Array[Texture2D]) -> void:
 	_looks = looks
 	var pictures: Dictionary = {}
 	for number: int in looks.size():
-		if looks[number].get_width() < SpriteSheet.WIDTH / 2:  # the giant has its own way
+		if looks[number].get_width() < GIANT:  # the giant has its own way
 			pictures[StringName(str(number))] = looks[number]
 	super(SpriteSheet.new(pictures), 1)
 	let_glow(1.0)

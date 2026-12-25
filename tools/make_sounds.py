@@ -228,6 +228,12 @@ def main():
         tone(cart, number * 0.075, 0.05, note(21 + number % 3), 0.3 * (1.0 - far), attack=0.001, shape="bell")
     save("cart", cart, 0.45)
 
+    screech = silence(0.6)  # one ring of a giant bat's scream
+    for number, steps in enumerate([31, 34, 38]):
+        tone(screech, number * 0.015, 0.5, note(steps), 0.5, to_pitch=note(steps - 9), attack=0.01, shape="retro")
+    hiss(screech, 0, 0.35, 1.2, 0.2, 0.8)
+    save("screech", screech, 0.24)
+
     boss = silence(1.8)  # a hit, and a deep horn of three notes that don't like each other
     tone(boss, 0, 0.5, note(-10), 1.4, to_pitch=note(-30), attack=0.001)
     hiss(boss, 0, 0.5, 1.6, 0.4, 0.96)

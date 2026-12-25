@@ -213,7 +213,7 @@ func has_room(place: Vector2) -> bool:
 
 
 func is_in_rock(i: int) -> bool:
-	return _wet_at(x[i], z[i])
+	return _map.is_underground() and _wet_at(x[i], z[i])
 
 
 ## How many enemies there are, also those under the ground.

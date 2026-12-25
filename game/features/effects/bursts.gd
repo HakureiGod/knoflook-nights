@@ -8,6 +8,7 @@ const BITS := 9  # per enemy
 const BIT_SIZE := 2  # art pixels
 const COLOURS := 3  # per kind
 const MOST_DEAD := 60
+const MOST_WIDE := 256  # pixels, of somebody flattened
 const MOST_BITS := 500
 const CRUMBS := 520
 const CRUMBLE_SECONDS := 0.6
@@ -31,7 +32,7 @@ func _init(looks: Array[Texture2D]) -> void:
 			var bit := Image.create_empty(BIT_SIZE, BIT_SIZE, false, Image.FORMAT_RGBA8)
 			bit.fill(colours[number % colours.size()])
 			pictures[_bit_name(index, number)] = ImageTexture.create_from_image(bit)
-		image.resize(mini(SpriteSheet.WIDTH, roundi(image.get_width() * 1.2)), maxi(3, image.get_height() / 2), Image.INTERPOLATE_NEAREST)
+		image.resize(mini(MOST_WIDE, roundi(image.get_width() * 1.2)), maxi(3, image.get_height() / 2), Image.INTERPOLATE_NEAREST)
 		pictures[_flat_name(index)] = ImageTexture.create_from_image(image)
 	super(SpriteSheet.new(pictures), MOST_DEAD + MOST_BITS)
 

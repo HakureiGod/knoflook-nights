@@ -3,7 +3,8 @@ extends RefCounted
 ## Puts separate pictures together on one sheet when the game starts, so they can all be drawn in one go
 ## while each stays its own file to edit.
 
-const WIDTH := 256
+const WIDTH := 512
+const MOST_HEIGHT := 1024  # the shader reads what comes on top of that as "in front of the rock"
 const GAP := 1
 const FLASH := 1024  # added to the width: the shader then draws the picture white
 
@@ -25,10 +26,12 @@ func _init(pictures: Dictionary) -> void:
 		if x + size.x > WIDTH:
 			x = 0
 			y += shelf + GAP
+			y += y % 2  # with the most added to it only even numbers arrive in the shader
 			shelf = 0
 		_places[key] = Rect2i(Vector2i(x, y), size)
 		x += size.x + GAP
 		shelf = maxi(shelf, size.y)
+	assert(y + shelf <= MOST_HEIGHT, "This sheet is too high")
 	var image := Image.create_empty(WIDTH, maxi(1, y + shelf), false, Image.FORMAT_RGBA8)
 	for key: StringName in names:
 		var picture := (pictures[key] as Texture2D).get_image()
