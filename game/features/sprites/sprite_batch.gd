@@ -35,6 +35,12 @@ func bring_forward(metres: float) -> void:
 	look.set_shader_parameter("forward", metres)
 
 
+## These don't get a hole when they are in front of the hero, however high they are.
+func never_hide() -> void:
+	var look := (multimesh.mesh as QuadMesh).material as ShaderMaterial
+	look.set_shader_parameter("can_hide", 0.0)
+
+
 ## A green wave that runs up over these pictures: 0 is at their feet, 1 is past their top. Below 0: none.
 func show_heal_wave(part: float) -> void:
 	var look := (multimesh.mesh as QuadMesh).material as ShaderMaterial

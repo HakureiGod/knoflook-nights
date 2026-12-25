@@ -14,7 +14,8 @@ class Character:
 	var level: int = 1  ## of that weapon
 	var text: String  ## the special
 	var boosts: Dictionary = {}  ## for Build.lasting
-	var price: int
+	var price: int  ## 0: theirs is a goal so hard that they come for free
+	var frames: int = 0  ## of standing and of running, in a folder named like the picture; 0: the one picture hops
 	var is_coming: bool  ## in the list, but not in the game yet
 
 static var all: Array[Character] = _load_all()
@@ -35,7 +36,8 @@ static func current() -> Character:
 
 
 static func has(one: Character) -> bool:
-	return one.id == FIRST or one.id in Memory.heroes
+	return one.id == FIRST or one.id in Memory.heroes or (one.price == 0 and Goals.all.any(func(goal: Goals.Goal) -> bool:
+		return goal.character == one.id and goal.id in Memory.reached))
 
 
 ## Whether they have come to the fire: then you can buy them.
@@ -79,6 +81,7 @@ static func _load_all() -> Array[Character]:
 		for what: String in entry.get("boosts", {}):
 			one.boosts[StringName(what)] = entry.boosts[what]
 		one.price = int(entry.get("price", 0))
+		one.frames = int(entry.get("frames", 0))
 		one.is_coming = entry.get("is_coming", false)
 		found.append(one)
 	return found

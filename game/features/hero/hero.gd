@@ -9,6 +9,8 @@ const HOP_HEIGHT := 0.16
 const WAVE_SECONDS := 0.55
 const FLASH_SECONDS := 0.12
 const BLINKS_PER_SECOND := 9.0
+const STILL_PER_SECOND := 5.0  # pictures, for those who have them
+const RUN_PER_SECOND := 11.0
 const FORWARD := 2.0  # metres: slimes this close in front don't cover the hero
 
 ## Where the hero stands on the ground (x, z).
@@ -21,7 +23,9 @@ var speed: float = SPEED
 
 var _map: GroundMap
 var _look: StringName = Characters.FIRST  # who it is
-var _picture := &"kid_left"
+var _is_left: bool = true
+var _is_walking: bool = false
+var _seconds: float = 0.0
 var _walked: float = 0.0
 var _batch: SpriteBatch
 var _lift: float = 0.0  # metres above the ground
@@ -38,13 +42,20 @@ func _init(map: GroundMap) -> void:
 	for one: Characters.Character in Characters.all:
 		pictures.merge(pictures_of(one))
 	_batch = SpriteBatch.new(SpriteSheet.new(pictures), 1)
-	_batch.add(_picture, foot())
+	_batch.add(_picture_now(), foot())
 	_batch.bring_forward(FORWARD)
 	add_child(_batch)
 
 
 ## Somebody looking to the left and to the right, with a white line round them.
 static func pictures_of(one: Characters.Character) -> Dictionary:
+	if one.frames > 0:
+		var pictures: Dictionary = {}
+		for pose: String in ["still_left", "still_right", "run_left", "run_right"]:
+			for number: int in one.frames:
+				var drawn: Texture2D = load("%s%s/%s_%d.png" % [ShopScreen.ART, one.picture, pose, number])
+				pictures[StringName("%s_%s_%d" % [one.id, pose, number])] = Outline.around(drawn, Color.WHITE)
+		return pictures
 	var picture: Texture2D = load(ShopScreen.ART + one.picture + ".png")
 	var turned := picture.get_image()
 	turned.flip_x()
@@ -52,9 +63,23 @@ static func pictures_of(one: Characters.Character) -> Dictionary:
 		StringName(one.id + "_right"): Outline.around(ImageTexture.create_from_image(turned), Color.WHITE)}
 
 
+## Which of those pictures it is after this many seconds.
+static func picture_of(one: Characters.Character, is_left: bool, is_walking: bool, seconds: float) -> StringName:
+	var side := "left" if is_left else "right"
+	if one.frames == 0:
+		return StringName("%s_%s" % [one.id, side])
+	var number := int(seconds * (RUN_PER_SECOND if is_walking else STILL_PER_SECOND)) % one.frames
+	return StringName("%s_%s_%s_%d" % [one.id, "run" if is_walking else "still", side, number])
+
+
+func _process(delta: float) -> void:
+	_seconds += delta
+	if Characters.find(_look).frames > 0:
+		_draw_hero()
+
+
 func become(one: StringName) -> void:
 	_look = one
-	_turn(-1.0 if _picture.ends_with("_left") else 1.0)
 	_draw_hero()
 
 
@@ -67,14 +92,15 @@ func foot() -> Vector3:
 func walk(wanted: Vector2, delta: float) -> void:
 	heading = heading.move_toward(wanted, QUICKNESS / speed * delta)
 	place = _map.walk(place, heading * speed * delta)
-	if wanted.is_zero_approx():
+	_is_walking = not wanted.is_zero_approx()
+	if not _is_walking:
 		_walked = 0.0
 	else:
 		_walked += delta * heading.length()
 		if absf(wanted.x) > 0.1:
 			_turn(wanted.x)
 	_wave_left = maxf(0.0, _wave_left - delta)
-	_hop = absf(sin(_walked * HOPS_PER_SECOND * PI)) * HOP_HEIGHT
+	_hop = 0.0 if Characters.find(_look).frames > 0 else absf(sin(_walked * HOPS_PER_SECOND * PI)) * HOP_HEIGHT
 	_flash_left = maxf(0.0, _flash_left - delta)
 	_blink_left = maxf(0.0, _blink_left - delta)
 	_batch.visible = fmod(_blink_left * BLINKS_PER_SECOND, 1.0) < 0.5
@@ -118,18 +144,23 @@ func start_over() -> void:
 	_flash_left = 0.0
 	_blink_left = 0.0
 	_lift = 0.0
+	_is_walking = false
 	visible = true
 	_draw_hero()
 
 
 func _turn(way: float) -> void:
-	_picture = StringName(_look + ("_left" if way < 0.0 else "_right"))
+	_is_left = way < 0.0
+
+
+func _picture_now() -> StringName:
+	return picture_of(Characters.find(_look), _is_left, _is_walking, _seconds)
 
 
 func _draw_hero() -> void:
 	_batch.show_heal_wave(1.0 - _wave_left / WAVE_SECONDS if _wave_left > 0.0 else -1.0)
 	_batch.move(0, foot() + Vector3(0.0, maxf(_hop, _lift), 0.0))
 	if _flash_left > 0.0:
-		_batch.show_flash(0, _picture)
+		_batch.show_flash(0, _picture_now())
 	else:
-		_batch.show_picture(0, _picture)
+		_batch.show_picture(0, _picture_now())

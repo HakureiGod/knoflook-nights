@@ -23,6 +23,7 @@ var _to_throw: int = 0
 var _ticks_to_throw: int = 0
 var _flying: Array[Dictionary] = []  # from, to, age, flight (seconds), has_landed
 var _batch: SpriteBatch
+var _sound: StringName = &"land"
 
 
 func use(new_kind: WeaponKind) -> void:
@@ -89,7 +90,7 @@ func _fly(horde: Horde, hero: Vector2) -> void:
 			one.has_landed = true
 			horde.hurt_at(one.to, kind, hero)
 			landed.emit(one.to)
-			struck.emit(&"block" if one.is_blocked else &"land")
+			struck.emit(&"block" if one.is_blocked else _sound)
 			if one.more > 0 and not one.is_blocked:
 				_fly_on(horde, one)
 	_flying = _flying.filter(func(one: Dictionary) -> bool: return one.age < one.flight + STUCK)

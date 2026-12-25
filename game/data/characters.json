@@ -8,6 +8,7 @@
       "text": "Food heals twice as much", "boosts": {"food": 1.0}},
     {"id": "angler", "name": "Angler", "picture": "heroes/angler", "weapon": "fishing_line", "level": 3, "price": 300,
       "text": "Chests hold three or five upgrades more often", "boosts": {"chest_luck": 0.6}},
-    {"id": "nora", "name": "Nora", "picture": "heroes/nora", "is_coming": true}
+    {"id": "nora", "name": "Nora", "picture": "heroes/nora", "frames": 4, "weapon": "fireball", "level": 3,
+      "text": "Everything she sets on fire burns 50% longer", "boosts": {"burning": 0.5}}
   ]
 }

@@ -8,7 +8,8 @@ const NAMES: Array[StringName] = [&"clove", &"level_up", &"card", &"choose", &"p
 	&"rumble", &"boss", &"roots", &"boss_falls", &"hammer", &"sizzle",
 	&"break", &"magnet", &"bite", &"heal", &"coin", &"bomb",
 	&"visitor", &"hello", &"poof",
-	&"spit", &"slam", &"burn", &"dawn"]
+	&"spit", &"slam", &"burn", &"dawn",
+	&"fireball", &"phoenix"]
 const VOICES := 8  # sounds at the same time
 const CLOVE_WAIT := 45  # milliseconds; many cloves at once are one sound
 ## Cloves climb this ladder of half steps while the level bar fills. These five notes always sound good

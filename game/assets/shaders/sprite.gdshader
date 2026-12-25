@@ -15,6 +15,8 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 uniform sampler2D sheet : filter_nearest, repeat_disable;
 uniform float forward = 0.0;  // drawn as if this many metres nearer: keeps the hero visible in a crowd
 
+uniform float can_hide = 1.0;  // 0: these never get a hole in front of the hero
+
 uniform float glow : hint_range(0.0, 1.0) = 0.0;  // how much of its own colour stays in the dark
 uniform float fog_anger : hint_range(0.0, 1.0) = 0.0;  // the colour of fog: from purple to red
 
@@ -64,7 +66,7 @@ void vertex() {
 	vec2 corner = vec2(round(middle.x - pixels.x * 0.5), round(middle.y) - below * up.y);
 	vec2 at = corner + vec2(UV.x, 1.0 - UV.y) * pixels * up;
 	from_hero = at - hero_clip.xy / hero_clip.w * 0.5 * VIEWPORT_SIZE - vec2(0.0, HERO_MIDDLE) * up;
-	hides_hero = (size.y >= TALL && foot.z > hero_position.z + 0.3) ? 1.0 : 0.0;
+	hides_hero = (can_hide > 0.5 && size.y >= TALL && foot.z > hero_position.z + 0.3) ? 1.0 : 0.0;
 	vec4 nearer = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(foot, 1.0) + vec4(0.0, 0.0, forward + max(step(GIANT, size.x), is_clear * step(BOSS_TALL, size.y)) * GIANT_FORWARD, 0.0));
 	POSITION = vec4(at / (0.5 * VIEWPORT_SIZE), nearer.z / nearer.w, 1.0);
 

@@ -17,7 +17,8 @@ const BOSS_FURTHEST := 13.0  # metres from the hero
 const GROUND_PART := 0.35  # the part of a hop spent on the ground
 
 const PARKED: Array[StringName] = [&"count", &"standing", &"x", &"z", &"old_x", &"old_z", &"kind", &"phase", &"health",
-	&"flash", &"aim_x", &"aim_z", &"mood", &"timer", &"bored_again", &"burnt_again", &"bitten_again", &"_hurt_again",
+	&"flash", &"aim_x", &"aim_z", &"mood", &"timer", &"bored_again", &"burnt_again", &"bitten_again", &"swooped_again", &"_hurt_again",
+	&"_burns_until", &"_burns_next", &"_burns_for",
 	&"_push_x", &"_push_z"]
 
 const HERO_RADIUS := 0.45
@@ -26,6 +27,7 @@ const TOUCH := 0.2  # metres; enemies stop just short of the hero
 const PUSH := 0.5
 const PUSH_KEPT := 0.5  # the part of a push that goes on in the next tick
 const FLASH_SECONDS := 0.1
+const BURN_AGAIN := 15  # ticks
 const BLOCKED_PUSH := 0.012  # metres per tick
 ## The field round the hero in squares, to find neighbours fast.
 const GRID := 48
@@ -54,6 +56,8 @@ var bored_again := PackedInt32Array()  ## for things that circle
 var burnt_again := PackedInt32Array()  ## for fire
 var bitten_again := PackedInt32Array()  ## for a monster that leaps
 
+var swooped_again := PackedInt32Array()  ## for a bird that dives
+
 var is_indoors: bool = false  ## walls all round: nobody is left behind, or comes from out of sight
 var _parked: Dictionary = {}  # those that wait outside: the name of each list, and what was in it
 var _widest: float = 0.0  # the largest radius there is
@@ -69,6 +73,11 @@ var _push_z := PackedFloat32Array()
 var _odd_turn: int = 0
 var _ticks: int = 0
 var _hurt_again := PackedInt32Array()  # the tick from which the cloud can hurt it again
+var _burns_until := PackedInt32Array()  # the tick until which it is on fire
+var _burns_next := PackedInt32Array()  # the tick of the next hurt
+var _burns_for := PackedInt32Array()  # the damage each time
+var _last_burning: int = 0  # the tick from which nobody burns
+var _burnt_by: StringName = &""
 var _hero_direction := Vector2.ZERO
 var _flight: Flight
 var _way_finder: WayFinder
@@ -147,7 +156,8 @@ func add(new_kind: int, new_health: int, hero: Vector2, hero_direction: Vector2)
 func _make_room(room: int) -> void:
 	for list: PackedFloat32Array in [x, z, old_x, old_z, phase, flash, aim_x, aim_z, timer, _push_x, _push_z]:
 		list.resize(room)
-	for list: PackedInt32Array in [kind, health, mood, _hurt_again, bored_again, burnt_again, bitten_again, _next, _square]:
+	for list: PackedInt32Array in [kind, health, mood, _hurt_again, bored_again, burnt_again, bitten_again, swooped_again,
+			_burns_until, _burns_next, _burns_for, _next, _square]:
 		list.resize(room)
 
 
@@ -229,7 +239,8 @@ func _remove(i: int) -> void:
 	standing -= int(_kinds[kind[i]].stands())
 	for list: PackedFloat32Array in [x, z, old_x, old_z, phase, flash, aim_x, aim_z, timer, _push_x, _push_z]:
 		list[i] = list[count]
-	for list: PackedInt32Array in [kind, health, mood, _hurt_again, bored_again, burnt_again, bitten_again]:
+	for list: PackedInt32Array in [kind, health, mood, _hurt_again, bored_again, burnt_again, bitten_again, swooped_again,
+			_burns_until, _burns_next, _burns_for]:
 		list[i] = list[count]
 
 
@@ -240,6 +251,7 @@ func tick(hero: Vector2, hero_direction: Vector2) -> void:
 	_keep_apart()
 	_way_finder.tick(hero)
 	_move(hero, hero_direction)
+	_burn(hero)
 
 
 func radius_of(i: int) -> float:
@@ -305,6 +317,37 @@ func hurt_at(place: Vector2, weapon: WeaponKind, hero: Vector2) -> void:
 			hurt_one(i, hero, weapon)
 
 
+## Sets everyone round this place on fire, for weapon.burn_seconds. New fire takes the place of old.
+func ignite(place: Vector2, weapon: WeaponKind) -> void:
+	var until := _ticks + roundi(weapon.burn_seconds * TICKS_PER_SECOND)
+	for i: int in count:
+		if stands(i) or Vector2(x[i], z[i]).distance_to(place) >= weapon.splash + radius_of(i):
+			continue
+		if _ticks > _burns_until[i]:
+			_burns_next[i] = _ticks + BURN_AGAIN + _luck.randi_range(-4, 4)  # not all in step
+		_burns_until[i] = until
+		_burns_for[i] = maxi(1, roundi(weapon.damage * weapon.burn_part))
+	_last_burning = until
+	_burnt_by = weapon.id
+
+
+func is_burning(i: int) -> bool:
+	return _burns_until[i] > _ticks
+
+
+func has_burning() -> bool:
+	return _last_burning > _ticks
+
+
+func _burn(hero: Vector2) -> void:
+	if _ticks > _last_burning:
+		return
+	for i: int in range(count - 1, -1, -1):  # backwards, because the dead leave the lists
+		if _burns_until[i] >= _ticks and _ticks >= _burns_next[i]:
+			_burns_next[i] = _ticks + BURN_AGAIN
+			wound(i, hero, _burns_for[i], _burnt_by, false)
+
+
 ## Hurts one enemy and pushes it away from the hero. When it dies, another takes its number.
 ## Returns whether it died.
 func hurt_one(i: int, hero: Vector2, weapon: WeaponKind) -> bool:
@@ -321,7 +364,7 @@ func hurt_one(i: int, hero: Vector2, weapon: WeaponKind) -> bool:
 
 
 ## Takes this much health. weapon: whose work it is, for the result. When the enemy dies, another takes its number. Returns whether it died.
-func wound(i: int, hero: Vector2, damage: int, weapon: StringName = &"") -> bool:
+func wound(i: int, hero: Vector2, damage: int, weapon: StringName = &"", flashes: bool = true) -> bool:
 	if weapon != &"" and not _kinds[kind[i]].stands():
 		hit_by.emit(weapon, mini(damage, health[i]))
 	hurt.emit(Vector2(x[i], z[i]), damage)
@@ -329,7 +372,8 @@ func wound(i: int, hero: Vector2, damage: int, weapon: StringName = &"") -> bool
 	if health[i] <= 0:
 		kill(i, hero)
 		return true
-	flash[i] = FLASH_SECONDS
+	if flashes:
+		flash[i] = FLASH_SECONDS
 	return false
 
 
@@ -378,6 +422,8 @@ func _begin(i: int, new_kind: int, new_health: int, hero: Vector2, hero_directio
 	bored_again[i] = 0
 	burnt_again[i] = 0
 	bitten_again[i] = 0
+	swooped_again[i] = 0
+	_burns_until[i] = 0
 	_push_x[i] = 0.0
 	_push_z[i] = 0.0
 	mood[i] = Flight.CIRCLE

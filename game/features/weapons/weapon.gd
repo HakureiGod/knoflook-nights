@@ -76,5 +76,21 @@ func picture_towards(angle: float, extra: String = "", diagonal: String = "_diag
 	return picture_name(extra if eighth % 2 == 0 else diagonal, eighth / 2)
 
 
+## Where to put a square picture (its side in pixels), so that its middle is this high above the place. Its foot
+## stays on the ground, nearer to the camera: below the ground it would be cut off.
+static func middle_at(place: Vector2, height: float, side: float) -> Vector3:
+	var below := side / 2.0 / FieldCamera.PIXELS_PER_METRE - height * cos(FieldCamera.TILT)
+	return Vector3(place.x, 0.0, place.y + below / sin(FieldCamera.TILT))
+
+
+## Three big flames and three small ones.
+static func flame_pictures() -> Dictionary:
+	var pictures: Dictionary = {}
+	for number: int in 3:
+		for form: String in ["flame_%d", "flame_low_%d"]:
+			pictures[StringName(form % number)] = load(ART + form % number + ".png")
+	return pictures
+
+
 func picture_name(extra: String, quarter: int) -> StringName:
 	return StringName("%s%s_%d" % [kind.id, extra, quarter])

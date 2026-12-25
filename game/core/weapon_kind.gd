@@ -20,7 +20,7 @@ var count: int = 1  ## how many are thrown or cast at once
 var flies_on: int = 0  ## to how many more enemies something thrown goes after its first
 var knockback: float = 0.0  ## metres
 var kills_to_heal: int = 0  ## this many kills give one health back; 0 is never
-var burn_seconds: float = 0.0  ## how long the ground burns after a swing
+var burn_seconds: float = 0.0  ## how long the ground, or somebody, burns
 var burn_part: float = 0.0  ## the part of the damage the fire does, twice a second
 var spit_seconds: float = 0.0  ## for a cloud that also spits: seconds between two rounds of count
 var spit_reach: float = 0.0  ## metres
@@ -116,6 +116,7 @@ func at_level(level: int, damage_part: float = 1.0, reach_part: float = 1.0, pac
 		better.knockback += added.get("knockback", 0.0)
 		better.count += int(added.get("count", 0))
 		better.seconds += added.get("seconds", 0.0)
+		better.burn_seconds += added.get("burn_seconds", 0.0)
 	better.damage = roundi(full_damage * damage_part)
 	better.damage_rest = full_damage * damage_part - better.damage
 	better.reach *= reach_part

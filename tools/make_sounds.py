@@ -190,6 +190,17 @@ def main():
         hiss(fire, 0.1 + luck.random() * 0.4, 0.015, 0.6, 0.1, 0.4)
     save("fire", fire, 0.26)
 
+    fireball = silence(0.4)  # a small, dull burst
+    hiss(fireball, 0, 0.38, 1.3, 0.5, 0.96)
+    tone(fireball, 0, 0.18, note(-12), 0.9, to_pitch=note(-28), attack=0.001)
+    save("fireball", fireball, 0.24)
+
+    phoenix = silence(0.6)  # a cry that falls, and a whoosh
+    tone(phoenix, 0, 0.28, note(26), 0.4, to_pitch=note(17), attack=0.02, shape="bell")
+    tone(phoenix, 0.03, 0.25, note(19), 0.15, to_pitch=note(12), attack=0.02, shape="retro")
+    hiss(phoenix, 0.05, 0.5, 1.4, 0.6, 0.93, swell=True)
+    save("phoenix", phoenix, 0.24)
+
     leviathan = silence(0.75)  # the ground breaks, a deep growl, and the bite
     hiss(leviathan, 0, 0.3, 1.6, 0.6, 0.96)
     tone(leviathan, 0, 0.6, note(-20), 1.0, to_pitch=note(-13), attack=0.03, shape="retro")

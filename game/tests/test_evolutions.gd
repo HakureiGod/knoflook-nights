@@ -127,12 +127,12 @@ func test_the_show_is_shorter_the_second_time() -> void:
 func test_every_weapon_can_evolve() -> void:
 	var build := Build.new()
 	var evolved: Array[StringName] = []
-	for weapon: StringName in [&"garlic_cloud", &"pickaxe", &"frying_pan", &"fishing_line"]:
+	for weapon: StringName in [&"garlic_cloud", &"pickaxe", &"frying_pan", &"fishing_line", &"fireball"]:
 		_complete(build, weapon)
 		build.choose(build.evolution_of(weapon).needs)
 		evolved.append(build.evolve().id)
-	check_equal(evolved, [&"golden_aioli", &"drill_storm", &"dragon_skillet", &"leviathan_lash"] as Array[StringName], "all four")
-	check_equal(build.weapons().size(), 4, "still four slots")
+	check_equal(evolved, [&"golden_aioli", &"drill_storm", &"dragon_skillet", &"leviathan_lash", &"phoenix"] as Array[StringName], "all five")
+	check_equal(build.weapons().size(), 5, "each in the place of the old one")
 
 
 func test_the_skillet_leaves_fire_that_goes_out() -> void:

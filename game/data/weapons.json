@@ -81,6 +81,30 @@
         { "text": "Casts faster", "seconds": -0.3 },
         { "text": "One more, and 6 more damage", "count": 1, "damage": 6 }
       ]
+    },
+    {
+      "id": "fireball",
+      "unlocked_by": "dawn",
+      "name": "Fireball",
+      "text": "Explodes and sets enemies on fire",
+      "attack": "exploding",
+      "helped_by": ["damage", "reach", "pace"],
+      "damage": 14,
+      "damage_spread": 2,
+      "seconds": 1.35,
+      "reach": 7.0,
+      "splash": 1.1,
+      "count": 1,
+      "knockback": 0.3,
+      "burn_seconds": 2.1,
+      "burn_part": 0.22,
+      "levels": [
+        { "text": "4 more damage", "damage": 4 },
+        { "text": "A bigger explosion", "splash": 0.4 },
+        { "text": "One more fireball", "count": 1 },
+        { "text": "Throws faster", "seconds": -0.2 },
+        { "text": "One more, and 5 more damage", "count": 1, "damage": 5 }
+      ]
     }
   ],
   "evolutions": [
@@ -148,6 +172,23 @@
       "splash": 1.0,
       "count": 2,
       "knockback": 0.8
+    },
+    {
+      "id": "phoenix",
+      "from": "fireball",
+      "needs": "lamp_wick",
+      "name": "Phoenix",
+      "text": "Dives at enemies and leaves a trail of fire",
+      "attack": "diving",
+      "helped_by": ["damage", "reach", "pace"],
+      "damage": 48,
+      "damage_spread": 5,
+      "seconds": 2.0,
+      "reach": 7.5,
+      "splash": 1.0,
+      "knockback": 0.6,
+      "burn_seconds": 3,
+      "burn_part": 0.28
     }
   ],
   "fusions": [

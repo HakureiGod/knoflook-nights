@@ -47,6 +47,7 @@ func _init() -> void:
 		_tall[one.id] = picture.get_height() / FieldCamera.PIXELS_PER_METRE
 	_people = SpriteBatch.new(SpriteSheet.new(pictures), Characters.all.size())
 	_people.let_glow(0.75)
+	_people.never_hide()
 	add_child(_people)
 	_balloons = SpriteBatch.new(SpriteSheet.new({BALLOON: load(VisitorView.ART + BALLOON + ".png")}), Characters.all.size())
 	_balloons.let_glow(1.0)
@@ -64,7 +65,9 @@ func show_crowd(delta: float) -> void:
 		_stroll(one, delta)
 		var hop := absf(sin(one.walked / STEP * PI)) * STEP_HEIGHT
 		var at := Vector3(start.x + one.place.x, hop, start.y + one.place.y)
-		_people.add(StringName(one.who.id + ("_right" if one.looks_right else "_left")), at)
+		if one.who.frames > 0:  # she runs instead of hopping
+			at.y = 0.0
+		_people.add(Hero.picture_of(one.who, not one.looks_right, one.walked > 0.0, _seconds), at)
 		if shows_balloons and Characters.can_buy(one.who):
 			_balloons.add(BALLOON, at + Vector3(0.0, _tall[one.who.id] + 0.25 + 0.1 * sin(_seconds * 4.0), 0.0))
 

@@ -100,6 +100,7 @@ func weapon(id: StringName) -> WeaponKind:
 	for one: WeaponKind in _weapons:
 		if one.id == id:
 			var found := one.at_level(level_of(id), boost(&"damage"), boost(&"reach"), boost(&"pace"))
+			found.burn_seconds *= 1.0 + lasting.get(&"burning", 0.0)
 			var more := int(lasting.get(&"pierce", 0))
 			if found.attack == &"thrown":
 				found.flies_on = more

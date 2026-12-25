@@ -111,7 +111,7 @@ func test_changing_places_at_the_fire() -> void:
 		field._look_for_finds()
 	check_equal(field._health.left, 5 + mini(95, Finds.FOOD_HEALS * 2), "food counts double")
 	field._count_goal(&"evolved")
-	check(field._level_up.build.locked.is_empty(), "the goal opens it at once")
+	check(&"fishing_line" not in field._level_up.build.locked, "the goal opens it at once")
 	check(not field._is_test_night, "a real night")
 	Characters.try_out(Characters.find(&"angler"))
 	field._begin_night()

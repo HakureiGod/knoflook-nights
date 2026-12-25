@@ -21,11 +21,7 @@ func use(new_kind: WeaponKind) -> void:
 	_burn.damage = maxi(1, roundi(kind.damage * kind.burn_part))
 	_burn.damage_spread = 1
 	if _flames == null:
-		var pictures: Dictionary = {}
-		for number: int in PICTURES:
-			for form: String in ["flame_%d", "flame_low_%d"]:
-				pictures[StringName(form % number)] = load(ART + form % number + ".png")
-		_flames = SpriteBatch.new(SpriteSheet.new(pictures), MOST)
+		_flames = SpriteBatch.new(SpriteSheet.new(flame_pictures()), MOST)
 		_flames.let_glow(1.0)
 		add_child(_flames)
 

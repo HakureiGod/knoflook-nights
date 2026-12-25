@@ -13,6 +13,7 @@ const MOST_ROWS := 6
 const PIXEL := 12.0
 const SHINE := Color(1.0, 0.84, 0.35, 0.16)
 const COMES := "is at your campfire!"
+const COMES_FREE := "plays with you now!"
 const COMES_LATER := "will join you soon!"
 
 class Page:
@@ -135,8 +136,8 @@ func _fill(page: Page) -> void:
 		_figure.size = picture.get_size() * PIXEL
 		add_child(_figure)
 		_lines.add_child(_centred(page.goal.name, 84, LevelCard.GOLD))
-		_lines.add_child(_centred(COMES_LATER if who.is_coming else COMES, 44, Color.WHITE))
-		if not who.is_coming and not Characters.has(who):
+		_lines.add_child(_centred(COMES_LATER if who.is_coming else COMES_FREE if who.price == 0 else COMES, 44, Color.WHITE))
+		if not who.is_coming and who.price > 0 and not Characters.has(who):
 			_lines.add_child(_centred("Plays with you for %d gold" % who.price, 34, LevelCard.GOLD))
 		for weapon: WeaponKind in WeaponKind.load_all():
 			if weapon.unlocked_by == page.goal.id:
