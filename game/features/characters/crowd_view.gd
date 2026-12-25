@@ -6,7 +6,7 @@ extends Node3D
 const AREA := Rect2(-1.5, -1.5, 5.0, 3.3)  # metres from where the hero sits
 const FIRE := Vector2(1.7, 0.0)
 ## They walk around these: the hero, the fire, the plant and the notice board.
-const IN_THE_WAY: Array[Vector2] = [Vector2.ZERO, FIRE, PlantView.PLACE, BoardView.PLACE]
+const IN_THE_WAY: Array[Vector2] = [Vector2.ZERO, FIRE, PlantView.PLACE, BoardView.PLACE, BookView.PLACE]
 const ROOM := 1.1  # to stay away from those
 const APART := 1.35  # from each other, when they stop
 const BESIDE := 1.2  # nobody stops right behind or in front of the hero: they would look like one

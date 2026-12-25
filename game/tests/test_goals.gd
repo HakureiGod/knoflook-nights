@@ -142,6 +142,10 @@ func test_nothing_hides_the_board() -> void:
 				check(not map.thing_at(map.start.x + column, map.start.y + row) in GroundMap.THINGS.keys().filter(
 					func(letter: String) -> bool: return Scenery._is_tree(GroundMap.THINGS[letter][0])),
 					"world %d has a tree in front of the camp" % number)
-		for place: Vector2 in [BoardView.PLACE, PlantView.PLACE, BoardView.STATUE_PLACE]:
+		for row: int in range(4, 7):
+			for column: int in range(-4, 1):
+				check(not Scenery._is_tree(GroundMap.THINGS.get(map.thing_at(map.start.x + column, map.start.y + row), [&""])[0]),
+					"world %d has a tree in front of the book" % number)
+		for place: Vector2 in [BoardView.PLACE, PlantView.PLACE, BoardView.STATUE_PLACE, BookView.PLACE]:
 			var square := Vector2i((Vector2(map.start) + Vector2(0.5, 0.5) + place).floor())
 			check(not map.is_water(square.x, square.y), "world %d has water there" % number)

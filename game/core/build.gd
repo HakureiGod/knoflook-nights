@@ -26,6 +26,7 @@ class Card:
 	var is_last: bool  ## complete with this one
 	var is_evolution: bool = false
 	var evolves: StringName = &""  ## for charms: the carried weapon that needs it to evolve
+	var is_recipe_known: bool = false  ## whether you have made that evolution before
 	var works_with: Array[StringName] = []  ## for charms: the carried weapons it helps
 
 var level: int = 1
@@ -296,6 +297,14 @@ func _possible() -> Array[Card]:
 	return cards
 
 
+## What an item is called.
+static func name_of_charm(id: StringName) -> String:
+	for charm: Dictionary in Build.new()._charms:
+		if charm.id == id:
+			return charm.name
+	return ""
+
+
 func _card(from: Dictionary, card_level: int, is_last: bool = false) -> Card:
 	var card := Card.new()
 	card.id = StringName(from.id)
@@ -310,4 +319,5 @@ func _card(from: Dictionary, card_level: int, is_last: bool = false) -> Card:
 	for one: WeaponKind in _weapons:
 		if one.needs == card.id and level_of(one.evolves_from) > 0:
 			card.evolves = one.evolves_from
+			card.is_recipe_known = Recipes.has(one.id)
 	return card

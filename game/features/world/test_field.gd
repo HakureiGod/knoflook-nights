@@ -140,6 +140,9 @@ var _board_view := BoardView.new()
 var _crowd_view := CrowdView.new()
 var _characters_screen := CharactersScreen.new(_sounds)
 var _goals_screen := GoalsScreen.new(_sounds)
+var _book_view := BookView.new()
+var _book_screen := BookScreen.new(_sounds)
+var _new_recipe: WeaponKind  # to tell once its show is over
 var _goal_banner := GoalBanner.new(_sounds)
 var _fast_button := Button.new()
 var _is_fast: bool = false  # stays on for the next nights, until the game is closed
@@ -257,12 +260,15 @@ func _ready() -> void:
 	_fusion_offer.accepted.connect(func(fusion: WeaponKind) -> void:
 		_level_up.build.fuse(fusion.id)
 		_count_goal(&"fused")
+		_find_recipe(fusion)
 		_fusion_show.begin(fusion))
 	_fusion_show.finished.connect(func() -> void:
+		_tell_recipe()
 		_use_build()
 		_sounds.play(&"power")
 		_level_up.go_on())
 	_chest_show.finished.connect(func() -> void:
+		_tell_recipe()
 		_use_build()
 		_sounds.play(&"power")
 		_level_up.go_on())
@@ -402,6 +408,7 @@ func _set_up_pause() -> void:
 	add_child(_settings_screen)
 	add_child(_plant_screen)
 	add_child(_goals_screen)
+	add_child(_book_screen)
 	add_child(_characters_screen)
 	%PauseButton.pressed.connect(_pause)
 	_pause_screen.counting.connect(func() -> void: _steering.process_mode = Node.PROCESS_MODE_ALWAYS)
@@ -409,6 +416,12 @@ func _set_up_pause() -> void:
 		_end_pause()
 		_last_frame_usec = 0)
 	_pause_screen.wants_settings.connect(_settings_screen.begin)
+	_pause_screen.wants_recipes.connect(func() -> void:
+		_sounds.play(&"choose")
+		_book_screen.begin())
+	_book_screen.closed.connect(func() -> void:
+		if not _is_in_camp:
+			_pause_screen.open_again())
 	_settings_screen.closed.connect(func() -> void:
 		if not _is_in_camp:
 			_pause_screen.open_again())
@@ -450,6 +463,8 @@ func _notification(what: int) -> void:
 				_characters_screen.close()
 			elif _goals_screen.visible:
 				_goals_screen.close()
+			elif _book_screen.visible:
+				_book_screen.close()
 			elif _settings_screen.visible:
 				_settings_screen.close()
 			elif _is_in_camp:
@@ -486,6 +501,9 @@ func _set_up_menu() -> void:
 	_menu.wants_goals.connect(func() -> void:
 		_sounds.play(&"choose")
 		_goals_screen.begin())
+	_menu.wants_recipes.connect(func() -> void:
+		_sounds.play(&"choose")
+		_book_screen.begin())
 	_plant_screen.changed.connect(_use_plant)
 	_plant_screen.closed.connect(_menu.show_gold)
 	_menu.tests_switched.connect(func() -> void:
@@ -587,20 +605,24 @@ func _sit(delta: float) -> void:
 func _show_plant(delta: float) -> void:
 	_plant_view.visible = _camp.visible
 	_board_view.visible = _camp.visible
+	_book_view.visible = _camp.visible
 	_crowd_view.visible = _camp.visible
 	_crowd_view.shows_balloons = _is_in_camp and _hop_left <= 0.0
 	_board_view.shows_balloon = _is_in_camp and _hop_left <= 0.0
+	_book_view.shows_balloon = _is_in_camp and _hop_left <= 0.0
 	_plant_view.shows_balloon = _is_in_camp and _hop_left <= 0.0
 	if not _plant_view.visible:
 		return
 	_plant_view.show_plant(delta)
 	_board_view.show_board(delta)
+	_book_view.show_book(delta)
 	_crowd_view.show_crowd(delta)
 	if _is_in_camp:
 		var pixel := _screen.size.x / _screen.world_size().x
 		_menu.place_plant(_place_to_tap(_plant_view.foot_at(), _plant_view.tall(), pixel))
 		_menu.place_people(_people_to_tap(pixel))
 		_menu.place_board(_place_to_tap(_board_view.foot_at(), _board_view.tall(), pixel))
+		_menu.place_book(_place_to_tap(_book_view.foot_at(), _book_view.tall(), pixel))
 
 
 func _people_to_tap(pixel: float) -> Rect2:
@@ -662,6 +684,7 @@ func _build_world() -> void:
 	world.add_child(_camp)
 	world.add_child(_plant_view)
 	world.add_child(_board_view)
+	world.add_child(_book_view)
 	world.add_child(_crowd_view)
 	world.add_child(_dungeon_view)
 	world.add_child(_room_view)
@@ -873,7 +896,7 @@ func _end_night(title: String, wait: float = NightEnd.FALL_SECONDS) -> void:
 		Memory.remember_night(night, Characters.current().id)
 		Memory.add_gold(night.gold)
 		Goals.keep()
-		saved -= Goals.gold_of(Goals.tonight)  # that was added right away
+		saved -= Goals.gold_of(Goals.tonight) + Recipes.GOLD * Recipes.tonight.size()  # that was added right away
 	_goal_banner.stop()
 	_night_end.use_gold(saved, Memory.gold)
 	_night_end.use_goals(Goals.tonight)
@@ -921,6 +944,18 @@ func _count_goal(what: StringName, amount: int = 1) -> void:
 		if not news.is_empty():
 			_goal_banner.tell(news)
 			_lock_weapons()
+
+
+## An evolution or fusion goes into the recipe book. In a test crowd nothing counts.
+func _find_recipe(made: WeaponKind) -> void:
+	if _waves != null and Recipes.find(made.id):
+		_new_recipe = made
+
+
+func _tell_recipe() -> void:
+	if _new_recipe != null:
+		_goal_banner.tell_recipe(_new_recipe)
+		_new_recipe = null
 
 
 ## What goes on all the time.
@@ -1516,6 +1551,7 @@ func _look_for_chest() -> void:
 	_count_goal(&"opened")
 	if evolved != null:
 		_count_goal(&"evolved")
+		_find_recipe(build.weapon(evolved.id))
 	_level_up.stand_still()
 	_chest_show.begin(chest.items, upgrades, gold, chest.is_golden)
 
@@ -1757,10 +1793,13 @@ func _start_over() -> void:
 	_camp.build_up(_hero.place)
 	_plant_view.start = _hero.place
 	_board_view.start = _hero.place
+	_book_view.start = _hero.place
 	_crowd_view.start = _hero.place
 	_by_fire = 0.0
 	_goal_banner.stop()
 	Goals.begin_night()
+	Recipes.begin_night()
+	_new_recipe = null
 	_is_in_camp = false
 	_set_out_left = 0.0
 	_camera_shift = Vector3.ZERO

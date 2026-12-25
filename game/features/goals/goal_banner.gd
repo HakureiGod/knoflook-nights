@@ -1,6 +1,6 @@
 class_name GoalBanner
 extends Panel
-## Slides in at the top when you reach a goal, while the night goes on. More than one: one after the other.
+## Slides in at the top when you reach a goal or find a recipe, while the night goes on. More than one: one after the other.
 
 const WIDE := 640.0
 const HIGH := 132.0
@@ -32,6 +32,15 @@ func tell(goals: Array[Goals.Goal]) -> void:
 	_waiting.append_array(goals)
 	if not visible:
 		_next()
+
+
+func tell_recipe(recipe: WeaponKind) -> void:
+	var news := Goals.Goal.new()
+	news.heading = "New recipe!"
+	news.text = recipe.name
+	news.icon = "icons/" + recipe.id
+	news.gold = Recipes.GOLD
+	tell([news] as Array[Goals.Goal])
 
 
 func stop() -> void:
@@ -71,7 +80,7 @@ func _fill(goal: Goals.Goal) -> void:
 	lines.alignment = BoxContainer.ALIGNMENT_CENTER
 	lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lines.add_theme_constant_override("separation", -2)
-	lines.add_child(LevelCard.make_line("Secret goal!" if goal.is_secret else "Goal reached!", 26, LevelCard.GOLD))
+	lines.add_child(LevelCard.make_line("Secret goal!" if goal.is_secret else goal.heading, 26, LevelCard.GOLD))
 	lines.add_child(LevelCard.make_line(goal.text, 26, Color.WHITE))
 	_row.add_child(lines)
 	_row.add_child(GoalsScreen.make_reward(goal, false))

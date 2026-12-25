@@ -7,6 +7,7 @@ signal wants_to_play
 signal wants_settings
 signal wants_plant
 signal wants_goals
+signal wants_recipes
 signal wants_characters
 signal tests_switched
 
@@ -22,6 +23,7 @@ const DARK := Color(0.169, 0.122, 0.302)  # like the splash of the app
 
 var _plant := Button.new()  # nothing to see: it lies over the plant in the world
 var _board := Button.new()  # the same, for the notice board
+var _book := Button.new()  # and the recipe book
 var _people := Button.new()  # and for the garlic, and who else is at the fire
 var _next_goal := Button.new()
 var _purse := Purse.new(44)
@@ -41,7 +43,7 @@ func _init() -> void:
 	_curtain.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_curtain)
-	for place: Button in [_people, _plant, _board]:
+	for place: Button in [_people, _plant, _board, _book]:
 		place.flat = true
 		place.focus_mode = Control.FOCUS_NONE
 		for state: String in ["normal", "hover", "pressed"]:
@@ -50,6 +52,7 @@ func _init() -> void:
 	_plant.pressed.connect(wants_plant.emit)
 	_people.pressed.connect(wants_characters.emit)
 	_board.pressed.connect(wants_goals.emit)
+	_book.pressed.connect(wants_recipes.emit)
 	_title.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	_title.add_theme_constant_override("separation", -24)
 	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -142,7 +145,7 @@ func show_goal() -> void:
 	_next_goal.add_child(line)
 
 
-## Where the plant, the people and the notice board are on the screen.
+## Where the plant, the people, the notice board and the recipe book are on the screen.
 func place_plant(area: Rect2) -> void:
 	_plant.position = area.position
 	_plant.size = area.size
@@ -156,6 +159,11 @@ func place_people(area: Rect2) -> void:
 func place_board(area: Rect2) -> void:
 	_board.position = area.position
 	_board.size = area.size
+
+
+func place_book(area: Rect2) -> void:
+	_book.position = area.position
+	_book.size = area.size
 
 
 func show_version() -> void:
@@ -185,7 +193,7 @@ func _count_tap() -> void:
 
 func _let_tap(may: bool) -> void:
 	var buttons := _buttons.get_children()
-	buttons.append_array([_people, _plant, _board])
+	buttons.append_array([_people, _plant, _board, _book])
 	for button: Button in buttons:
 		button.mouse_filter = Control.MOUSE_FILTER_STOP if may else Control.MOUSE_FILTER_IGNORE
 

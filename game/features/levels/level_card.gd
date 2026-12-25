@@ -105,7 +105,10 @@ func _add_front(card: Build.Card) -> void:
 		level_line.add_child(_make_short_line(level_text + (" · complete!" if card.is_last else ""), TEXT_SIZE, GOLD))
 		if card.evolves != &"" and card.level == 1:
 			level_line.add_child(_make_short_line(" Evolves:", SMALL_SIZE, Color("ffb35c")))
-			level_line.add_child(make_icon(card.evolves, SMALL_ICON))
+			if card.is_recipe_known:
+				level_line.add_child(make_icon(card.evolves, SMALL_ICON))
+			else:  # for you to find out
+				level_line.add_child(_make_short_line("?", NAME_SIZE, Color("ffb35c")))
 		lines.add_child(level_line)
 	lines.add_child(make_line(card.text, TEXT_SIZE, Color("c8d3e0")))
 	if not card.works_with.is_empty():

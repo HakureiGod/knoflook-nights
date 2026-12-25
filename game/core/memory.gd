@@ -23,7 +23,9 @@ static var reached: Array[StringName] = []  # goals
 static var heroes: Array[StringName] = []  # who you have bought
 static var hero: StringName = Characters.FIRST  # who plays
 static var bests: Dictionary[StringName, Night] = {}  # the best night of each of them
-static var looked_at: int = 0  # how many of those you have seen on the notice board
+static var looked_at: int = 0  # how many goals you have seen on the notice board
+static var recipes: Array[StringName] = []  # evolutions and fusions you have made, the oldest first
+static var read_recipes: int = 0  # how many of those you have seen in the book
 
 
 static func _static_init() -> void:
@@ -40,6 +42,7 @@ static func load_all() -> void:
 	reached.clear()
 	heroes.clear()
 	bests.clear()
+	recipes.clear()
 	is_new = true
 	var saved := _read()
 	_read_names(saved.get_value("people", "met", []), met)
@@ -52,6 +55,8 @@ static func load_all() -> void:
 	if counts is Dictionary:
 		for what: Variant in counts:
 			counted[StringName(str(what))] = int(counts[what])
+	_read_names(saved.get_value("recipes", "found", []), recipes)
+	read_recipes = int(saved.get_value("recipes", "read", 0))
 	_read_names(saved.get_value("heroes", "bought", []), heroes)
 	hero = StringName(str(saved.get_value("heroes", "plays", Characters.FIRST)))
 	var purse := int(saved.get_value("nights", "purse", 0))
@@ -120,6 +125,22 @@ static func keep_goals(counts: Dictionary[StringName, int], goals: Array[StringN
 	saved.set_value("goals", "reached", _as_text(reached))
 	saved.set_value("nights", "gold", gold)
 	_write(saved)
+
+
+## A new recipe and the gold it gave: always together, so you get it exactly once.
+static func keep_recipe(id: StringName, extra_gold: int) -> void:
+	recipes.append(id)
+	gold += extra_gold
+	var saved := _read()
+	saved.set_value("recipes", "found", _as_text(recipes))
+	saved.set_value("nights", "gold", gold)
+	_write(saved)
+
+
+static func look_at_recipes() -> void:
+	if read_recipes != recipes.size():
+		read_recipes = recipes.size()
+		_keep("recipes", "read", read_recipes)
 
 
 ## Somebody new, and the gold that is left: always together.

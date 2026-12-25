@@ -6,6 +6,7 @@ extends Question
 signal counting  ## the countdown began: the finger may come down already
 signal went_on
 signal wants_settings
+signal wants_recipes
 signal stopped
 
 const ICON := 96.0
@@ -43,7 +44,7 @@ func begin(build: Build, clock: String) -> void:
 	open_again()
 
 
-## Also back from the settings.
+## Also back from the settings or the recipe book.
 func open_again() -> void:
 	_stop_counting()
 	color = _dim
@@ -68,7 +69,9 @@ func open_again() -> void:
 		line.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		_list.add_child(line)
 	_add_button("Resume", 56, true, count_down)
+	_add_button("Recipes", 40, false, wants_recipes.emit)
 	_add_button("Settings", 40, false, wants_settings.emit)
+	_put_side_by_side()
 	_add_button("Stop", 40, false, _ask_to_stop)
 	_open()
 
@@ -99,6 +102,18 @@ func count_down() -> void:
 func stop() -> void:
 	_stop_counting()
 	hide()
+
+
+## The last two buttons in one row: there is no room for more rows.
+func _put_side_by_side() -> void:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 20)
+	for button: Control in _list.get_children().slice(-2):
+		_list.remove_child(button)
+		button.custom_minimum_size.x = 280.0
+		row.add_child(button)
+	_list.add_child(row)
 
 
 func _stop_counting() -> void:

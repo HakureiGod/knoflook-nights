@@ -28,6 +28,7 @@ var spit_part: float = 1.0  ## times the damage of the cloud
 var fuses: Array[StringName] = []  ## the two weapons it was, for a fusion
 var evolves_from: StringName = &""  ## the weapon it was, for an evolution
 var needs: StringName = &""  ## the charm that takes
+var riddle: String = ""  ## for a recipe you haven't found: a hint about what is missing
 var unlocked_by: StringName = &""  ## the goal that lets it come as a card; &"" is from the start
 var levels: Array = []  ## what level 2, 3 and so on add, each with a text for its card
 
@@ -61,6 +62,7 @@ static func load_all() -> Array[WeaponKind]:
 		weapon.evolves_from = StringName(entry.get("from", ""))
 		weapon.needs = StringName(entry.get("needs", ""))
 		weapon.unlocked_by = StringName(entry.get("unlocked_by", ""))
+		weapon.riddle = entry.get("riddle", "")
 		weapon.levels = entry.get("levels", [])
 		weapons.append(weapon)
 	return weapons

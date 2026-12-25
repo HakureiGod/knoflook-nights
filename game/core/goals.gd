@@ -10,6 +10,7 @@ const FILE := "res://data/goals.json"
 class Goal:
 	var id: StringName
 	var text: String
+	var heading: String = "Goal reached!"  ## on the banner
 	var counts: StringName  ## what TestField counts
 	var need: int
 	var is_most: bool  ## the most in one night, instead of everything together
