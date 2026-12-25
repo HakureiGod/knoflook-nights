@@ -383,7 +383,11 @@ func _switch_fast() -> void:
 func _light_up_fast() -> void:
 	for state: String in ["normal", "hover"]:
 		if _is_fast:
-			_fast_button.add_theme_stylebox_override(state, LevelCard.make_box(Color(0.3, 0.24, 0.1), LevelCard.GOLD))
+			var box := LevelCard.make_box(Color(0.3, 0.24, 0.1), LevelCard.GOLD)
+			var plain: StyleBox = %PauseButton.get_theme_stylebox(state)
+			for side: Side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+				box.set_content_margin(side, plain.get_margin(side))  # so the arrows stay the same size
+			_fast_button.add_theme_stylebox_override(state, box)
 		else:
 			_fast_button.remove_theme_stylebox_override(state)
 	for state: String in ["icon_normal_color", "icon_hover_color"]:

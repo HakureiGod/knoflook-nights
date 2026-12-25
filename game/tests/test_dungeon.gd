@@ -157,6 +157,7 @@ func test_candles_break_for_good() -> void:
 	tree.root.add_child(field)
 	await tree.process_frame
 	field._health.keep_safe(1000.0)
+	field._level_up.build.level = 40  # so the cloves from the candles never give a level-up, which holds the door
 	field._waves.is_quiet = true
 	var dungeon := field._dungeon
 	check(dungeon.look_for_place(field._hero.place, Vector2(12.0, 60.0), 2000), "there is room")
