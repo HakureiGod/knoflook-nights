@@ -1,0 +1,50 @@
+class_name Places
+extends RefCounted
+## The places where a night can be, in the order in which you travel past them. Each has a recipe in data/places and
+## waves in data/waves, both with its name.
+
+const FIRST := &"greenwood"
+const MINE := &"mine"
+
+class Place:
+	var id: StringName
+	var name: String
+	var needs: String  ## what you do to get in, for who can't yet
+	var is_underground: bool
+
+static var all: Array[Place] = [
+	_make(FIRST, "Greenwood", "", false),
+	_make(MINE, "The Old Mine", "Locked\nFirst reach dawn\nin Greenwood", true),
+]
+
+
+static func find(id: StringName) -> Place:
+	for one: Place in all:
+		if one.id == id:
+			return one
+	return all[0]
+
+
+## The one before or after this one, or null at the end.
+static func beside(id: StringName, step: int) -> Place:
+	var number := all.find(find(id)) + step
+	return all[number] if number >= 0 and number < all.size() else null
+
+
+## Whether you may play there. With the test buttons on, you may play everywhere.
+static func is_open(id: StringName) -> bool:
+	return id == FIRST or Settings.tests or Memory.can_be_hard()
+
+
+## Whether it's open and you have never looked.
+static func is_news(id: StringName) -> bool:
+	return id != FIRST and is_open(id) and id not in Memory.been
+
+
+static func _make(id: StringName, called: String, needs: String, is_underground: bool) -> Place:
+	var one := Place.new()
+	one.id = id
+	one.name = called
+	one.needs = needs
+	one.is_underground = is_underground
+	return one

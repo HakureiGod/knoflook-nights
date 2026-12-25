@@ -79,6 +79,9 @@ def rock():
     sheet.paste(face, (0, 0))
     sheet.paste(stones(48, 48, 12, 4, ("17121f", "1e1828", "221b2d", "2a2237")), (64, 0))
     sheet.paste(rgb("85728f"), (48, 0, 64, 16))  # the light edge on top
+    for y in range(16):  # wood, for the posts of the gate
+        for x in range(16):
+            sheet.putpixel((48 + x, 16 + y), rgb("4a3020" if x in (0, 15) or (y * 5 + x) % 23 == 0 else "8a5a34" if x < 5 else "744a2a"))
     return sheet
 
 

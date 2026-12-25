@@ -35,9 +35,13 @@ static func height_at(map: GroundMap, column: int, row: int) -> float:
 	return Caves.HIGH if map.is_rock(column, row - 1) and map.is_rock(column, row - 2) else Caves.LOW
 
 
-func rock() -> MeshInstance3D:
+static func rock_look() -> ShaderMaterial:
 	if _rock_look == null:
 		_rock_look = _look_of(DungeonView.SHADER, "rock")
+	return _rock_look
+
+
+func rock() -> MeshInstance3D:
 	var stone := StoneMesh.new()
 	var is_empty := true
 	for row: int in range(_area.position.y, _area.end.y):
@@ -57,7 +61,7 @@ func rock() -> MeshInstance3D:
 			if right < high:
 				stone.side_part(column + 1.0, Rect2(row, right, 1.0, high - right), _part(row, high - right), StoneMesh.SIDE_LIGHT)
 			_add_rims(stone, column, row, high)
-	return null if is_empty else _shown(stone.finish(), _rock_look)
+	return null if is_empty else _shown(stone.finish(), rock_look())
 
 
 ## Along the sides that have no rock beside them, so you always see where it ends.

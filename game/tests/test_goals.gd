@@ -134,7 +134,7 @@ func test_a_night_with_goals() -> void:
 
 
 func test_nothing_hides_the_board() -> void:
-	var map := GroundMap.from_file(TestField.PLACE % TestField.HOME) as EndlessMap
+	var map := GroundMap.from_file(TestField.PLACE % Places.FIRST) as EndlessMap
 	for number: int in 40:
 		map.begin(number)
 		for row: int in range(-1, 4):

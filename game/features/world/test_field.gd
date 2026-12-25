@@ -10,8 +10,8 @@ const DEAL_ICON := 44.0
 const GOLD_TO_TRY := 60  # the test button for visitors gives this with a merchant
 const PLACE := "res://data/places/%s.json"
 const WAVES := "res://data/waves/%s.json"
-const HOME := &"greenwood"
-const MINE := &"mine"
+const BUILD_WORK := 9000  # microseconds per frame for the next place, while clouds hide it
+const CAMP_FURTHER := 14.0  # metres of world more than usual, for when the camera flies off
 const FREEZE_SECONDS := 0.07  # the field stands still when the hero is hit
 const CAMP_WORK := 5000  # microseconds per frame for what lies further on
 const NIGHT_WORK := 1200
@@ -79,7 +79,7 @@ const OUTSIDE_SAFE := 1.5  # seconds, coming out of the dungeon
 @onready var _copy_button: Button = %CopyButton
 @onready var _close_button: Button = %CloseButton
 
-var _place := HOME  # where the night is
+var _place := Places.FIRST  # where the night is
 var _map: EndlessMap
 var _land: Land
 var _camera := FieldCamera.new()
@@ -152,6 +152,10 @@ var _fast_button := Button.new()
 var _is_fast: bool = false  # stays on for the next nights, until the game is closed
 var _by_fire: float = 0.0  # seconds that the hero has stayed there
 var _is_in_camp: bool = false  # sitting at the fire, in the menu
+var _journey: Journey  # null while you are nowhere in between
+var _is_making_place: bool = false  # behind the clouds
+var _clouds := Clouds.new()
+var _gate := MineGate.new()
 var _hop_left: float = 0.0  # seconds, off the stump
 var _set_out_left: float = 0.0  # seconds that the garlic still walks by itself
 var _camera_shift := Vector3.ZERO  # from the hero
@@ -309,9 +313,13 @@ func _ready() -> void:
 	_set_up_horde_buttons()
 	_show_tests()
 	if opens_menu:
-		_land.extra_above = NightSky.FURTHER
-		_go_to_camp(true)
-		_begin_sky()
+		_travel(Memory.place if Places.is_open(Memory.place) else Places.FIRST)
+		if _map.is_underground():  # no sky to come down from
+			_go_to_camp()
+		else:
+			_land.extra_above = NightSky.FURTHER
+			_go_to_camp(true)
+			_begin_sky()
 	else:
 		_begin_night()
 
@@ -342,6 +350,14 @@ func _process(delta: float) -> void:
 	_camera_shift = _camera_shift.lerp(CAMERA_AT_CAMP if _is_in_camp else Vector3.ZERO, 1.0 - exp(-delta * 3.0))
 	if _sky != null:
 		_camera.look_up(_sky.looks_up())
+	elif _journey != null:
+		_camera.look_up(_journey.looks_up())
+		if _is_making_place:
+			_make_place()
+	elif _is_in_camp:
+		_camera.look_up(0.0)
+	_clouds.position = _screen.position  # over the world's picture, pixel for pixel
+	_clouds.size = _screen.size
 	_follow_hero()
 	_move_horde(delta)
 	_show_hints(delta)
@@ -364,10 +380,10 @@ func _wanted_light() -> Color:
 		return Color(NightLight.MORNING, NightLight.MORNING_LANTERN)
 	if _is_dawn:  # it can be called early
 		return NightLight.sky(NightLight.RED_AT)
-	if _is_in_camp:
-		return NightLight.sky(CAMP_DARK)
 	if _map.is_underground():
 		return NightLight.mine(_waves.seconds if _waves != null else 0.0)
+	if _is_in_camp:
+		return NightLight.sky(CAMP_DARK)
 	return NightLight.sky(_waves.seconds if _waves != null else NightLight.DARK_FROM)
 
 
@@ -494,7 +510,10 @@ func _leave() -> void:
 func _set_up_menu() -> void:
 	add_child(_menu)
 	move_child(_menu, _pause_screen.get_index())
+	add_child(_clouds)
+	move_child(_clouds, _menu.get_index())
 	_menu.wants_to_play.connect(_set_out)
+	_menu.wants_to_travel.connect(_fly)
 	_menu.wants_settings.connect(_settings_screen.begin)
 	_menu.wants_plant.connect(func() -> void:
 		_sounds.play(&"choose")
@@ -521,6 +540,8 @@ func _set_up_menu() -> void:
 			Characters.tried = &""
 			_use_character()
 		_show_tests()
+		_menu.show_place(_place)
+		_clouds.part = 0.0 if Places.is_open(_place) else Clouds.LOCKED
 		_sounds.play(&"power" if Settings.tests else &"poof"))
 
 
@@ -545,30 +566,89 @@ func _begin_sky() -> void:
 	_sky.tree_exited.connect(func() -> void:
 		_sky = null
 		_camera.look_up(0.0)
-		_land.extra_above = 0.0)
+		_land.extra_above = CAMP_FURTHER if _is_in_camp else 0.0)
 
 
 ## The next world will be one of this place.
 func _travel(place: StringName) -> void:
+	place = Places.find(place).id
 	if place != _place:
 		_place = place
 		_map.travel(PLACE % place)
 
 
 func _go_to_camp(has_sky: bool = false) -> void:
+	_sit_down()
+	_warm_up()
+	_clouds.use(true)
+	_clouds.part = 0.0 if Places.is_open(_place) else Clouds.LOCKED
+	if not has_sky:
+		_land.extra_above = CAMP_FURTHER
+	_menu.open(has_sky)
+	_menu.show_place(_place)
+
+
+## A swipe, or an arrow: to the fire of the place on that side.
+func _fly(step: int) -> void:
+	var to := Places.beside(_place, step)
+	if to == null or not _may_fly():
+		return
+	_journey = Journey.new(_screen.world_size(), Places.find(_place), to, _clouds)
+	add_child(_journey)
+	_journey.position = _screen.position
+	_journey.size = _screen.size
+	move_child(_journey, _clouds.get_index())
+	_gate.visible = to.is_underground and not _map.is_underground()
+	_menu.go_away()
+	_sounds.play(&"swing", 0.5)
+	_journey.covered.connect(func() -> void:
+		_gate.hide()
+		_travel(to.id)
+		_sit_down(true)
+		_is_making_place = true)
+	_journey.landed.connect(func() -> void:
+		_menu.show_gold()
+		_menu.show_goal()
+		_menu.show_hard()
+		_menu.show_place(_place)
+		_menu.come_in())
+	_journey.arrived.connect(func() -> void:
+		_journey = null
+		_land.extra_above = CAMP_FURTHER)
+
+
+func _may_fly() -> bool:
+	for screen: Control in [_settings_screen, _plant_screen, _goals_screen, _book_screen, _characters_screen]:
+		if screen.visible:
+			return false
+	return _is_in_camp and _hop_left <= 0.0 and _journey == null and _sky == null
+
+
+## Behind the clouds, a part per frame.
+func _make_place() -> void:
+	_land.extra_above = CAMP_FURTHER
+	if _land.finish(_hero.place, BUILD_WORK):
+		_is_making_place = false
+		_journey.is_ready = true
+
+
+## At the fire of this place, in a new world. in_parts: the land comes later (_make_place).
+func _sit_down(in_parts: bool = false) -> void:
 	_waves = null
-	_travel(HOME)
-	%PlaceButton.text = "Mine"
-	_start_over()
+	_start_over(in_parts)
 	_is_in_camp = true
+	Memory.go_to(_place)
+	_gate.stand(_hero.place)
+	if in_parts:
+		_arsenal.hide()
+		_pointers.hide()
+		$Margin.hide()
 	_camp.friends = Memory.met
 	_breakables.tick(_horde, _hero.place)  # they stand there before the night begins
-	_warm_up()
 	_camera_shift = CAMERA_AT_CAMP
-	_light = NightLight.sky(CAMP_DARK)
+	_light = _wanted_light()
 	_hero.look(1.0)
 	_hop_left = 0.0
-	_menu.open(has_sky)
 
 
 ## Draws once what the night begins with, behind the dark curtain: the first time takes long.
@@ -621,6 +701,13 @@ func _sit(delta: float) -> void:
 
 
 func _show_plant(delta: float) -> void:
+	_camp.is_lit = Places.is_open(_place)
+	if not _camp.is_lit:  # nobody has made a fire here yet
+		for view: Node3D in [_plant_view, _board_view, _book_view, _crowd_view]:
+			view.hide()
+		for area: Callable in [_menu.place_plant, _menu.place_people, _menu.place_board, _menu.place_book]:
+			area.call(Rect2(-100.0, -100.0, 1.0, 1.0))
+		return
 	_plant_view.visible = _camp.visible
 	_board_view.visible = _camp.visible
 	_book_view.visible = _camp.visible
@@ -659,8 +746,9 @@ func _place_to_tap(thing: Vector3, metres: float, pixel: float) -> Rect2:
 
 ## Play: the garlic hops off its stump and walks out of the light, into the night.
 func _set_out() -> void:
-	if not _is_in_camp or _hop_left > 0.0:
+	if not _is_in_camp or _hop_left > 0.0 or _journey != null or not Places.is_open(_place):
 		return
+	_land.extra_above = 0.0
 	_steering.release()
 	_menu.close()
 	_sounds.play(&"choose")
@@ -686,6 +774,7 @@ func _build_world() -> void:
 	world.add_child(_land)
 	_hero = Hero.new(_map)
 	world.add_child(_hero)
+	world.add_child(_gate)
 	var kinds := EnemyKind.load_all()
 	_horde = Horde.new(kinds, _map, LUCK_SEED)
 	_candle = EnemyKind.find(kinds, Dungeon.CANDLE)
@@ -771,6 +860,7 @@ func _build_world() -> void:
 
 
 func _fit(pixels: Vector2i) -> void:
+	_clouds.fit(pixels)
 	_camera.fit(pixels)
 	_horde.set_view(_camera.half_width(), _camera.widening(), _camera.sight_below(), _camera.sight_above())
 
@@ -918,10 +1008,10 @@ func _end_night(title: String, wait: float = NightEnd.FALL_SECONDS) -> void:
 	night.gold = _level_up.build.gold
 	night.is_hard = _waves != null and _waves.is_hard
 	var counts := _waves != null and not _is_test_night
-	var best := Memory.best
+	var best := Memory.best_in(_place)
 	var saved := Memory.gold
 	if counts:
-		Memory.remember_night(night, Characters.current().id)
+		Memory.remember_night(night, Characters.current().id, _place)
 		Memory.add_gold(night.gold)
 		Goals.keep()
 		saved -= Goals.gold_of(Goals.tonight) + Recipes.GOLD * Recipes.tonight.size()  # that was added right away
@@ -1435,7 +1525,7 @@ func _stay_outside() -> void:
 func _shine_fire() -> void:
 	var nearest := INF
 	var light := Vector4.ZERO
-	if _camp.visible:
+	if _camp.visible and _camp.is_lit:
 		nearest = _camp.fire().distance_to(_hero.place)
 		light = Vector4(_camp.fire().x, _camp.fire().y, FIRE_REACH, _spot_view.fire_strength(Spots.BURNS))
 	for spot: Spots.Spot in _spots.near:
@@ -1676,10 +1766,6 @@ func _set_up_horde_buttons() -> void:
 		_sounds.is_on = not _sounds.is_on
 		_sound_button.text = "Mute" if _sounds.is_on else "Sound")
 	_new_night_button.pressed.connect(_begin_night)
-	%PlaceButton.pressed.connect(func() -> void:
-		_travel(HOME if _place != HOME else MINE)
-		%PlaceButton.text = "Mine" if _place == HOME else "Forest"
-		_begin_night())
 	_minute_button.pressed.connect(func() -> void:
 		if _waves != null:
 			_waves.seconds += 60.0)
@@ -1782,7 +1868,7 @@ func _send_waves() -> void:
 	_waves.is_hard = Memory.is_hard()
 	_level_up.build.gold_part = HARD_GOLD if _waves.is_hard else 1.0
 	_clock.add_theme_color_override("font_color", Menu.RED if _waves.is_hard else Color.WHITE)
-	if Characters.tried != &"" or _place != HOME:  # only the test button leads to another place yet
+	if Characters.tried != &"":
 		_is_test_night = true
 	_make_grove()
 	_waves.boss_due.connect(func(kind: int) -> void: _boss_due = kind)
@@ -1802,7 +1888,7 @@ func _send_waves() -> void:
 			_sounds.play(&"rumble", 1.5))
 
 
-func _start_over() -> void:
+func _start_over(in_parts: bool = false) -> void:
 	_stay_outside()
 	_night_end.stop()
 	_flock_warning.clear()
@@ -1861,7 +1947,10 @@ func _start_over() -> void:
 	_pointers.show()
 	$Margin.show()
 	$Margin.modulate.a = 1.0
-	_land.start_over(_hero.place)
+	if in_parts:
+		_land.forget()
+	else:
+		_land.start_over(_hero.place)
 	_arsenal.show()
 	_last_frame_usec = 0
 	_killed = 0
@@ -1921,13 +2010,15 @@ func _set_horde_size(wanted: int) -> void:
 
 
 func _follow_hero() -> void:
-	_land.follow(_place_outside())
+	var flight := _journey.flight() if _journey != null else Vector3.ZERO
+	if not _is_making_place:
+		_land.follow(_place_outside() + Vector2(0.0, minf(0.0, flight.z)))
 	RenderingServer.global_shader_parameter_set("hero_position", _hero.foot())
 	if _is_inside:
 		var middle := _dungeon.room.looked_at(_hero.place)
 		_camera.follow(Vector3(middle.x, 0.0, middle.y))
 		return
-	_camera.follow(_hero.foot() + _camera_shift)
+	_camera.follow(_hero.foot() + _camera_shift + flight)
 
 
 func _switch_light() -> void:

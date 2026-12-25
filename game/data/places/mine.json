@@ -1,7 +1,7 @@
 {
   "version": 1,
   "name": "The Old Mine",
-  "caves": {"apart": 25, "smallest": 4.5, "largest": 7.5},
+  "caves": {"apart": 30, "smallest": 6.2, "largest": 9.5},
   "tunnels": {"right": 0.8, "down": 0.85, "narrowest": 3.2, "widest": 4.6, "bend": 3.5},
   "lamps": 0.55,
   "crystals": 0.4,

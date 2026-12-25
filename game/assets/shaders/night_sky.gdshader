@@ -12,8 +12,8 @@ uniform vec3 low : source_color;
 uniform vec3 hills : source_color;
 
 const float BAND = 0.036;  // radians
-const float MIST_FROM = 34.0;  // metres away
-const float MIST_FULL = 70.0;
+uniform float mist_from = 34.0;  // metres away
+uniform float mist_full = 70.0;
 const float MIST_STEPS = 9.0;
 
 void fragment() {
@@ -40,8 +40,8 @@ void fragment() {
 		COLOR = vec4(color, 1.0);
 	} else {
 		float metres = camera_height * flat_part / max(-way.y, 0.0001);
-		float mist = smoothstep(MIST_FROM, MIST_FULL, metres) * MIST_STEPS;
+		float mist = smoothstep(mist_from, mist_full, metres) * MIST_STEPS;
 		float steps = floor(mist) + (fract(mist) > 0.5 && checker ? 1.0 : 0.0);
-		COLOR = vec4(mix(low, hills, 0.62 * smoothstep(MIST_FULL * 0.8, MIST_FULL * 3.0, metres)), min(1.0, steps / MIST_STEPS));
+		COLOR = vec4(mix(low, hills, 0.62 * smoothstep(mist_full * 0.8, mist_full * 3.0, metres)), min(1.0, steps / MIST_STEPS));
 	}
 }

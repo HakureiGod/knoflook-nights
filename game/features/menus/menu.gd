@@ -11,9 +11,12 @@ signal wants_recipes
 signal wants_characters
 signal tests_switched
 signal night_switched
+signal wants_to_travel(step: int)  ## 1: to the next place, -1: to the one before
 
 const MARGIN := 36.0
 const GOAL_HEIGHT := 124.0  # room for two lines and the bar
+const SWIPE := 70.0  # how far a finger goes, at least
+const ARROW := Vector2(92.0, 150.0)
 const TAPS := 5
 const HARD_ON := "Hard night: on\npays 50% more"
 const HARD_OFF := "Hard night: off\npays 50% more"
@@ -37,6 +40,14 @@ var _title := VBoxContainer.new()
 var _buttons := VBoxContainer.new()
 var _curtain := ColorRect.new()
 var _version := Button.new()
+var _play: Button
+var _lock := PanelContainer.new()  # instead of Play, where you can't go yet
+var _lock_text: Label
+var _name: Label  # of the place
+var _arrows: Dictionary[int, PlaceArrow] = {}
+var _finger := -1  # of a swipe
+var _finger_from := Vector2.ZERO
+var _away: float = 0.0  # off the screen
 var _taps: int = 0
 var _last_tap: int = 0
 var _slide: Tween
@@ -65,6 +76,16 @@ func _init() -> void:
 	add_child(_title)
 	_add_title("Knoflook", 108, Color("f4ecd8"))
 	_add_title("Nights", 108, LevelCard.GOLD)
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 44.0
+	_title.add_child(gap)
+	_name = _add_title("", 46, Color.WHITE)
+	for step: int in [-1, 1]:
+		var arrow := PlaceArrow.new(step)
+		arrow.size = ARROW
+		arrow.pressed.connect(func() -> void: wants_to_travel.emit(step))
+		_arrows[step] = arrow
+		add_child(arrow)
 	_buttons.anchor_top = 1.0
 	_buttons.anchor_bottom = 1.0
 	_buttons.anchor_right = 1.0
@@ -80,6 +101,16 @@ func _init() -> void:
 	_next_goal.pressed.connect(wants_goals.emit)
 	_buttons.add_child(_next_goal)
 	var play := _add_button("Play", 72, 420.0)
+	_play = play
+	_lock.add_theme_stylebox_override("panel", LevelCard.make_box(Color(0.08, 0.07, 0.12, 0.92), Color("6d6488")))
+	_lock.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_lock.custom_minimum_size = Vector2(640.0, 130.0)
+	_lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lock_text = LevelCard.make_line("", 34, Color("d8d0e8"))
+	_lock_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_lock_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_lock.add_child(_lock_text)
+	_buttons.add_child(_lock)
 	play.add_theme_stylebox_override("normal", LevelCard.make_box(Color(0.3, 0.24, 0.1), LevelCard.GOLD))
 	play.add_theme_stylebox_override("hover", LevelCard.make_box(Color(0.3, 0.24, 0.1), LevelCard.GOLD))
 	play.pressed.connect(wants_to_play.emit)
@@ -121,6 +152,51 @@ func open(waits_for_sky: bool = false) -> void:
 	var slide := _new_slide()
 	slide.tween_interval(DARK_SECONDS)
 	slide.tween_property(_curtain, "color:a", 0.0, FADE_SECONDS)
+
+
+## Out of sight while you travel.
+func go_away() -> void:
+	_let_tap(false)
+	_new_slide().tween_method(_place, _away, 1.0, SLIDE_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+
+
+## The place whose fire you look at.
+func show_place(id: StringName) -> void:
+	var place := Places.find(id)
+	var is_open := Places.is_open(id)
+	_name.text = place.name
+	_play.visible = is_open
+	_lock.visible = not is_open
+	_lock_text.text = place.needs
+	_next_goal.modulate.a = 1.0 if is_open else 0.0
+	if not is_open:
+		_hard.hide()
+	for step: int in _arrows:
+		var other := Places.beside(id, step)
+		_arrows[step].visible = other != null
+		_arrows[step].has_news = other != null and Places.is_news(other.id)
+
+
+## A finger that goes sideways, wherever it began. The button it began on isn't pressed then.
+func _input(event: InputEvent) -> void:
+	if not is_visible_in_tree() or _away > 0.0:
+		_finger = -1
+		return
+	var touch := event as InputEventScreenTouch
+	if touch != null:
+		_finger = touch.index if touch.pressed else -1
+		_finger_from = touch.position
+	var moved := event as InputEventScreenDrag
+	if moved == null or moved.index != _finger:
+		return
+	var way := moved.position - _finger_from
+	if absf(way.x) < SWIPE or absf(way.x) < absf(way.y) * 1.5:
+		return
+	_finger = -1
+	for button: Button in _all_buttons():
+		button.disabled = true  # it forgets the finger
+		button.disabled = false
+	wants_to_travel.emit(-1 if way.x > 0.0 else 1)
 
 
 func come_in() -> void:
@@ -195,9 +271,14 @@ func show_version() -> void:
 
 ## away: 0 in its place, 1 off the screen.
 func _place(away: float) -> void:
+	_away = away
+	for step: int in _arrows:
+		var arrow := _arrows[step]
+		arrow.position = Vector2(lerpf(8.0, -ARROW.x, away) if step < 0 else size.x - lerpf(ARROW.x + 8.0, 0.0, away),
+			size.y * 0.385)
 	_purse.position.y = lerpf(MARGIN, -200.0, away)
 	_title.position.y = lerpf(size.y * 0.13, -360.0, away)
-	_buttons.offset_bottom = lerpf(-size.y * 0.05, 560.0, away)
+	_buttons.offset_bottom = lerpf(-size.y * 0.05, _buttons.size.y + 40.0, away)
 	_buttons.offset_top = _buttons.offset_bottom
 
 
@@ -215,10 +296,15 @@ func _count_tap() -> void:
 
 
 func _let_tap(may: bool) -> void:
-	var buttons := _buttons.get_children()
-	buttons.append_array([_people, _plant, _board, _book])
-	for button: Button in buttons:
+	for button: Button in _all_buttons():
 		button.mouse_filter = Control.MOUSE_FILTER_STOP if may else Control.MOUSE_FILTER_IGNORE
+
+
+func _all_buttons() -> Array:
+	var buttons: Array = _buttons.get_children().filter(func(one: Node) -> bool: return one is Button)
+	buttons.append_array([_people, _plant, _board, _book])
+	buttons.append_array(_arrows.values())
+	return buttons
 
 
 func _new_slide() -> Tween:
@@ -228,13 +314,14 @@ func _new_slide() -> Tween:
 	return _slide
 
 
-func _add_title(text: String, font_size: int, colour: Color) -> void:
+func _add_title(text: String, font_size: int, colour: Color) -> Label:
 	var line := LevelCard.make_line(text, font_size, colour)
 	line.add_theme_constant_override("outline_size", 28)
 	line.add_theme_color_override("font_outline_color", Color("18142a"))
 	line.autowrap_mode = TextServer.AUTOWRAP_OFF
 	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.add_child(line)
+	return line
 
 
 func _add_button(text: String, font_size: int, wide: float) -> Button:

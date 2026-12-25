@@ -31,6 +31,11 @@ static var hard: int = HARD_NEW  # whether the next night is a hard one
 static var read_recipes: int = 0  # how many of those you have seen in the book
 
 
+static var place: StringName = Places.FIRST  # where the next night is
+static var been: Array[StringName] = []  # places you have visited while they were open
+static var place_bests: Dictionary[StringName, Night] = {}  # the best night in each of them, but the first
+
+
 static func _static_init() -> void:
 	load_all()
 
@@ -46,6 +51,8 @@ static func load_all() -> void:
 	heroes.clear()
 	bests.clear()
 	recipes.clear()
+	been.clear()
+	place_bests.clear()
 	is_new = true
 	var saved := _read()
 	_read_names(saved.get_value("people", "met", []), met)
@@ -63,6 +70,13 @@ static func load_all() -> void:
 	read_recipes = int(saved.get_value("recipes", "read", 0))
 	_read_names(saved.get_value("heroes", "bought", []), heroes)
 	hero = StringName(str(saved.get_value("heroes", "plays", Characters.FIRST)))
+	place = StringName(str(saved.get_value("places", "last", Places.FIRST)))
+	_read_names(saved.get_value("places", "been", []), been)
+	var elsewhere: Variant = saved.get_value("places", "bests", {})
+	if elsewhere is Dictionary:
+		for id: Variant in elsewhere:
+			if elsewhere[id] is Dictionary:
+				place_bests[StringName(str(id))] = Night.from(elsewhere[id])
 	var purse := int(saved.get_value("nights", "purse", 0))
 	var night: Variant = saved.get_value("nights", "best", {})  # a save without one is fine
 	if night is Dictionary and not night.is_empty():
@@ -177,6 +191,19 @@ static func play_as(id: StringName) -> void:
 		_keep("heroes", "plays", String(id))
 
 
+static func go_to(id: StringName) -> void:
+	if place != id:
+		place = id
+		_keep("places", "last", String(id))
+	if Places.is_open(id) and id not in been:
+		been.append(id)
+		_keep("places", "been", _as_text(been))
+
+
+static func best_in(id: StringName) -> Night:
+	return best if id == Places.FIRST else place_bests.get(id)
+
+
 static func look_at_goals() -> void:
 	if looked_at != reached.size():
 		looked_at = reached.size()
@@ -189,7 +216,8 @@ static func keep_purse(found: int) -> void:
 
 
 ## Keeps the night if it's the best so far, and returns whether it was. Also if it's the best of who played.
-static func remember_night(night: Night, played: StringName = Characters.FIRST) -> bool:
+static func remember_night(night: Night, played: StringName = Characters.FIRST,
+		where: StringName = Places.FIRST) -> bool:
 	if is_new and night.seconds >= REAL_NIGHT:
 		is_new = false
 		_keep("nights", "is_new", false)
@@ -199,8 +227,15 @@ static func remember_night(night: Night, played: StringName = Characters.FIRST) 
 		for id: StringName in bests:
 			nights[String(id)] = bests[id].to_dictionary()
 		_keep("heroes", "bests", nights)
-	if not night.beats(best):
+	if not night.beats(best_in(where)):
 		return false
+	if where != Places.FIRST:
+		place_bests[where] = night
+		var elsewhere: Dictionary = {}
+		for id: StringName in place_bests:
+			elsewhere[String(id)] = place_bests[id].to_dictionary()
+		_keep("places", "bests", elsewhere)
+		return true
 	best = night
 	_keep("nights", "best", night.to_dictionary())
 	return true

@@ -7,7 +7,7 @@ const FLOOR := 46  # the letters of GroundMap as numbers
 const ROCK := 35
 const ROUNDS := 3  # a cave is a few circles in a row
 const RAGGED := 1.1  # squares; how uneven the walls are
-const START_ROOM := 8.5  # squares; the hero's fire stands in the middle of it
+const START_ROOM := 10.0  # squares; the hero's fire stands in the middle of it
 const HIGH := 2.0  # metres
 const LOW := 0.5  # where rock would hide the ground behind it
 const LIGHT_CELL := 8  # squares; at most one lamp and one crystal in each. A block is a whole number of these
@@ -51,7 +51,7 @@ func carve(area: Rect2i) -> PackedByteArray:
 
 
 func _take_out(ground: PackedByteArray, area: Rect2i, circle: Vector3) -> void:
-	var reach := circle.z + RAGGED
+	var reach := circle.z + RAGGED * 1.6
 	var from := Vector2i(maxi(area.position.x, floori(circle.x - reach)), maxi(area.position.y, floori(circle.y - reach)))
 	var to := Vector2i(mini(area.end.x, ceili(circle.x + reach)), mini(area.end.y, ceili(circle.y + reach)))
 	for row: int in range(from.y, to.y):
@@ -59,10 +59,26 @@ func _take_out(ground: PackedByteArray, area: Rect2i, circle: Vector3) -> void:
 			var number := (row - area.position.y) * area.size.x + column - area.position.x
 			if ground[number] == FLOOR:
 				continue
-			var away := Vector2(column + 0.5 - circle.x, row + 0.5 - circle.y).length()
-			# Only ever wider than the circle, so a tunnel never closes.
-			if away < circle.z or away < circle.z + maxf(0.0, _edge.get_noise_2d(column, row)) * RAGGED * 1.6:
+			if _is_in(circle, column, row):
 				ground[number] = FLOOR
+
+
+## Whether this square is in the circle, or in a bulge of it. A bulge only counts when the next square towards the
+## middle is in it too: so there are no holes in the rock that you can't get to, and a tunnel never closes.
+func _is_in(circle: Vector3, column: int, row: int) -> bool:
+	var away := Vector2(column + 0.5 - circle.x, row + 0.5 - circle.y)
+	var metres := away.length()
+	if metres < circle.z:
+		return true
+	if metres >= circle.z + _bulge(circle, away / metres):
+		return false
+	if absf(away.x) > absf(away.y):
+		return _is_in(circle, column - int(signf(away.x)), row)
+	return _is_in(circle, column, row - int(signf(away.y)))
+
+
+func _bulge(circle: Vector3, way: Vector2) -> float:
+	return maxf(0.0, _edge.get_noise_2d(circle.x + way.x * circle.z, circle.y + way.y * circle.z)) * RAGGED * 1.6
 
 
 ## The middle of the cave in this cell.

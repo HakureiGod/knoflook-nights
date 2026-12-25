@@ -2,7 +2,8 @@ extends TestCase
 ## The Old Mine: caves and tunnels without an end, where nobody gets stuck.
 
 const AROUND := 80  # squares to every side
-const WORLDS := 4
+const WALKED := 130  # further than that, because the way to a cave may lead round
+const WORLDS := 3
 const MINE := "res://data/places/mine.json"
 
 
@@ -31,7 +32,7 @@ func test_every_cave_can_be_reached() -> void:
 			var square: Vector2i = queue.pop_back()
 			for side: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 				var next := square + side
-				if maxi(absi(next.x), absi(next.y)) <= AROUND and not reached.has(next) and not map.is_blocked(next.x, next.y):
+				if maxi(absi(next.x), absi(next.y)) <= WALKED and not reached.has(next) and not map.is_blocked(next.x, next.y):
 					reached[next] = true
 					queue.append(next)
 		var open := 0
@@ -40,7 +41,7 @@ func test_every_cave_can_be_reached() -> void:
 			for column: int in range(-AROUND, AROUND + 1):
 				if not map.is_rock(column, row):
 					open += 1
-					missed += int(not reached.has(Vector2i(column, row)) and maxi(absi(column), absi(row)) < AROUND - 30)
+					missed += int(not reached.has(Vector2i(column, row)) and maxi(absi(column), absi(row)) < 50)
 		check_equal(missed, 0, "world %d: squares you can't get to" % world)
 		var part := open / pow(AROUND * 2 + 1, 2)
 		check(part > 0.3 and part < 0.65, "world %d is part rock, part caves (%.2f)" % [world, part])

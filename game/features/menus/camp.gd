@@ -20,6 +20,7 @@ const STUMP := "res://assets/art/greenwood/stump.png"
 ## Who may come by; empty for nobody.
 var friends: Array[StringName] = []
 var start := Vector2.ZERO
+var is_lit: bool = true
 
 var _things: SpriteBatch
 var _lights: SpriteBatch
@@ -79,6 +80,8 @@ func show_camp(hero: Vector2, half_width: float, delta: float) -> void:
 	_things.multimesh.visible_instance_count = 0
 	_things.add(&"stump", Vector3(start.x, 0.0, start.y - 0.1))
 	_lights.multimesh.visible_instance_count = 0
+	if not is_lit:
+		return
 	_lights.add(StringName("fire_%d" % (int(_seconds * FIRES_PER_SECOND) % FIRES)), Vector3(fire().x, 0.0, fire().y))
 	_come_by(half_width, delta)
 	if _look == &"":

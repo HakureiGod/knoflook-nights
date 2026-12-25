@@ -82,7 +82,7 @@ func test_the_sky_comes_down_once_and_a_tap_makes_it_hurry() -> void:
 		await tree.process_frame
 	check(game._sky == null, "it's over")
 	check_equal(play.mouse_filter, Control.MOUSE_FILTER_STOP, "now you can play")
-	check_equal(game._land.extra_above, 0.0, "and the world is no larger than needed")
+	check_equal(game._land.extra_above, TestField.CAMP_FURTHER, "and the world is no larger than needed")
 	check_near(game._camera.rotation.x, -FieldCamera.TILT, 0.0001, "the camera looks at the fire as always")
 	game._go_to_camp()
 	check(game._sky == null and play.mouse_filter == Control.MOUSE_FILTER_STOP, "not again after a night")

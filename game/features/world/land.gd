@@ -27,16 +27,30 @@ func _init(map: EndlessMap, camera: FieldCamera) -> void:
 
 ## Another world, made at once.
 func start_over(hero: Vector2) -> void:
+	forget()
+	while not finish(hero, 1000000):
+		pass
+
+
+## Everything of the old world is gone. The new one comes with finish().
+func forget() -> void:
 	for block: Vector2i in _blocks:
 		_blocks[block].queue_free()
 	_blocks.clear()
 	_making = null
-	while follow(hero):
-		pass
-	if _map.is_underground():
-		_light_up(hero)
-	else:
+	if not _map.is_underground():
 		GlowMap.put_out()
+
+
+## Works on it for about this long. Returns whether all you can see is there.
+func finish(hero: Vector2, microseconds: int) -> bool:
+	var until := Time.get_ticks_usec() + microseconds
+	while Time.get_ticks_usec() < until:
+		if not follow(hero):
+			if _map.is_underground():
+				_light_up(hero)
+			return true
+	return false
 
 
 ## Call it every frame. Makes at most one part of a block. Returns whether it had something to make.
