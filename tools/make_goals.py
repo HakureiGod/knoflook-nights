@@ -118,7 +118,7 @@ def main():
     for name, colours in COLOURS.items():
         hat = drawn(HATS[name])
         body = garlic(colours)
-        above = hat.height - 8  # it sits low on the head
+        above = min(0, hat.height - 8)  # low on the head: 24 pixels with its white line would count as tall
         whole = Image.new("RGBA", (19, body.height + above))
         whole.alpha_composite(body, (0, above))
         # the sprout would stick through the hat

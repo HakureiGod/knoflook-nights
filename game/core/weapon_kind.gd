@@ -17,6 +17,7 @@ var reach: float = 1.0  ## metres
 var splash: float = 0.0  ## metres round the place where something thrown lands
 var width: float = 0.0  ## of a swing in degrees, or of a line in metres to each side
 var count: int = 1  ## how many are thrown or cast at once
+var flies_on: int = 0  ## to how many more enemies something thrown goes after its first
 var knockback: float = 0.0  ## metres
 var kills_to_heal: int = 0  ## this many kills give one health back; 0 is never
 var burn_seconds: float = 0.0  ## how long the ground burns after a swing
@@ -27,6 +28,7 @@ var spit_part: float = 1.0  ## times the damage of the cloud
 var fuses: Array[StringName] = []  ## the two weapons it was, for a fusion
 var evolves_from: StringName = &""  ## the weapon it was, for an evolution
 var needs: StringName = &""  ## the charm that takes
+var unlocked_by: StringName = &""  ## the goal that lets it come as a card; &"" is from the start
 var levels: Array = []  ## what level 2, 3 and so on add, each with a text for its card
 
 
@@ -58,6 +60,7 @@ static func load_all() -> Array[WeaponKind]:
 			weapon.fuses.append(StringName(part))
 		weapon.evolves_from = StringName(entry.get("from", ""))
 		weapon.needs = StringName(entry.get("needs", ""))
+		weapon.unlocked_by = StringName(entry.get("unlocked_by", ""))
 		weapon.levels = entry.get("levels", [])
 		weapons.append(weapon)
 	return weapons

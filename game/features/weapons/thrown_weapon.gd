@@ -1,6 +1,7 @@
 class_name ThrownWeapon
 extends Weapon
 ## Thrown in an arc at the nearest enemies, one at each. It hurts everyone round the place where it lands.
+## One that flies on goes from there to somebody near who wasn't hit.
 ## Its picture is assets/art/weapons/<id>.png.
 
 const THROW_WAIT := 3  # ticks between two throws of the same round
@@ -9,6 +10,7 @@ const FLIGHT_PER_METRE := 0.035
 const ARC := 1.7  # metres high
 const HAND := 0.4  # metres above the ground, where it leaves the hero
 const STUCK := 0.18  # seconds it stays in the ground
+const FLIES_ON := 3.0  # metres at most
 const TURNS_PER_SECOND := 3.0
 const MOST := 40  # in the air at once
 const GLOW := 0.5  # so you see it at night
@@ -77,15 +79,34 @@ func _throw(horde: Horde, hero: Vector2, number: int) -> void:
 	var step := place - Vector2(horde.old_x[target], horde.old_z[target])
 	var ahead := (step * Horde.TICKS_PER_SECOND * flight).limit_length(minf(1.0, place.distance_to(hero)))
 	_flying.append({"from": hero, "to": place + ahead * 0.5, "age": 0.0, "flight": flight, "has_landed": false,
-		"is_blocked": blocker >= 0})
+		"is_blocked": blocker >= 0, "more": kind.flies_on})
 
 
 func _fly(horde: Horde, hero: Vector2) -> void:
-	for one: Dictionary in _flying:
+	for one: Dictionary in _flying.duplicate():
 		one.age += Horde.TICK
 		if one.age >= one.flight and not one.has_landed:
 			one.has_landed = true
 			horde.hurt_at(one.to, kind, hero)
 			landed.emit(one.to)
 			struck.emit(&"block" if one.is_blocked else &"land")
+			if one.more > 0 and not one.is_blocked:
+				_fly_on(horde, one)
 	_flying = _flying.filter(func(one: Dictionary) -> bool: return one.age < one.flight + STUCK)
+
+
+func _fly_on(horde: Horde, one: Dictionary) -> void:
+	var from: Vector2 = one.to
+	var least := FLIES_ON
+	var to := Vector2.INF
+	for i: int in horde.count:
+		var place := Vector2(horde.x[i], horde.z[i])
+		var away := place.distance_to(from)
+		if away < least and away > kind.splash + horde.radius_of(i) and not horde.stands(i):
+			least = away
+			to = place
+	if to == Vector2.INF or _flying.size() >= MOST:
+		return
+	one.age = one.flight + STUCK  # it doesn't stay in the ground
+	_flying.append({"from": from, "to": to, "age": 0.0, "flight": FLIGHT * 0.6 + FLIGHT_PER_METRE * least,
+		"has_landed": false, "is_blocked": false, "more": one.more - 1})

@@ -9,7 +9,6 @@ const END := 4.2
 const ZOOM := 9.0
 const NIGHT := Color("4a1a38")
 const MORNING := Color("f29a55")
-const HERO := preload("res://assets/art/heroes/garlic_blue_left.png")
 
 var _title := Label.new()
 var _line := Label.new()
@@ -67,5 +66,6 @@ func _draw_stage() -> void:
 	_stage.draw_rect(Rect2(0.0, ground, size.x, size.y - ground), Color("2b1a35").lerp(Color("4f6b3a"), risen))
 	_stage.draw_rect(Rect2(0.0, ground, size.x, ZOOM), Color("5a2a45").lerp(Color("a8c060"), risen))
 	var hop := absf(sin((_age - TITLE) * 7.0)) * 46.0 * float(_age > TITLE)
-	var drawn := HERO.get_size() * ZOOM
-	_stage.draw_texture_rect(HERO, Rect2(Vector2(size.x / 2.0 - drawn.x / 2.0, ground + ZOOM * 2.0 - drawn.y - hop), drawn), false)
+	var hero: Texture2D = load(ShopScreen.ART + Characters.current().picture + ".png")
+	var drawn := hero.get_size() * ZOOM
+	_stage.draw_texture_rect(hero, Rect2(Vector2(size.x / 2.0 - drawn.x / 2.0, ground + ZOOM * 2.0 - drawn.y - hop), drawn), false)

@@ -7,7 +7,7 @@
     {"id": "chests", "text": "Open 10 chests", "counts": "opened", "need": 10, "icon": "chests/chest", "character": "cook", "name": "Cook"},
     {"id": "broken", "text": "Break 50 pumpkins and crates", "counts": "broken", "need": 50, "icon": "enemies/pumpkin", "gold": 40},
     {"id": "killed_500", "text": "Beat 500 enemies", "counts": "killed", "need": 500, "icon": "enemies/slime_blue_ground", "gold": 40},
-    {"id": "weapons", "text": "Have four weapons in one night", "counts": "weapons", "need": 4, "icon": "icons/pickaxe", "is_most": true, "gold": 60},
+    {"id": "weapons", "text": "Have four weapons in one night", "counts": "weapons", "need": 4, "icon": "icons/pickaxe", "is_most": true, "gold": 60, "after": "evolve"},
     {"id": "time_6", "text": "Hold out for 6 minutes", "counts": "seconds", "need": 360, "icon": "visitors/fire_0", "is_most": true, "is_clock": true, "gold": 60},
     {"id": "evolve", "text": "Evolve a weapon", "counts": "evolved", "need": 1, "icon": "icons/golden_aioli", "character": "angler", "name": "Angler"},
     {"id": "treant", "text": "Beat the Treant", "counts": "treant", "need": 1, "icon": "enemies/treant", "gold": 100},

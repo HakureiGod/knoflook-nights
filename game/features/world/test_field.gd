@@ -20,6 +20,9 @@ const SET_OUT := Vector2(-0.35, 0.94)  # which way
 const CAMP_DARK := 85.0  # as dark as this many seconds into a night, so the fire glows
 const CAMERA_AT_CAMP := Vector3(0.85, 0.0, 0.3)  # from the hero: the fire is in the picture too
 const SKY_CATCHES_UP := 1.6  # per second: how fast the light follows the hour
+const PEOPLE_TAP := Rect2(-3.0, -2.5, 8.2, 4.7)  # metres from the hero's seat: everybody but the plant and the board
+const FAST := 2.0  # times as fast, with the button next to pause
+const FAST_ICON := preload("res://assets/art/ui/fast.png")
 const BY_FIRE := 3.5  # metres
 const PLANT_TAP := Vector2(170.0, 150.0)  # at least so large is the place to tap on the plant
 const SECOND_LIFE := 0.5  # of the most health
@@ -134,8 +137,12 @@ var _camp := Camp.new()
 var _plant_view := PlantView.new()
 var _plant_screen := PlantScreen.new(_sounds)
 var _board_view := BoardView.new()
+var _crowd_view := CrowdView.new()
+var _characters_screen := CharactersScreen.new(_sounds)
 var _goals_screen := GoalsScreen.new(_sounds)
 var _goal_banner := GoalBanner.new(_sounds)
+var _fast_button := Button.new()
+var _is_fast: bool = false  # stays on for the next nights, until the game is closed
 var _by_fire: float = 0.0  # seconds that the hero has stayed there
 var _is_in_camp: bool = false  # sitting at the fire, in the menu
 var _hop_left: float = 0.0  # seconds, off the stump
@@ -182,7 +189,7 @@ var _has_declined: bool = false  # the Anvil asks again after the hero has walke
 var _chests_tried: int = 0
 var _foes_called: int = 0
 var _bursts: Bursts
-var _hero_look: int = 0  # the number of the hero's picture in _bursts
+var _hero_looks: Dictionary[StringName, int] = {}  # the numbers of their pictures in _bursts
 var _killed: int = 0
 var _tally := Tally.new()
 var _purse_kept_at: float = 0.0  # seconds of the night
@@ -272,6 +279,7 @@ func _ready() -> void:
 	move_child(_hint_view, _screen.get_index() + 1)
 	add_child(_hurt_edge)
 	move_child(_hurt_edge, _screen.get_index() + 1)  # under everything you read or tap
+	_set_up_fast_button()
 	_set_up_pause()
 	_set_up_menu()
 	_night_end.sounds = _sounds
@@ -313,6 +321,7 @@ func _process(delta: float) -> void:
 			_cross_over()
 		return
 	_curtain.color.a = maxf(0.0, _curtain.color.a - delta / CROSS_SECONDS)
+	delta *= _pace()
 	if _is_in_camp:
 		_sit(delta)
 	elif _health.left > 0:
@@ -347,11 +356,49 @@ func _wanted_light() -> Color:
 	return NightLight.sky(_waves.seconds if _waves != null else NightLight.DARK_FROM)
 
 
+## Twice as fast only while you walk around: a level-up, a chest or the dawn is as slow as it should be.
+func _pace() -> float:
+	return FAST if _is_fast and _waves != null and not _is_in_camp and _is_free() else 1.0
+
+
+func _set_up_fast_button() -> void:
+	_fast_button.custom_minimum_size = %PauseButton.custom_minimum_size
+	_fast_button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_fast_button.focus_mode = Control.FOCUS_NONE
+	_fast_button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_fast_button.icon = FAST_ICON
+	_fast_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_fast_button.expand_icon = true
+	_fast_button.pressed.connect(_switch_fast)
+	%PauseButton.add_sibling(_fast_button)
+
+
+func _switch_fast() -> void:
+	_is_fast = not _is_fast
+	_sounds.play(&"item", 1.4 if _is_fast else 0.9)
+	_light_up_fast()
+
+
+## Gold while it's on.
+func _light_up_fast() -> void:
+	for state: String in ["normal", "hover"]:
+		if _is_fast:
+			_fast_button.add_theme_stylebox_override(state, LevelCard.make_box(Color(0.3, 0.24, 0.1), LevelCard.GOLD))
+		else:
+			_fast_button.remove_theme_stylebox_override(state)
+	for state: String in ["icon_normal_color", "icon_hover_color"]:
+		if _is_fast:
+			_fast_button.add_theme_color_override(state, LevelCard.GOLD)
+		else:
+			_fast_button.remove_theme_color_override(state)
+
+
 func _set_up_pause() -> void:
 	add_child(_pause_screen)
 	add_child(_settings_screen)
 	add_child(_plant_screen)
 	add_child(_goals_screen)
+	add_child(_characters_screen)
 	%PauseButton.pressed.connect(_pause)
 	_pause_screen.counting.connect(func() -> void: _steering.process_mode = Node.PROCESS_MODE_ALWAYS)
 	_pause_screen.went_on.connect(func() -> void:
@@ -395,6 +442,8 @@ func _notification(what: int) -> void:
 		NOTIFICATION_WM_GO_BACK_REQUEST:
 			if _plant_screen.visible:
 				_plant_screen.close()
+			elif _characters_screen.visible:
+				_characters_screen.close()
 			elif _goals_screen.visible:
 				_goals_screen.close()
 			elif _settings_screen.visible:
@@ -422,6 +471,14 @@ func _set_up_menu() -> void:
 	_menu.wants_plant.connect(func() -> void:
 		_sounds.play(&"choose")
 		_plant_screen.begin())
+	_menu.wants_characters.connect(func() -> void:
+		_sounds.play(&"choose")
+		_characters_screen.begin())
+	_characters_screen.changed.connect(_menu.show_gold)
+	_characters_screen.chosen.connect(func() -> void:
+		_visitor_view.puff(_hero.place)
+		_sounds.play(&"poof")
+		_use_character())
 	_menu.wants_goals.connect(func() -> void:
 		_sounds.play(&"choose")
 		_goals_screen.begin())
@@ -429,6 +486,9 @@ func _set_up_menu() -> void:
 	_plant_screen.closed.connect(_menu.show_gold)
 	_menu.tests_switched.connect(func() -> void:
 		Memory.start_afresh()  # so the hints and the first night can be seen again
+		if Characters.tried != &"":
+			Characters.tried = &""
+			_use_character()
 		_show_tests()
 		_sounds.play(&"power" if Settings.tests else &"poof"))
 
@@ -523,16 +583,27 @@ func _sit(delta: float) -> void:
 func _show_plant(delta: float) -> void:
 	_plant_view.visible = _camp.visible
 	_board_view.visible = _camp.visible
+	_crowd_view.visible = _camp.visible
+	_crowd_view.shows_balloons = _is_in_camp and _hop_left <= 0.0
 	_board_view.shows_balloon = _is_in_camp and _hop_left <= 0.0
 	_plant_view.shows_balloon = _is_in_camp and _hop_left <= 0.0
 	if not _plant_view.visible:
 		return
 	_plant_view.show_plant(delta)
 	_board_view.show_board(delta)
+	_crowd_view.show_crowd(delta)
 	if _is_in_camp:
 		var pixel := _screen.size.x / _screen.world_size().x
 		_menu.place_plant(_place_to_tap(_plant_view.foot_at(), _plant_view.tall(), pixel))
+		_menu.place_people(_people_to_tap(pixel))
 		_menu.place_board(_place_to_tap(_board_view.foot_at(), _board_view.tall(), pixel))
+
+
+func _people_to_tap(pixel: float) -> Rect2:
+	var seat := Vector3(_camp.start.x, 0.0, _camp.start.y)
+	var from := _camera.unproject_position(seat + Vector3(PEOPLE_TAP.position.x, 0.0, PEOPLE_TAP.position.y))
+	var to := _camera.unproject_position(seat + Vector3(PEOPLE_TAP.end.x, 0.0, PEOPLE_TAP.end.y))
+	return Rect2(_screen.position + from * pixel, (to - from) * pixel)
 
 
 ## On the screen, around something in the world.
@@ -587,6 +658,7 @@ func _build_world() -> void:
 	world.add_child(_camp)
 	world.add_child(_plant_view)
 	world.add_child(_board_view)
+	world.add_child(_crowd_view)
 	world.add_child(_dungeon_view)
 	world.add_child(_room_view)
 	world.add_child(_eat_show)
@@ -609,8 +681,9 @@ func _build_world() -> void:
 	var looks: Array[Texture2D] = []
 	for kind: EnemyKind in kinds:
 		looks.append(load(HordeView.ART + kind.last_picture() + ".png"))
-	_hero_look = looks.size()
-	looks.append(load(Hero.ART + "garlic_blue_left.png"))
+	for one: Characters.Character in Characters.all:
+		_hero_looks[one.id] = looks.size()
+		looks.append(load(ShopScreen.ART + one.picture + ".png"))
 	var lantern_look := looks.size()
 	looks.append(load(LanternView.PICTURE))
 	_bursts = Bursts.new(looks)
@@ -658,7 +731,7 @@ func _fit(pixels: Vector2i) -> void:
 
 func _move_horde(delta: float) -> void:
 	var started := Time.get_ticks_usec()
-	_tick_time = minf(_tick_time + delta, Horde.TICK * MOST_TICKS)
+	_tick_time = minf(_tick_time + delta, Horde.TICK * MOST_TICKS * _pace())
 	while _tick_time >= Horde.TICK:
 		_tick_time -= Horde.TICK
 		if _waves != null:
@@ -774,7 +847,7 @@ func _touch_hero() -> void:
 	_sparkles.stop()
 	_hero.hide()
 	_arsenal.hide()
-	_bursts.add_dead(_hero.place, _hero_look)
+	_bursts.add_dead(_hero.place, _hero_looks[Characters.current().id])
 	_sounds.play(&"fall")
 	_steering.release()
 	if _waves.seconds < 60.0:
@@ -793,7 +866,7 @@ func _end_night(title: String, wait: float = NightEnd.FALL_SECONDS) -> void:
 	var best := Memory.best
 	var saved := Memory.gold
 	if counts:
-		Memory.remember_night(night)
+		Memory.remember_night(night, Characters.current().id)
 		Memory.add_gold(night.gold)
 		Goals.keep()
 		saved -= Goals.gold_of(Goals.tonight)  # that was added right away
@@ -840,7 +913,10 @@ func _keep_purse() -> void:
 ## Tells it when that reaches a goal. In a test crowd nothing counts.
 func _count_goal(what: StringName, amount: int = 1) -> void:
 	if _waves != null and not _is_in_camp:
-		_goal_banner.tell(Goals.count(what, amount))
+		var news := Goals.count(what, amount)
+		if not news.is_empty():
+			_goal_banner.tell(news)
+			_lock_weapons()
 
 
 ## What goes on all the time.
@@ -1397,7 +1473,7 @@ func _look_for_finds() -> void:
 	match _finds.tick(_hero.place, _health.left < _health.most):
 		Finds.FOOD:
 			var before := _health.left
-			_health.heal(Finds.FOOD_HEALS)
+			_health.heal(roundi(Finds.FOOD_HEALS * _level_up.build.boost(&"food")))
 			_eaten = _health.left - before
 			_eat_show.begin(_finds.taken_from)
 			_count_goal(&"eaten")
@@ -1625,6 +1701,8 @@ func _begin_night() -> void:
 func _send_waves() -> void:
 	_waves = Waves.from_file(WAVES, EnemyKind.load_all(), randi())
 	_waves.is_first_night = Memory.is_new
+	if Characters.tried != &"":
+		_is_test_night = true
 	_make_grove()
 	_waves.boss_due.connect(func(kind: int) -> void: _boss_due = kind)
 	_waves.flocks.coming.connect(func(way: Vector2) -> void:
@@ -1675,6 +1753,7 @@ func _start_over() -> void:
 	_camp.build_up(_hero.place)
 	_plant_view.start = _hero.place
 	_board_view.start = _hero.place
+	_crowd_view.start = _hero.place
 	_by_fire = 0.0
 	_goal_banner.stop()
 	Goals.begin_night()
@@ -1701,8 +1780,24 @@ func _start_over() -> void:
 	_eat_show.stop()
 	_sparkles.stop()
 	_bomb = null
-	_level_up.start_over(Build.new(randi()))
+	_use_character()
+
+
+## Who plays tonight, with their weapon and everything that lasts.
+func _use_character() -> void:
+	var one := Characters.current()
+	_hero.become(one.id)
+	_level_up.start_over(Build.new(randi(), one.weapon, one.level))
+	_lock_weapons()
 	_use_plant()
+
+
+## Some weapons only come as a card after a goal.
+func _lock_weapons() -> void:
+	_level_up.build.locked.clear()
+	for kind: WeaponKind in WeaponKind.load_all():
+		if kind.unlocked_by != &"" and not Goals.has_id(kind.unlocked_by):
+			_level_up.build.locked.append(kind.id)
 
 
 ## What the garlic plant gives, for the night that begins next.
@@ -1710,12 +1805,15 @@ func _use_plant() -> void:
 	var gifts := Plant.gifts()
 	_health = Health.new(Health.START + int(gifts.get(&"health", 0.0)))
 	_level_heal = Health.LEVEL_HEAL + int(gifts.get(&"level_heal", 0.0))
+	var boosts := Characters.current().boosts
+	for what: StringName in boosts:
+		gifts[what] = gifts.get(what, 0.0) + boosts[what]
 	_level_up.build.lasting = gifts
 	_level_up.build.rerolls = int(gifts.get(&"reroll", 0.0))
 	_level_up.build.card_count = Build.CARDS + int(gifts.get(&"cards", 0.0))
 	_lives_left = int(gifts.get(&"revive", 0.0))
 	_picks_weapon = gifts.has(&"second_weapon")
-	_chests.is_better = gifts.has(&"chests")
+	_chests.luck = 1.0 + (1.0 if gifts.has(&"chests") else 0.0) + gifts.get(&"chest_luck", 0.0)
 	_visitors.expects_friend = gifts.has(&"merchant")
 	_use_build()
 

@@ -12,7 +12,8 @@ const CHARACTER_SECONDS := 4.6
 const MOST_ROWS := 6
 const PIXEL := 12.0
 const SHINE := Color(1.0, 0.84, 0.35, 0.16)
-const COMES := "will join you soon!"  # until you can choose who sits at the fire
+const COMES := "is at your campfire!"
+const COMES_LATER := "will join you soon!"
 
 class Page:
 	var from: float
@@ -128,12 +129,18 @@ func _fill(page: Page) -> void:
 		_figure.queue_free()
 		_figure = null
 	if page.goal != null:
-		var picture: Texture2D = load(ShopScreen.ART + "heroes/" + page.goal.character + ".png")
+		var who := Characters.find(page.goal.character)
+		var picture: Texture2D = load(ShopScreen.ART + who.picture + ".png")
 		_figure = Figure.new(page.goal.character, picture.get_size() * PIXEL, false)
 		_figure.size = picture.get_size() * PIXEL
 		add_child(_figure)
 		_lines.add_child(_centred(page.goal.name, 84, LevelCard.GOLD))
-		_lines.add_child(_centred(COMES, 44, Color.WHITE))
+		_lines.add_child(_centred(COMES_LATER if who.is_coming else COMES, 44, Color.WHITE))
+		if not who.is_coming and not Characters.has(who):
+			_lines.add_child(_centred("Plays with you for %d gold" % who.price, 34, LevelCard.GOLD))
+		for weapon: WeaponKind in WeaponKind.load_all():
+			if weapon.unlocked_by == page.goal.id:
+				_lines.add_child(_centred("New on your cards: %s" % weapon.name, 34, Color("9acd5a")))
 		_lines.add_child(_centred(page.goal.text, 32, Color("95a0bd")))
 		return
 	_lines.add_child(_centred("Goal reached!" if page.goals.size() == 1 else "Goals reached!", 60, LevelCard.GOLD))

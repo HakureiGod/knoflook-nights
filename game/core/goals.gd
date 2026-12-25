@@ -19,6 +19,7 @@ class Goal:
 	var gold: int
 	var character: StringName  ## or &""
 	var name: String  ## of the character
+	var after: StringName  ## the goal that makes this one possible, or &""
 
 static var all: Array[Goal] = _load_all()
 static var tonight: Array[Goal] = []  # reached since the night began
@@ -64,6 +65,10 @@ static func has(goal: Goal) -> bool:
 	return goal.id in _reached
 
 
+static func has_id(id: StringName) -> bool:
+	return id in _reached
+
+
 static func has_character(character: StringName) -> bool:
 	return all.any(func(goal: Goal) -> bool: return goal.character == character and has(goal))
 
@@ -84,10 +89,13 @@ static func gold_of(goals: Array[Goal]) -> int:
 	return gold
 
 
-## What is left to do, without the secret ones: the closest to done first. Equal ones stay in the order of the list.
+## What is left to do, without the secret ones: the closest to done first. Equal ones stay in the order of the list,
+## and what isn't possible yet comes last.
 static func closest(most: int = 100) -> Array[Goal]:
 	var left := all.filter(func(goal: Goal) -> bool: return not goal.is_secret and not has(goal))
 	left.sort_custom(func(one: Goal, other: Goal) -> bool:
+		if _is_possible(one) != _is_possible(other):
+			return _is_possible(one)
 		if is_equal_approx(part(one), part(other)):
 			return all.find(one) < all.find(other)
 		return part(one) > part(other))
@@ -109,6 +117,10 @@ static func is_all_done() -> bool:
 	return done_count() == total()
 
 
+static func _is_possible(goal: Goal) -> bool:
+	return goal.after == &"" or has_id(goal.after)
+
+
 static func _is_most(what: StringName) -> bool:
 	return all.any(func(goal: Goal) -> bool: return goal.counts == what and goal.is_most)
 
@@ -128,6 +140,7 @@ static func _load_all() -> Array[Goal]:
 		goal.icon = entry.icon
 		goal.gold = int(entry.get("gold", 0))
 		goal.character = StringName(entry.get("character", ""))
+		goal.after = StringName(entry.get("after", ""))
 		goal.name = entry.get("name", "")
 		found.append(goal)
 	return found

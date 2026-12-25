@@ -2,7 +2,6 @@ class_name Hero
 extends Node3D
 ## The garlic you play: walking, and how it looks while doing so.
 
-const ART := "res://assets/art/heroes/"
 const SPEED := 4.0  # metres per second
 const QUICKNESS := 40.0  # how fast it starts, stops and turns, in metres per second, per second
 const HOPS_PER_SECOND := 3.0
@@ -21,7 +20,8 @@ var heading := Vector2.ZERO
 var speed: float = SPEED
 
 var _map: GroundMap
-var _picture := &"garlic_blue_left"
+var _look: StringName = Characters.FIRST  # who it is
+var _picture := &"kid_left"
 var _walked: float = 0.0
 var _batch: SpriteBatch
 var _lift: float = 0.0  # metres above the ground
@@ -35,12 +35,27 @@ func _init(map: GroundMap) -> void:
 	_map = map
 	place = Vector2(map.start) + Vector2(0.5, 0.5)
 	var pictures: Dictionary = {}
-	for picture: StringName in [&"garlic_blue_left", &"garlic_blue_right"]:
-		pictures[picture] = Outline.around(load(ART + picture + ".png"), Color.WHITE)
+	for one: Characters.Character in Characters.all:
+		pictures.merge(pictures_of(one))
 	_batch = SpriteBatch.new(SpriteSheet.new(pictures), 1)
 	_batch.add(_picture, foot())
 	_batch.bring_forward(FORWARD)
 	add_child(_batch)
+
+
+## Somebody looking to the left and to the right, with a white line round them.
+static func pictures_of(one: Characters.Character) -> Dictionary:
+	var picture: Texture2D = load(ShopScreen.ART + one.picture + ".png")
+	var turned := picture.get_image()
+	turned.flip_x()
+	return {StringName(one.id + "_left"): Outline.around(picture, Color.WHITE),
+		StringName(one.id + "_right"): Outline.around(ImageTexture.create_from_image(turned), Color.WHITE)}
+
+
+func become(one: StringName) -> void:
+	_look = one
+	_turn(-1.0 if _picture.ends_with("_left") else 1.0)
+	_draw_hero()
 
 
 ## The hero's feet in the 3D world.
@@ -57,7 +72,7 @@ func walk(wanted: Vector2, delta: float) -> void:
 	else:
 		_walked += delta * heading.length()
 		if absf(wanted.x) > 0.1:
-			_picture = &"garlic_blue_left" if wanted.x < 0.0 else &"garlic_blue_right"
+			_turn(wanted.x)
 	_wave_left = maxf(0.0, _wave_left - delta)
 	_hop = absf(sin(_walked * HOPS_PER_SECOND * PI)) * HOP_HEIGHT
 	_flash_left = maxf(0.0, _flash_left - delta)
@@ -75,7 +90,7 @@ func lift(height: float) -> void:
 ## Which way the hero looks: below 0 to the left, above 0 to the right.
 func look(way: float) -> void:
 	if way != 0.0:
-		_picture = &"garlic_blue_left" if way < 0.0 else &"garlic_blue_right"
+		_turn(way)
 	_draw_hero()
 
 
@@ -105,6 +120,10 @@ func start_over() -> void:
 	_lift = 0.0
 	visible = true
 	_draw_hero()
+
+
+func _turn(way: float) -> void:
+	_picture = StringName(_look + ("_left" if way < 0.0 else "_right"))
 
 
 func _draw_hero() -> void:

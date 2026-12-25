@@ -40,7 +40,8 @@ var lasting: Dictionary = {}  ## what the garlic plant gives, every night: what 
 
 var _lent: StringName = &""  # what a shrine boosts for a while
 var _lent_part: float = 0.0
-var _levels: Dictionary = {START_WEAPON: 1}  # id to level, for weapons and charms
+var locked: Array[StringName] = []  ## weapons that don't come as a card yet
+var _levels: Dictionary = {}  # id to level, for weapons and charms
 var _weapons: Array[WeaponKind] = WeaponKind.load_all()
 var _charms: Array = []
 var _treasures: Array = []  # only found in special places; they take no slot and have one level
@@ -50,7 +51,8 @@ var _gold_rest: float = 0.0
 var _luck := RandomNumberGenerator.new()
 
 
-func _init(luck_seed: int = 1) -> void:
+func _init(luck_seed: int = 1, start_weapon: StringName = START_WEAPON, start_level: int = 1) -> void:
+	_levels[start_weapon] = start_level
 	_luck.seed = luck_seed
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(CHARM_FILE))
 	_charms = data.charms
@@ -97,7 +99,13 @@ func earn(found: int) -> int:
 func weapon(id: StringName) -> WeaponKind:
 	for one: WeaponKind in _weapons:
 		if one.id == id:
-			return one.at_level(level_of(id), boost(&"damage"), boost(&"reach"), boost(&"pace"))
+			var found := one.at_level(level_of(id), boost(&"damage"), boost(&"reach"), boost(&"pace"))
+			var more := int(lasting.get(&"pierce", 0))
+			if found.attack == &"thrown":
+				found.flies_on = more
+			elif found.attack == &"circling":
+				found.count += more
+			return found
 	return null
 
 
@@ -276,7 +284,7 @@ func _possible() -> Array[Card]:
 	var armed := weapons().size()
 	for one: WeaponKind in _weapons:
 		var next := level_of(one.id) + 1
-		if comes_as_card(one) and next <= one.most_levels() and (next > 1 or armed < WEAPON_SLOTS):
+		if comes_as_card(one) and next <= one.most_levels() and (next > 1 or (armed < WEAPON_SLOTS and one.id not in locked)):
 			var text: String = one.text if next == 1 else one.levels[next - 2].text
 			cards.append(_card({"id": one.id, "name": one.name, "text": text}, next, next == one.most_levels()))
 	var owned := _charms.filter(func(charm: Dictionary) -> bool: return level_of(charm.id) > 0).size()

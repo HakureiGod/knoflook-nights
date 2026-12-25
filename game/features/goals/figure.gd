@@ -13,7 +13,7 @@ func _init(character: StringName, room: Vector2, is_known: bool) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	custom_minimum_size = room
 	size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var picture := ShopScreen.make_picture("heroes/" + character, room)
+	var picture := ShopScreen.make_picture(Characters.find(character).picture, room)
 	_shape.shader = SHAPE
 	_shape.set_shader_parameter(&"dark", DARK)
 	picture.material = _shape

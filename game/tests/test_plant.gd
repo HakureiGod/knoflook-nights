@@ -153,7 +153,7 @@ func test_the_big_ones_at_work() -> void:
 	game._look_for_second_weapon()
 	check(not game._level_up.is_busy(), "only once")
 	check_equal(game._level_up.build.offer().size(), 4, "four cards")
-	check(game._chests.is_better, "better chests")
+	check(game._chests.luck > 1.0, "better chests")
 	game._health.left = 0
 	game._get_up()
 	check_equal(game._health.left, ceili(game._health.most / 2.0), "up again")
@@ -198,7 +198,7 @@ func test_the_merchant_comes_early() -> void:
 func test_better_chests() -> void:
 	var usual := Chests.new(7)
 	var better := Chests.new(7)
-	better.is_better = true
+	better.luck = 2.0
 	var full := [0, 0]
 	for number: int in 4000:
 		full[0] += int(usual.roll() > 1)

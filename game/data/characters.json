@@ -1,0 +1,13 @@
+{
+  "characters": [
+    {"id": "kid", "name": "Garlic Kid", "picture": "heroes/garlic_blue_left", "weapon": "garlic_cloud",
+      "text": "Collects cloves from 30% farther away", "boosts": {"pickup": 0.3}},
+    {"id": "miner", "name": "Miner", "picture": "heroes/miner", "weapon": "pickaxe", "price": 100,
+      "text": "Pickaxes fly on to one more enemy, and the Drill Storm gets one more drill", "boosts": {"pierce": 1}},
+    {"id": "cook", "name": "Cook", "picture": "heroes/cook", "weapon": "frying_pan", "level": 2, "price": 200,
+      "text": "Food heals twice as much", "boosts": {"food": 1.0}},
+    {"id": "angler", "name": "Angler", "picture": "heroes/angler", "weapon": "fishing_line", "level": 3, "price": 300,
+      "text": "Chests hold three or five upgrades more often", "boosts": {"chest_luck": 0.6}},
+    {"id": "nora", "name": "Nora", "picture": "heroes/nora", "is_coming": true}
+  ]
+}

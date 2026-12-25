@@ -63,6 +63,7 @@
     },
     {
       "id": "fishing_line",
+      "unlocked_by": "evolve",
       "name": "Fishing Line",
       "text": "Flung at the farthest enemy, hits all in between",
       "attack": "cast",

@@ -20,6 +20,9 @@ static var gold: int = 0  # of all nights, without what the plant has cost
 static var grown: Dictionary[StringName, int] = {}  # upgrades of the garlic plant, with what you paid for each
 static var counted: Dictionary[StringName, int] = {}  # for the goals, over all nights
 static var reached: Array[StringName] = []  # goals
+static var heroes: Array[StringName] = []  # who you have bought
+static var hero: StringName = Characters.FIRST  # who plays
+static var bests: Dictionary[StringName, Night] = {}  # the best night of each of them
 static var looked_at: int = 0  # how many of those you have seen on the notice board
 
 
@@ -35,6 +38,8 @@ static func load_all() -> void:
 	grown.clear()
 	counted.clear()
 	reached.clear()
+	heroes.clear()
+	bests.clear()
 	is_new = true
 	var saved := _read()
 	_read_names(saved.get_value("people", "met", []), met)
@@ -47,10 +52,19 @@ static func load_all() -> void:
 	if counts is Dictionary:
 		for what: Variant in counts:
 			counted[StringName(str(what))] = int(counts[what])
+	_read_names(saved.get_value("heroes", "bought", []), heroes)
+	hero = StringName(str(saved.get_value("heroes", "plays", Characters.FIRST)))
 	var purse := int(saved.get_value("nights", "purse", 0))
 	var night: Variant = saved.get_value("nights", "best", {})  # a save without one is fine
 	if night is Dictionary and not night.is_empty():
 		best = Night.from(night)
+	var nights: Variant = saved.get_value("heroes", "bests", {})
+	if nights is Dictionary:
+		for id: Variant in nights:
+			if nights[id] is Dictionary:
+				bests[StringName(str(id))] = Night.from(nights[id])
+	if bests.is_empty() and best != null:  # from before there were others
+		bests[Characters.FIRST] = best
 	is_new = bool(saved.get_value("nights", "is_new", best == null or best.seconds < REAL_NIGHT))
 	if purse > 0:  # the app was closed in the middle of a night
 		add_gold(purse)
@@ -108,6 +122,22 @@ static func keep_goals(counts: Dictionary[StringName, int], goals: Array[StringN
 	_write(saved)
 
 
+## Somebody new, and the gold that is left: always together.
+static func keep_hero(id: StringName, gold_left: int) -> void:
+	heroes.append(id)
+	gold = gold_left
+	var saved := _read()
+	saved.set_value("heroes", "bought", _as_text(heroes))
+	saved.set_value("nights", "gold", gold)
+	_write(saved)
+
+
+static func play_as(id: StringName) -> void:
+	if hero != id:
+		hero = id
+		_keep("heroes", "plays", String(id))
+
+
 static func look_at_goals() -> void:
 	if looked_at != reached.size():
 		looked_at = reached.size()
@@ -119,11 +149,17 @@ static func keep_purse(found: int) -> void:
 	_keep("nights", "purse", maxi(0, found))
 
 
-## Keeps the night if it's the best so far, and returns whether it was.
-static func remember_night(night: Night) -> bool:
+## Keeps the night if it's the best so far, and returns whether it was. Also if it's the best of who played.
+static func remember_night(night: Night, played: StringName = Characters.FIRST) -> bool:
 	if is_new and night.seconds >= REAL_NIGHT:
 		is_new = false
 		_keep("nights", "is_new", false)
+	if night.beats(bests.get(played)):
+		bests[played] = night
+		var nights: Dictionary = {}
+		for id: StringName in bests:
+			nights[String(id)] = bests[id].to_dictionary()
+		_keep("heroes", "bests", nights)
 	if not night.beats(best):
 		return false
 	best = night
