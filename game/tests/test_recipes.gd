@@ -92,6 +92,11 @@ func test_the_book_turns_its_pages() -> void:
 	book._let_go(12.0)
 	book._turn.custom_step(5.0)
 	check_equal(roundi(book._at), here, "a tap on the left goes back")
+	book._show_at(here + 0.4)
+	check(book._fold.visible and book._fold._page == book._pages[here], "the page bends on its way")
+	book._show_at(here)
+	check(not book._fold.visible and book._pages[here].get_parent() == book._book, "and lies in the book again")
+	check_equal(book._book.get_child(book._book.get_child_count() - 1), book._pages[0], "in the same order")
 	book._turn_to(6)
 	book._turn.custom_step(5.0)
 	book._held_at = book._at
