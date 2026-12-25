@@ -5,9 +5,9 @@ extends SpriteBatch
 
 const PICTURE := "res://assets/art/dungeon/soul_lantern.png"
 const NAME := &"lantern"
-const ROUND := Vector2(2.3, 0.8)  # metres: mostly beside him, so it hides neither him nor his souls
+const ROUND := Vector2(2.1, 0.8)  # metres: mostly beside him, so it hides neither him nor his souls
 const ROUND_SECONDS := 5.0
-const HEIGHT := 0.9  # metres
+const HEIGHT := 1.5  # metres
 const BOB := 0.14
 const BOBS_PER_SECOND := 0.6
 const FOLLOWS := 3.5  # how quickly it comes after him
