@@ -6,9 +6,11 @@ extends Control
 signal wants_to_play
 signal wants_settings
 signal wants_plant
+signal wants_goals
 signal tests_switched
 
 const MARGIN := 36.0
+const GOAL_HEIGHT := 124.0  # room for two lines and the bar
 const TAPS := 5
 const TAP_SECONDS := 0.6  # at most, between two taps
 const SLIDE_SECONDS := 0.35
@@ -18,6 +20,8 @@ const DARK_SECONDS := 0.12  # before that, everything the night needs is drawn o
 const DARK := Color(0.169, 0.122, 0.302)  # like the splash of the app
 
 var _plant := Button.new()  # nothing to see: it lies over the plant in the world
+var _board := Button.new()  # the same, for the notice board
+var _next_goal := Button.new()
 var _purse := Purse.new(44)
 var _title := VBoxContainer.new()
 var _buttons := VBoxContainer.new()
@@ -35,12 +39,14 @@ func _init() -> void:
 	_curtain.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_curtain)
-	_plant.flat = true
-	_plant.focus_mode = Control.FOCUS_NONE
-	for state: String in ["normal", "hover", "pressed"]:
-		_plant.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	for place: Button in [_plant, _board]:
+		place.flat = true
+		place.focus_mode = Control.FOCUS_NONE
+		for state: String in ["normal", "hover", "pressed"]:
+			place.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+		add_child(place)
 	_plant.pressed.connect(wants_plant.emit)
-	add_child(_plant)
+	_board.pressed.connect(wants_goals.emit)
 	_title.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	_title.add_theme_constant_override("separation", -24)
 	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -54,6 +60,13 @@ func _init() -> void:
 	_buttons.add_theme_constant_override("separation", 22)
 	_buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_buttons)
+	_next_goal.focus_mode = Control.FOCUS_NONE
+	_next_goal.custom_minimum_size = Vector2(600.0, GOAL_HEIGHT)
+	_next_goal.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	for state: String in ["normal", "hover", "pressed"]:
+		_next_goal.add_theme_stylebox_override(state, LevelCard.make_box(Color(0.11, 0.09, 0.07, 0.88), Color("6b5238")))
+	_next_goal.pressed.connect(wants_goals.emit)
+	_buttons.add_child(_next_goal)
 	var play := _add_button("Play", 72, 420.0)
 	play.add_theme_stylebox_override("normal", LevelCard.make_box(Color(0.3, 0.24, 0.1), LevelCard.GOLD))
 	play.add_theme_stylebox_override("hover", LevelCard.make_box(Color(0.3, 0.24, 0.1), LevelCard.GOLD))
@@ -82,6 +95,7 @@ func open(waits_for_sky: bool = false) -> void:
 	show()
 	show_version()
 	show_gold()
+	show_goal()
 	_let_tap(not waits_for_sky)
 	_place(1.0 if waits_for_sky else 0.0)
 	_curtain.color.a = 1.0
@@ -108,10 +122,32 @@ func show_gold() -> void:
 	_purse.show_gold(Memory.gold)
 
 
-## Where the plant is on the screen.
+## The goal that is closest to done.
+func show_goal() -> void:
+	for old: Node in _next_goal.get_children():
+		_next_goal.remove_child(old)
+		old.queue_free()
+	var goals := Goals.closest(1)
+	_next_goal.visible = not goals.is_empty()
+	if goals.is_empty():
+		return
+	var line := GoalLine.new(goals[0], 28)
+	line.set_anchors_preset(Control.PRESET_FULL_RECT)
+	line.offset_left = 22.0
+	line.offset_right = -22.0
+	line.alignment = BoxContainer.ALIGNMENT_CENTER
+	_next_goal.add_child(line)
+
+
+## Where the plant and the notice board are on the screen.
 func place_plant(area: Rect2) -> void:
 	_plant.position = area.position
 	_plant.size = area.size
+
+
+func place_board(area: Rect2) -> void:
+	_board.position = area.position
+	_board.size = area.size
 
 
 func show_version() -> void:
@@ -140,8 +176,9 @@ func _count_tap() -> void:
 
 
 func _let_tap(may: bool) -> void:
-	_plant.mouse_filter = Control.MOUSE_FILTER_STOP if may else Control.MOUSE_FILTER_IGNORE
-	for button: Button in _buttons.get_children():
+	var buttons := _buttons.get_children()
+	buttons.append_array([_plant, _board])
+	for button: Button in buttons:
 		button.mouse_filter = Control.MOUSE_FILTER_STOP if may else Control.MOUSE_FILTER_IGNORE
 
 

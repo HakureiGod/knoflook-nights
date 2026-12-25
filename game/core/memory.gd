@@ -18,6 +18,9 @@ static var best: Night = null
 static var is_new: bool = true  # nobody has played here for a whole minute yet
 static var gold: int = 0  # of all nights, without what the plant has cost
 static var grown: Dictionary[StringName, int] = {}  # upgrades of the garlic plant, with what you paid for each
+static var counted: Dictionary[StringName, int] = {}  # for the goals, over all nights
+static var reached: Array[StringName] = []  # goals
+static var looked_at: int = 0  # how many of those you have seen on the notice board
 
 
 static func _static_init() -> void:
@@ -30,12 +33,20 @@ static func load_all() -> void:
 	best = null
 	gold = 0
 	grown.clear()
+	counted.clear()
+	reached.clear()
 	is_new = true
 	var saved := _read()
 	_read_names(saved.get_value("people", "met", []), met)
 	_read_names(saved.get_value("hints", "had", []), hints)
 	gold = maxi(0, int(saved.get_value("nights", "gold", 0)))
 	_read_plant(saved.get_value("plant", "grown", {}))
+	_read_names(saved.get_value("goals", "reached", []), reached)
+	looked_at = int(saved.get_value("goals", "looked_at", 0))
+	var counts: Variant = saved.get_value("goals", "counted", {})
+	if counts is Dictionary:
+		for what: Variant in counts:
+			counted[StringName(str(what))] = int(counts[what])
 	var purse := int(saved.get_value("nights", "purse", 0))
 	var night: Variant = saved.get_value("nights", "best", {})  # a save without one is fine
 	if night is Dictionary and not night.is_empty():
@@ -80,6 +91,27 @@ static func keep_plant(upgrades: Dictionary[StringName, int], gold_left: int) ->
 		paid[String(id)] = grown[id]
 	saved.set_value("plant", "grown", paid)
 	_write(saved)
+
+
+## Goals and the gold they gave: always together, so you get it exactly once.
+static func keep_goals(counts: Dictionary[StringName, int], goals: Array[StringName], extra_gold: int) -> void:
+	counted = counts.duplicate()
+	reached = goals.duplicate()
+	gold += extra_gold
+	var saved := _read()
+	var numbers: Dictionary = {}
+	for what: StringName in counted:
+		numbers[String(what)] = counted[what]
+	saved.set_value("goals", "counted", numbers)
+	saved.set_value("goals", "reached", _as_text(reached))
+	saved.set_value("nights", "gold", gold)
+	_write(saved)
+
+
+static func look_at_goals() -> void:
+	if looked_at != reached.size():
+		looked_at = reached.size()
+		_keep("goals", "looked_at", looked_at)
 
 
 ## What the hero carries in a night that isn't over. When the app is closed halfway, it's added the next time.

@@ -31,6 +31,8 @@ var _is_hurried: bool = false
 var _night: Night
 var _saved_before: int = 0
 var _saved_after: int = 0
+var _goals: Array[Goals.Goal] = []  # reached tonight
+var _goal_show: GoalShow
 
 @onready var _time: Label = %Time
 @onready var _best_time: Label = %BestTime
@@ -61,6 +63,11 @@ func use_gold(before: int, after: int) -> void:
 	_saved_after = after
 
 
+## What was reached tonight. Call it before begin().
+func use_goals(goals: Array[Goals.Goal]) -> void:
+	_goals = goals
+
+
 ## best: the best night before this one, if any. counts: whether this night can become the best.
 ## title: above the time. wait: the seconds of slow motion before it.
 func begin(night: Night, best: Night, counts: bool, build: Build, tally: Tally, title: String = HELD_OUT,
@@ -82,6 +89,8 @@ func stop() -> void:
 		if tween != null:
 			tween.kill()
 	Engine.time_scale = 1.0
+	if _goal_show != null:
+		_goal_show.stop()
 	if visible:
 		hide()
 		get_tree().paused = false
@@ -204,7 +213,16 @@ func _open() -> void:
 	color.a = 0.0
 	_open_since = Time.get_ticks_msec()
 	show()
-	_count.play()
+	if _goals.is_empty() or sounds == null:
+		_count.play()
+		return
+	if _goal_show == null:
+		_goal_show = GoalShow.new(sounds)
+		add_child(_goal_show)
+		_goal_show.finished.connect(func() -> void:
+			_open_since = Time.get_ticks_msec()
+			_count.play())
+	_goal_show.begin(_goals)
 
 
 func _is_past_guard() -> bool:

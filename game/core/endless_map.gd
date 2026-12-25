@@ -18,6 +18,7 @@ const OBJECT_ATTEMPTS := 40
 const OPEN_ATTEMPTS := 60
 const OBJECT_ROOM := 2.5  # metres
 const FREE_START := 4.0  # squares round the start without trees
+const FREE_CAMP := Rect2i(-5, -3, 11, 7)  # nor here, from the start: they would hide the plant or the notice board
 
 var indoors: DungeonRoom  ## while the hero is in there, nothing else exists; null outside
 
@@ -481,7 +482,7 @@ func _has_tree_beside(cover: PackedByteArray, number: int) -> bool:
 
 ## Trees keep off the paths, and don't stand where the hero begins.
 func _has_room(column: int, row: int) -> bool:
-	if Vector2(column - start.x, row - start.y).length() < FREE_START:
+	if Vector2(column - start.x, row - start.y).length() < FREE_START or FREE_CAMP.has_point(Vector2i(column, row) - start):
 		return false
 	for side: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 		if is_path(column + side.x, row + side.y):

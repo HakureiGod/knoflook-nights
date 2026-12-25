@@ -3,6 +3,7 @@ extends SceneTree
 ##
 ## From the game folder:
 ##     godot --headless --path . -s res://tests/run_tests.gd
+## In parts, side by side: add "-- 1/3", "-- 2/3" and "-- 3/3".
 ## Exits with code 1 if any test fails, so GitHub stops the build.
 
 
@@ -12,6 +13,11 @@ func _initialize() -> void:
 	var failed := 0
 	var files := Array(DirAccess.get_files_at("res://tests"))
 	files.sort()
+	var part := OS.get_cmdline_user_args()
+	if not part.is_empty():
+		var numbers := part[0].split("/")
+		files = files.filter(func(file: String) -> bool:
+			return files.find(file) / 2 % int(numbers[1]) == int(numbers[0]) - 1)  # every script has a .uid beside it
 	for file: String in files:
 		if not (file.begins_with("test_") and file.ends_with(".gd")):
 			continue

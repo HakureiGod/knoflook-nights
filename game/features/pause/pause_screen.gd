@@ -10,6 +10,7 @@ signal stopped
 
 const ICON := 96.0
 const COUNT := 3
+const MOST_GOALS := 3  # the closest to done; every deal takes the place of one
 const COUNT_SECONDS := 0.6  # each
 
 var _build: Build
@@ -61,6 +62,11 @@ func open_again() -> void:
 		_list.add_child(row)
 	for deal: Deal in _build.deals:
 		_list.add_child(Carried.make_deal_row(deal))
+	for goal: Goals.Goal in Goals.closest(maxi(0, MOST_GOALS - _build.deals.size())):
+		var line := GoalLine.new(goal, 28, Color("c8d3e0"))
+		line.custom_minimum_size.x = 560.0
+		line.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		_list.add_child(line)
 	_add_button("Resume", 56, true, count_down)
 	_add_button("Settings", 40, false, wants_settings.emit)
 	_add_button("Stop", 40, false, _ask_to_stop)

@@ -1,0 +1,21 @@
+{
+  "goals": [
+    {"id": "time_3", "text": "Hold out for 3 minutes", "counts": "seconds", "need": 180, "icon": "spots/fire_low_0", "is_most": true, "is_clock": true, "gold": 30},
+    {"id": "merchant", "text": "Buy something from the merchant", "counts": "bought", "need": 1, "icon": "visitors/merchant_cap", "gold": 30},
+    {"id": "worker", "text": "Save the lost Worker 3 times", "counts": "saved", "need": 3, "icon": "visitors/worker", "character": "miner", "name": "Miner"},
+    {"id": "food", "text": "Eat 10 pieces of food", "counts": "eaten", "need": 10, "icon": "finds/food", "gold": 40},
+    {"id": "chests", "text": "Open 10 chests", "counts": "opened", "need": 10, "icon": "chests/chest", "character": "cook", "name": "Cook"},
+    {"id": "broken", "text": "Break 50 pumpkins and crates", "counts": "broken", "need": 50, "icon": "enemies/pumpkin", "gold": 40},
+    {"id": "killed_500", "text": "Beat 500 enemies", "counts": "killed", "need": 500, "icon": "enemies/slime_blue_ground", "gold": 40},
+    {"id": "weapons", "text": "Have four weapons in one night", "counts": "weapons", "need": 4, "icon": "icons/pickaxe", "is_most": true, "gold": 60},
+    {"id": "time_6", "text": "Hold out for 6 minutes", "counts": "seconds", "need": 360, "icon": "visitors/fire_0", "is_most": true, "is_clock": true, "gold": 60},
+    {"id": "evolve", "text": "Evolve a weapon", "counts": "evolved", "need": 1, "icon": "icons/golden_aioli", "character": "angler", "name": "Angler"},
+    {"id": "treant", "text": "Beat the Treant", "counts": "treant", "need": 1, "icon": "enemies/treant", "gold": 100},
+    {"id": "gravekeeper", "text": "Beat the Gravekeeper", "counts": "gravekeeper", "need": 1, "icon": "enemies/gravekeeper", "gold": 120},
+    {"id": "killed_5000", "text": "Beat 5,000 enemies", "counts": "killed", "need": 5000, "icon": "enemies/slime_king_ground", "gold": 150},
+    {"id": "fuse", "text": "Fuse two weapons", "counts": "fused", "need": 1, "icon": "icons/garlic_sizzler", "gold": 200},
+    {"id": "dawn", "text": "Reach dawn", "counts": "dawn", "need": 1, "icon": "enemies/nightmare", "character": "nora", "name": "Nora"},
+    {"id": "cosy", "text": "Stay by the fire for one minute", "counts": "by_the_fire", "need": 60, "icon": "visitors/fire_1", "is_most": true, "gold": 50, "is_secret": true},
+    {"id": "oops", "text": "Fall within the first minute", "counts": "fell_early", "need": 1, "icon": "cloves/clove", "gold": 50, "is_secret": true}
+  ]
+}

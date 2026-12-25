@@ -20,6 +20,7 @@ const SET_OUT := Vector2(-0.35, 0.94)  # which way
 const CAMP_DARK := 85.0  # as dark as this many seconds into a night, so the fire glows
 const CAMERA_AT_CAMP := Vector3(0.85, 0.0, 0.3)  # from the hero: the fire is in the picture too
 const SKY_CATCHES_UP := 1.6  # per second: how fast the light follows the hour
+const BY_FIRE := 3.5  # metres
 const PLANT_TAP := Vector2(170.0, 150.0)  # at least so large is the place to tap on the plant
 const SECOND_LIFE := 0.5  # of the most health
 const SECOND_REACH := 9.0  # metres
@@ -132,6 +133,10 @@ var _sky: NightSky = null
 var _camp := Camp.new()
 var _plant_view := PlantView.new()
 var _plant_screen := PlantScreen.new(_sounds)
+var _board_view := BoardView.new()
+var _goals_screen := GoalsScreen.new(_sounds)
+var _goal_banner := GoalBanner.new(_sounds)
+var _by_fire: float = 0.0  # seconds that the hero has stayed there
 var _is_in_camp: bool = false  # sitting at the fire, in the menu
 var _hop_left: float = 0.0  # seconds, off the stump
 var _set_out_left: float = 0.0  # seconds that the garlic still walks by itself
@@ -181,7 +186,11 @@ var _hero_look: int = 0  # the number of the hero's picture in _bursts
 var _killed: int = 0
 var _tally := Tally.new()
 var _purse_kept_at: float = 0.0  # seconds of the night
-var _is_test_night: bool = false  # a test button helped, so it can't be the best night
+var _is_test_night: bool = false:  # a test button helped, so it can't be the best night
+	set(is_one):
+		_is_test_night = is_one
+		if is_one:
+			Goals.is_trial = true
 var _hints := Hints.new()
 var _hint_view := HintView.new()
 var _tick_time: float = 0.0
@@ -240,6 +249,7 @@ func _ready() -> void:
 		_level_up.go_on())
 	_fusion_offer.accepted.connect(func(fusion: WeaponKind) -> void:
 		_level_up.build.fuse(fusion.id)
+		_count_goal(&"fused")
 		_fusion_show.begin(fusion))
 	_fusion_show.finished.connect(func() -> void:
 		_use_build()
@@ -256,6 +266,8 @@ func _ready() -> void:
 	move_child(_curtain, _screen.get_index() + 1)
 	add_child(_wave_text)
 	move_child(_wave_text, _screen.get_index() + 1)
+	add_child(_goal_banner)
+	move_child(_goal_banner, _screen.get_index() + 1)
 	add_child(_hint_view)
 	move_child(_hint_view, _screen.get_index() + 1)
 	add_child(_hurt_edge)
@@ -339,6 +351,7 @@ func _set_up_pause() -> void:
 	add_child(_pause_screen)
 	add_child(_settings_screen)
 	add_child(_plant_screen)
+	add_child(_goals_screen)
 	%PauseButton.pressed.connect(_pause)
 	_pause_screen.counting.connect(func() -> void: _steering.process_mode = Node.PROCESS_MODE_ALWAYS)
 	_pause_screen.went_on.connect(func() -> void:
@@ -382,6 +395,8 @@ func _notification(what: int) -> void:
 		NOTIFICATION_WM_GO_BACK_REQUEST:
 			if _plant_screen.visible:
 				_plant_screen.close()
+			elif _goals_screen.visible:
+				_goals_screen.close()
 			elif _settings_screen.visible:
 				_settings_screen.close()
 			elif _is_in_camp:
@@ -407,6 +422,9 @@ func _set_up_menu() -> void:
 	_menu.wants_plant.connect(func() -> void:
 		_sounds.play(&"choose")
 		_plant_screen.begin())
+	_menu.wants_goals.connect(func() -> void:
+		_sounds.play(&"choose")
+		_goals_screen.begin())
 	_plant_screen.changed.connect(_use_plant)
 	_plant_screen.closed.connect(_menu.show_gold)
 	_menu.tests_switched.connect(func() -> void:
@@ -504,15 +522,24 @@ func _sit(delta: float) -> void:
 
 func _show_plant(delta: float) -> void:
 	_plant_view.visible = _camp.visible
+	_board_view.visible = _camp.visible
+	_board_view.shows_balloon = _is_in_camp and _hop_left <= 0.0
 	_plant_view.shows_balloon = _is_in_camp and _hop_left <= 0.0
 	if not _plant_view.visible:
 		return
 	_plant_view.show_plant(delta)
+	_board_view.show_board(delta)
 	if _is_in_camp:
 		var pixel := _screen.size.x / _screen.world_size().x
-		var foot := _screen.position + _camera.unproject_position(_plant_view.foot_at()) * pixel
-		var tall := maxf(PLANT_TAP.y, (_plant_view.tall() * FieldCamera.PIXELS_PER_METRE + 24.0) * pixel)
-		_menu.place_plant(Rect2(foot - Vector2(PLANT_TAP.x / 2.0, tall), Vector2(PLANT_TAP.x, tall + 30.0)))
+		_menu.place_plant(_place_to_tap(_plant_view.foot_at(), _plant_view.tall(), pixel))
+		_menu.place_board(_place_to_tap(_board_view.foot_at(), _board_view.tall(), pixel))
+
+
+## On the screen, around something in the world.
+func _place_to_tap(thing: Vector3, metres: float, pixel: float) -> Rect2:
+	var foot := _screen.position + _camera.unproject_position(thing) * pixel
+	var tall := maxf(PLANT_TAP.y, (metres * FieldCamera.PIXELS_PER_METRE + 24.0) * pixel)
+	return Rect2(foot - Vector2(PLANT_TAP.x / 2.0, tall), Vector2(PLANT_TAP.x, tall + 30.0))
 
 
 ## Play: the garlic hops off its stump and walks out of the light, into the night.
@@ -559,6 +586,7 @@ func _build_world() -> void:
 	world.add_child(_spot_view)
 	world.add_child(_camp)
 	world.add_child(_plant_view)
+	world.add_child(_board_view)
 	world.add_child(_dungeon_view)
 	world.add_child(_room_view)
 	world.add_child(_eat_show)
@@ -600,8 +628,13 @@ func _build_world() -> void:
 	_horde.died.connect(func(place: Vector2, kind: int) -> void:
 		if kinds[kind].stands():
 			_break(place, kind)
+			if kinds[kind].id in [&"pumpkin", &"crate"]:
+				_count_goal(&"broken")
 			return
 		_killed += 1
+		_count_goal(&"killed")
+		if kinds[kind].is_boss:
+			_count_goal(kinds[kind].id)
 		if kinds[kind].id == Grove.AWAKE:
 			_bursts.crumble(place, kind)
 			_sounds.play(&"boss_falls", 1.6)
@@ -641,6 +674,7 @@ func _move_horde(delta: float) -> void:
 			if _hunt.tick(_horde, _hero.place) > 0:
 				_sounds.play(&"poof", randf_range(1.5, 1.8))
 			_touch_hero()
+		_watch_goals()
 		_gather(_cloves.tick(_hero.place, _level_up.build.boost(&"pickup")))
 		_earn(_coins.tick(_hero.place, _level_up.build.boost(&"pickup")))
 		if _bomb != null and _bomb.tick(_horde, _hero.place):
@@ -743,6 +777,8 @@ func _touch_hero() -> void:
 	_bursts.add_dead(_hero.place, _hero_look)
 	_sounds.play(&"fall")
 	_steering.release()
+	if _waves.seconds < 60.0:
+		_count_goal(&"fell_early")
 	_end_night(NightEnd.FELL_AFTER_DAWN if _has_won else NightEnd.HELD_OUT)
 
 
@@ -759,7 +795,11 @@ func _end_night(title: String, wait: float = NightEnd.FALL_SECONDS) -> void:
 	if counts:
 		Memory.remember_night(night)
 		Memory.add_gold(night.gold)
+		Goals.keep()
+		saved -= Goals.gold_of(Goals.tonight)  # that was added right away
+	_goal_banner.stop()
 	_night_end.use_gold(saved, Memory.gold)
+	_night_end.use_goals(Goals.tonight)
 	_night_end.begin(night, best, counts, _level_up.build, _tally, title, wait)
 
 
@@ -793,7 +833,24 @@ func _keep_purse() -> void:
 	if _waves == null or _is_in_camp or _health.left <= 0 or _night_end.is_on():
 		return
 	_purse_kept_at = _waves.seconds
+	Goals.keep()
 	Memory.keep_purse(0 if _is_test_night else _level_up.build.gold)
+
+
+## Tells it when that reaches a goal. In a test crowd nothing counts.
+func _count_goal(what: StringName, amount: int = 1) -> void:
+	if _waves != null and not _is_in_camp:
+		_goal_banner.tell(Goals.count(what, amount))
+
+
+## What goes on all the time.
+func _watch_goals() -> void:
+	if _waves == null or _health.left <= 0:
+		return
+	_count_goal(&"seconds", Night.whole_seconds(_waves.seconds))
+	var is_there := _camp.visible and not _is_inside and _hero.place.distance_to(_camp.fire()) < BY_FIRE
+	_by_fire = _by_fire + Horde.TICK if is_there else 0.0
+	_count_goal(&"by_the_fire", int(_by_fire))
 
 
 ## Whether a show may begin.
@@ -941,6 +998,7 @@ func _end_boss(place: Vector2) -> void:
 	_chests.drop(_map.nearest_walkable(place + Vector2(-1.4, 0.0)), LAST_CHEST if is_last else BOSS_CHEST)
 	if is_last:
 		_has_won = true
+		_count_goal(&"dawn")
 		_health.keep_safe(FALLS_APART + Sunrise.SECONDS + 1.0)
 		_begin_sunrise(GOLDEN_SUN, FALLS_APART)
 	elif not _anvil.is_there():
@@ -1051,6 +1109,7 @@ func _use_visitors() -> void:
 		elif guest.kind.does == &"deal":
 			_offer_deal(guest))
 	_visitors.arrived.connect(func(guest: Visitors.Guest) -> void:
+		_count_goal(&"saved")
 		_sounds.play(&"power")
 		_sounds.buzz(40)
 		_visitor_view.puff(guest.place)
@@ -1261,6 +1320,8 @@ func _open_shop(guest: Visitors.Guest) -> void:
 func _hand_over(good: Shop.Good) -> void:
 	var beside := _hero.place + Vector2.from_angle(TAU * (_things_bought % 5) / 5.0 + 0.6) * 2.0
 	_things_bought += 1
+	if _visitors.guest != null and _visitors.guest.kind.does == &"shop":  # the Worker gives, and sells nothing
+		_count_goal(&"bought")
 	match good.does:
 		&"drop":
 			_finds.drop(good.what, _map.nearest_walkable(beside))
@@ -1339,6 +1400,7 @@ func _look_for_finds() -> void:
 			_health.heal(Finds.FOOD_HEALS)
 			_eaten = _health.left - before
 			_eat_show.begin(_finds.taken_from)
+			_count_goal(&"eaten")
 		Finds.MAGNET:
 			_cloves.call_all()
 			_coins.call_all()
@@ -1371,6 +1433,9 @@ func _look_for_chest() -> void:
 		upgrades.push_front(evolved)
 		_chest_show.evolving.connect(func() -> void: _evolution_show.begin(build.weapon(evolved.id)), CONNECT_ONE_SHOT)
 	gold = build.earn(gold)
+	_count_goal(&"opened")
+	if evolved != null:
+		_count_goal(&"evolved")
 	_level_up.stand_still()
 	_chest_show.begin(chest.items, upgrades, gold, chest.is_golden)
 
@@ -1386,6 +1451,7 @@ func _kept_for_anvil() -> Array[StringName]:
 
 func _use_build() -> void:
 	_arsenal.use(_level_up.build.weapons())
+	_count_goal(&"weapons", _level_up.build.weapons().size())
 	_hero.speed = Hero.SPEED * _level_up.build.boost(&"walking")
 	_kept = _kept_for_anvil()
 	var ready := _level_up.build.ready_to_evolve()
@@ -1608,6 +1674,10 @@ func _start_over() -> void:
 	_hero.start_over()
 	_camp.build_up(_hero.place)
 	_plant_view.start = _hero.place
+	_board_view.start = _hero.place
+	_by_fire = 0.0
+	_goal_banner.stop()
+	Goals.begin_night()
 	_is_in_camp = false
 	_set_out_left = 0.0
 	_camera_shift = Vector3.ZERO
