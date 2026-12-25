@@ -17,7 +17,8 @@ class Character:
 	var text: String  ## the special
 	var boosts: Dictionary = {}  ## for Build.lasting
 	var price: int  ## 0: theirs is a goal so hard that they come for free
-	var frames: int = 0  ## of standing and of running, in a folder named like the picture; 0: the one picture hops
+	var frames: int = 0  ## of standing and of running, in a folder named like the picture; 0: the one picture hops.
+		## A ghost has one row for both
 	var floats: bool  ## a ghost, which hovers instead of hopping
 	var is_coming: bool  ## in the list, but not in the game yet
 

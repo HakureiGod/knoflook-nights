@@ -11,6 +11,7 @@ const FLASH_SECONDS := 0.12
 const BLINKS_PER_SECOND := 9.0
 const STILL_PER_SECOND := 5.0  # pictures, for those who have them
 const RUN_PER_SECOND := 11.0
+const GHOST_PER_SECOND := 4.0
 const FORWARD := 2.0  # metres: slimes this close in front don't cover the hero
 
 ## Where the hero stands on the ground (x, z).
@@ -52,16 +53,24 @@ func _init(map: GroundMap) -> void:
 static func pictures_of(one: Characters.Character) -> Dictionary:
 	if one.frames > 0:
 		var pictures: Dictionary = {}
+		if one.floats:
+			for number: int in one.frames:
+				var row: Texture2D = load("%s%s/%d.png" % [ShopScreen.ART, one.picture, number])
+				pictures.merge(_both_ways(row, one.id, "_%d" % number))
+			return pictures
 		for pose: String in ["still_left", "still_right", "run_left", "run_right"]:
 			for number: int in one.frames:
 				var drawn: Texture2D = load("%s%s/%s_%d.png" % [ShopScreen.ART, one.picture, pose, number])
 				pictures[StringName("%s_%s_%d" % [one.id, pose, number])] = Outline.around(drawn, Color.WHITE)
 		return pictures
-	var picture: Texture2D = load(ShopScreen.ART + one.picture + ".png")
+	return _both_ways(load(ShopScreen.ART + one.picture + ".png"), one.id)
+
+
+static func _both_ways(picture: Texture2D, id: String, end: String = "") -> Dictionary:
 	var turned := picture.get_image()
 	turned.flip_x()
-	return {StringName(one.id + "_left"): Outline.around(picture, Color.WHITE),
-		StringName(one.id + "_right"): Outline.around(ImageTexture.create_from_image(turned), Color.WHITE)}
+	return {StringName(id + "_left" + end): Outline.around(picture, Color.WHITE),
+		StringName(id + "_right" + end): Outline.around(ImageTexture.create_from_image(turned), Color.WHITE)}
 
 
 ## Which of those pictures it is after this many seconds.
@@ -69,6 +78,8 @@ static func picture_of(one: Characters.Character, is_left: bool, is_walking: boo
 	var side := "left" if is_left else "right"
 	if one.frames == 0:
 		return StringName("%s_%s" % [one.id, side])
+	if one.floats:
+		return StringName("%s_%s_%d" % [one.id, side, int(seconds * GHOST_PER_SECOND) % one.frames])
 	var number := int(seconds * (RUN_PER_SECOND if is_walking else STILL_PER_SECOND)) % one.frames
 	return StringName("%s_%s_%s_%d" % [one.id, "run" if is_walking else "still", side, number])
 

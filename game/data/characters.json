@@ -10,7 +10,7 @@
       "text": "Chests hold three or five upgrades more often", "boosts": {"chest_luck": 0.6}},
     {"id": "nora", "name": "Nora", "picture": "heroes/nora", "frames": 4, "weapon": "fireball", "level": 3,
       "text": "Everything she sets on fire burns 50% longer", "boosts": {"burning": 0.5}},
-    {"id": "flint", "name": "Flint", "picture": "heroes/flint", "floats": true, "weapon": "lantern",
+    {"id": "flint", "name": "Lost Miner", "picture": "heroes/flint", "frames": 4, "floats": true, "weapon": "lantern",
       "text": "Beams of light turn 30% faster and reach 20% further", "boosts": {"beam_turn": 0.3, "beam_reach": 0.2}}
   ]
 }

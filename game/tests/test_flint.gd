@@ -1,5 +1,5 @@
 extends TestCase
-## Flint, the ghost from the mine, and what the mine pays.
+## The Lost Miner, the ghost from the mine whose id is flint, and what the mine pays.
 
 const TRY := "user://test_flint.cfg"
 
@@ -64,6 +64,11 @@ func test_only_a_ghost_hovers() -> void:
 	for one: Characters.Character in Characters.all:
 		var heights := range(30).map(func(tenth: int) -> float: return one.hover(tenth / 10.0))
 		if one.id == &"flint":
+			var pictures := Hero.pictures_of(one)
+			check_equal(pictures.size(), 8, "four pictures, both ways")
+			for tenth: int in 20:
+				for is_left: bool in [true, false]:
+					check(pictures.has(Hero.picture_of(one, is_left, tenth > 9, tenth / 10.0)), "each is there")
 			check(heights.min() > 0.02 and heights.max() - heights.min() > 0.1, "up and down, never in the ground")
 		else:
 			check(heights.max() == 0.0, "%s stands" % one.id)
