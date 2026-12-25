@@ -14,6 +14,7 @@ const TICKS_PER_SECOND := 30.0
 const TICK := 1.0 / TICKS_PER_SECOND
 const ROOM_STEP := 100
 const BOSS_FURTHEST := 13.0  # metres from the hero
+const CAVE_ATTEMPTS := 16
 const GROUND_PART := 0.35  # the part of a hop spent on the ground
 
 const PARKED: Array[StringName] = [&"count", &"standing", &"x", &"z", &"old_x", &"old_z", &"kind", &"phase", &"health",
@@ -627,12 +628,30 @@ func _appear(i: int, hero: Vector2, hero_direction: Vector2) -> void:
 		if ahead > best_ahead and not _wet_at(hero.x + spot.x, hero.y + spot.y):
 			best = spot
 			best_ahead = ahead
+	if _map.is_underground():  # most of it is rock, so look further, and only where a way leads to the hero
+		best = _spot_in_caves(best, hero, hero_direction)
 	if best == Vector2.ZERO:  # only water found: below the screen, where the next tick sorts it out
 		best = Vector2(0.0, _sight.spawn_below)
 	x[i] = hero.x + best.x
 	z[i] = hero.y + best.y
 	old_x[i] = x[i]
 	old_z[i] = z[i]
+
+
+func _spot_in_caves(first: Vector2, hero: Vector2, hero_direction: Vector2) -> Vector2:
+	if first != Vector2.ZERO and _way_finder.reaches(hero + first):
+		return first
+	var best := first
+	for attempt: int in CAVE_ATTEMPTS:
+		var spot := _sight.hidden_spot(_luck)
+		if _wet_at(hero.x + spot.x, hero.y + spot.y):
+			continue
+		if _way_finder.reaches(hero + spot):
+			if spot.dot(hero_direction) >= 0.0 or attempt > CAVE_ATTEMPTS / 2:
+				return spot
+		elif best == Vector2.ZERO:
+			best = spot
+	return best
 
 
 func _pick_kind() -> int:

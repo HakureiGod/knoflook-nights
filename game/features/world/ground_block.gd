@@ -14,8 +14,12 @@ const TALLEST := 8.0  # metres that a tree can stick out of the block
 var _map: GroundMap
 var _area: Rect2i
 var _picture: GroundPicture
+var _rock: RockMesh
 var _tool := SurfaceTool.new()
 var _things: SpriteBatch
+
+## The lamps and crystals that stand in it: {picture, foot}.
+var lights: Array[Dictionary] = []
 
 
 ## block: its number, counted in blocks.
@@ -26,6 +30,8 @@ func _init(map: GroundMap, block: Vector2i) -> void:
 
 ## Made in small parts, one per frame, so walking never stutters. Returns whether there is more to do.
 func build(step: int, sheet: SpriteSheet) -> bool:
+	if _map.is_underground():
+		return _build_mine(step, sheet)
 	match step:
 		0:
 			_map.ground_at(_area.position.x, _area.position.y)  # the map works out this block
@@ -43,6 +49,25 @@ func build(step: int, sheet: SpriteSheet) -> bool:
 	return step < 5
 
 
+func _build_mine(step: int, sheet: SpriteSheet) -> bool:
+	match step:
+		0:
+			_map.ground_at(_area.position.x, _area.position.y)
+		1:
+			_map.thing_at(_area.position.x, _area.position.y)
+		2:
+			_rock = RockMesh.new(_map, _area)
+		3:
+			add_child(_rock.ground())
+			var rock := _rock.rock()
+			if rock != null:
+				add_child(rock)
+			_rock = null
+		4:
+			_add_things(sheet)
+	return step < 4
+
+
 ## Again, because something was taken away.
 func renew_things(sheet: SpriteSheet) -> void:
 	if _things != null:
@@ -53,6 +78,7 @@ func renew_things(sheet: SpriteSheet) -> void:
 func _add_things(sheet: SpriteSheet) -> void:
 	var items := Scenery.items_in(_map, _area)
 	var things := SpriteBatch.new(sheet, maxi(1, items.size()))
+	lights = items.filter(func(item: Dictionary) -> bool: return GlowMap.shines(item.picture))
 	for item: Dictionary in items:
 		things.add(item.picture, item.foot)
 	things.custom_aabb = AABB(Vector3(_area.position.x, 0.0, _area.position.y),

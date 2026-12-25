@@ -5,6 +5,8 @@ extends GroundMap
 ##
 ## Paths run between crossings, one in every cell of a wide grid. Every pond stays inside its own cell of
 ## another grid, so ponds never touch: there is always a way around.
+##
+## A recipe with caves is the inside of a mountain (Caves): rock everywhere, except where you can walk.
 
 const BLOCK := 16  # squares on each side
 const KEPT := 13  # blocks from the hero; further ones are forgotten
@@ -24,6 +26,7 @@ const FREE_BOOK := Rect2i(-4, 4, 5, 3)  # nor here: they would hide the recipe b
 var indoors: DungeonRoom  ## while the hero is in there, nothing else exists; null outside
 
 var _recipe: Dictionary
+var _caves: Caves  # null under the open sky
 var _seed: int = 1
 var _grounds: Dictionary[Vector2i, PackedByteArray] = {}
 var _covers: Dictionary[Vector2i, PackedByteArray] = {}
@@ -38,9 +41,19 @@ var _last_block := Vector2i(1 << 30, 0)  # asking about the same block again is 
 var _last_ground := PackedByteArray()
 
 
+## Goes to another place. Call begin() after it.
+func travel(path: String) -> void:
+	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if data is Dictionary:
+		_read(data)
+	else:
+		errors.append("%s is missing or not valid JSON" % path)
+
+
 ## Another world from the same recipe.
 func begin(new_seed: int) -> void:
 	_seed = new_seed
+	_caves = Caves.new(_recipe, new_seed) if _recipe.has("caves") else null
 	indoors = null
 	_building = Rect2i()
 	_yard = Rect2i()
@@ -49,6 +62,8 @@ func begin(new_seed: int) -> void:
 	_ponds.clear()
 	_objects.clear()
 	_last_block = Vector2i(1 << 30, 0)
+	if _caves != null:
+		return
 	for noise: FastNoiseLite in [_groves, _flowers, _shore]:
 		noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 		noise.fractal_type = FastNoiseLite.FRACTAL_NONE
@@ -71,6 +86,8 @@ func forget_far(from: Vector2) -> void:
 		for block: Vector2i in blocks.keys():
 			if maxi(absi(block.x - here.x), absi(block.y - here.y)) > KEPT:
 				blocks.erase(block)
+	if _caves != null:
+		_caves.forget_far(from, KEPT * BLOCK * 1.5)
 
 
 ## Works out one more block, or one more object, of what lies round here, for who will soon ask about it. Returns whether there was
@@ -113,7 +130,16 @@ func is_water(column: int, row: int) -> bool:
 func is_blocked(column: int, row: int) -> bool:
 	if indoors != null:
 		return not indoors.is_floor(Vector2i(column, row))
-	return _ground_code(column, row) == WATER_CODE or _building.has_point(Vector2i(column, row))
+	var code := _ground_code(column, row)
+	return code == WATER_CODE or code == ROCK_CODE or _building.has_point(Vector2i(column, row))
+
+
+func is_rock(column: int, row: int) -> bool:
+	return _ground_code(column, row) == ROCK_CODE
+
+
+func is_underground() -> bool:
+	return _caves != null
 
 
 func is_cleared(column: int, row: int) -> bool:
@@ -161,6 +187,7 @@ func thing_at(column: int, row: int) -> String:
 
 
 const WATER_CODE := 126  # the letters of GroundMap as numbers, for speed
+const ROCK_CODE := 35
 const PLANKS_CODE := 61
 const DIRT_CODE := 58
 const GRASS_CODE := 46
@@ -177,17 +204,20 @@ func _ground_code(column: int, row: int) -> int:
 
 
 func _read(data: Dictionary) -> void:
-	for part: String in ["paths", "ponds", "groves", "trees", "small", "objects"]:
+	var parts := ["paths", "ponds", "groves", "trees", "small", "objects"]
+	if data.has("caves"):
+		parts = ["caves", "tunnels", "small", "objects"]
+	for part: String in parts:
 		if not data.get(part) is Dictionary:
 			errors.append("the recipe has no \"%s\"" % part)
 	if not errors.is_empty():
 		return
 	_recipe = data
 	for part: String in ["trees", "small"]:
-		for letter: String in _recipe[part]:
+		for letter: String in _recipe.get(part, {}):
 			if not THINGS.has(letter):
 				errors.append("\"%s\" has an unknown letter: %s" % [part, letter])
-	if _pond_room() < float(_recipe.ponds.largest) + 1.0:
+	if _recipe.has("ponds") and _pond_room() < float(_recipe.ponds.largest) + 1.0:
 		errors.append("the largest pond doesn't fit in its cell")
 	begin(1)
 
@@ -201,6 +231,8 @@ func luck_for(what: String, cell: Vector2i) -> RandomNumberGenerator:
 ## --- Ground ---
 
 func _make_ground(block: Vector2i) -> PackedByteArray:
+	if _caves != null:
+		return _caves.carve(Rect2i(block * BLOCK, Vector2i(BLOCK, BLOCK)))
 	var ground := PackedByteArray()
 	ground.resize(BLOCK * BLOCK)
 	ground.fill(GRASS_CODE)
@@ -399,6 +431,8 @@ func _make_object(cell: Vector2i) -> Dictionary:
 func _is_open(square: Vector2i) -> bool:
 	if _ground_code(square.x, square.y) != GRASS_CODE or Vector2(square - start).length() < FREE_START or _yard.has_point(square):
 		return false
+	if _caves != null:
+		return thing_at(square.x, square.y).is_empty()
 	for row: int in range(0, 4):
 		for column: int in range(-1, 2):
 			if _recipe.trees.has(thing_at(square.x + column, square.y + row)):
@@ -420,7 +454,7 @@ func open_place(from: Vector2, nearest: float, farthest: float, luck: RandomNumb
 func _has_dry_edge(square: Vector2i) -> bool:
 	for row: int in range(-1, 2):
 		for column: int in range(-1, 2):
-			if is_wet(square.x + column, square.y + row):
+			if is_wet(square.x + column, square.y + row) or is_rock(square.x + column, square.y + row):
 				return false
 	return true
 
@@ -443,6 +477,8 @@ func _is_beside_path(square: Vector2i) -> bool:
 ## --- What stands on it ---
 
 func _make_cover(block: Vector2i) -> PackedByteArray:
+	if _caves != null:
+		return _caves.furnish(Rect2i(block * BLOCK, Vector2i(BLOCK, BLOCK)), is_rock)
 	var cover := PackedByteArray()
 	cover.resize(BLOCK * BLOCK)
 	var luck := luck_for("cover", block)

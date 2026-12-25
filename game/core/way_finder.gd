@@ -48,6 +48,17 @@ func way(from: Vector2) -> Vector2:
 	return (Vector2(_corner.x + next % SIZE + 0.5, _corner.y + next / SIZE + 0.5) - from).normalized()
 
 
+## Whether there is a way from here to the hero, as far as the map goes. While there is no map yet, there always is.
+func reaches(from: Vector2) -> bool:
+	if _ground.is_empty():
+		return true
+	var column := floori(from.x) - _corner.x
+	var row := floori(from.y) - _corner.y
+	if column < 0 or row < 0 or column >= SIZE or row >= SIZE:
+		return false
+	return _ground[row * SIZE + column] == IN_SIGHT or _next[row * SIZE + column] >= 0
+
+
 ## Another world: the old map is worth nothing.
 func forget() -> void:
 	_corner = Vector2i(1 << 30, 0)

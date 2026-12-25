@@ -8,8 +8,10 @@ const FIRE_REACH := 5.5  # metres; its light
 const BURN_TO_TRY := 60  # the test button for spots takes this health with a campfire
 const DEAL_ICON := 44.0
 const GOLD_TO_TRY := 60  # the test button for visitors gives this with a merchant
-const PLACE := "res://data/places/greenwood.json"
-const WAVES := "res://data/waves/greenwood.json"
+const PLACE := "res://data/places/%s.json"
+const WAVES := "res://data/waves/%s.json"
+const HOME := &"greenwood"
+const MINE := &"mine"
 const FREEZE_SECONDS := 0.07  # the field stands still when the hero is hit
 const CAMP_WORK := 5000  # microseconds per frame for what lies further on
 const NIGHT_WORK := 1200
@@ -77,6 +79,7 @@ const OUTSIDE_SAFE := 1.5  # seconds, coming out of the dungeon
 @onready var _copy_button: Button = %CopyButton
 @onready var _close_button: Button = %CloseButton
 
+var _place := HOME  # where the night is
 var _map: EndlessMap
 var _land: Land
 var _camera := FieldCamera.new()
@@ -214,10 +217,10 @@ var _measure := HordeMeasure.new()
 
 
 func _ready() -> void:
-	_map = GroundMap.from_file(PLACE) as EndlessMap
+	_map = GroundMap.from_file(PLACE % _place) as EndlessMap
 	_map.begin(randi())
 	for problem: String in _map.errors:
-		push_error("%s: %s" % [PLACE, problem])
+		push_error("%s: %s" % [_place, problem])
 	add_child(_sounds)
 	_level_up = LevelUp.new(%LevelCards, %LevelBar, %Level, _sounds)
 	add_child(_level_up)
@@ -363,6 +366,8 @@ func _wanted_light() -> Color:
 		return NightLight.sky(NightLight.RED_AT)
 	if _is_in_camp:
 		return NightLight.sky(CAMP_DARK)
+	if _map.is_underground():
+		return NightLight.mine(_waves.seconds if _waves != null else 0.0)
 	return NightLight.sky(_waves.seconds if _waves != null else NightLight.DARK_FROM)
 
 
@@ -543,8 +548,17 @@ func _begin_sky() -> void:
 		_land.extra_above = 0.0)
 
 
+## The next world will be one of this place.
+func _travel(place: StringName) -> void:
+	if place != _place:
+		_place = place
+		_map.travel(PLACE % place)
+
+
 func _go_to_camp(has_sky: bool = false) -> void:
 	_waves = null
+	_travel(HOME)
+	%PlaceButton.text = "Mine"
 	_start_over()
 	_is_in_camp = true
 	_camp.friends = Memory.met
@@ -834,14 +848,20 @@ func _move_horde(delta: float) -> void:
 
 
 func _tick_grove() -> void:
+	if _grove == null:
+		_grove_damage = 0
+		return
 	_grove_damage = _grove.tick(_horde, _hero.place, _hero.heading, _waves, _waves.is_usual(_horde) and not _is_dawn)
 	_root_view.others = _grove.roots
 
 
 func _make_grove() -> void:
 	_root_view.others = []
+	_grove = null
+	if _waves.treants.is_empty():  # no trees here
+		return
 	_grove = Grove.new(_waves.treants, EnemyKind.load_all(), _map, randi())
-	_grove.woke.connect(func(_place: Vector2) -> void:
+	_grove.woke.connect(func(_at: Vector2) -> void:
 		_sounds.play(&"boss", 1.5)
 		_sounds.buzz(50)
 		_shake.start(1.5, 0.25))
@@ -1316,7 +1336,7 @@ func _keep_dungeon_apart() -> void:
 func _look_for_spots() -> void:
 	if _waves == null or _health.left <= 0:
 		return
-	if not _is_inside:
+	if not _is_inside and not _map.is_underground():  # no room for a building down there
 		_keep_dungeon_apart()
 		_dungeon.tick(_waves.seconds, _hero.place)
 	_dungeon.light_candles(_horde, _candle, _candle_health, _hero.place, _is_inside)
@@ -1380,7 +1400,8 @@ func _cross_over() -> void:
 	_flock_warning.clear()
 	_arsenal.use([])  # nothing that was thrown comes along
 	_hunt.souls.clear()
-	_grove.roots.clear()
+	if _grove != null:
+		_grove.roots.clear()
 	_root_view.others = []
 	_use_build()
 	if _is_inside:
@@ -1637,7 +1658,7 @@ func _set_up_horde_buttons() -> void:
 				_earn(GOLD_TO_TRY)
 			_visitors_called += 1)
 	%DungeonButton.pressed.connect(func() -> void:
-		if _waves == null or _health.left <= 0 or _is_inside or _crossing > 0.0:
+		if _waves == null or _health.left <= 0 or _is_inside or _crossing > 0.0 or _map.is_underground():
 			return
 		var is_first := not _dungeon.is_there()
 		if not is_first:
@@ -1655,6 +1676,10 @@ func _set_up_horde_buttons() -> void:
 		_sounds.is_on = not _sounds.is_on
 		_sound_button.text = "Mute" if _sounds.is_on else "Sound")
 	_new_night_button.pressed.connect(_begin_night)
+	%PlaceButton.pressed.connect(func() -> void:
+		_travel(HOME if _place != HOME else MINE)
+		%PlaceButton.text = "Mine" if _place == HOME else "Forest"
+		_begin_night())
 	_minute_button.pressed.connect(func() -> void:
 		if _waves != null:
 			_waves.seconds += 60.0)
@@ -1693,7 +1718,7 @@ func _call_foe() -> void:
 			_waves.call_boss(0)
 	elif turn < 3:
 		_waves.flocks.call_flock(turn == 2)
-	elif turn > 4:
+	elif turn > 4 and _grove != null:
 		_grove.send(_horde, _hero.place, _hero.heading, _waves, turn == 6)
 	else:
 		var kinds := EnemyKind.load_all()
@@ -1751,13 +1776,13 @@ func _begin_night() -> void:
 
 
 func _send_waves() -> void:
-	_waves = Waves.from_file(WAVES, EnemyKind.load_all(), randi())
+	_waves = Waves.from_file(WAVES % _place, EnemyKind.load_all(), randi())
 	_waves.is_first_night = Memory.is_new
 	_wages = Wages.new()
 	_waves.is_hard = Memory.is_hard()
 	_level_up.build.gold_part = HARD_GOLD if _waves.is_hard else 1.0
 	_clock.add_theme_color_override("font_color", Menu.RED if _waves.is_hard else Color.WHITE)
-	if Characters.tried != &"":
+	if Characters.tried != &"" or _place != HOME:  # only the test button leads to another place yet
 		_is_test_night = true
 	_make_grove()
 	_waves.boss_due.connect(func(kind: int) -> void: _boss_due = kind)

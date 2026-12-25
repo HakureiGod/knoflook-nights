@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "name": "The Old Mine",
+  "caves": {"apart": 25, "smallest": 4.5, "largest": 7.5},
+  "tunnels": {"right": 0.8, "down": 0.85, "narrowest": 3.2, "widest": 4.6, "bend": 3.5},
+  "lamps": 0.55,
+  "crystals": 0.4,
+  "objects": {"apart": 20, "share": 0.95, "kinds": {"crate": 5, "lantern": 2}},
+  "small_share": 0.07,
+  "small": {"i": 8, "h": 3, "j": 2, "k": 1}
+}

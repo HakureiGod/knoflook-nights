@@ -12,6 +12,7 @@ const DUSK_AT_START := 0.45  # how dark it is when a night begins
 const DARK_FROM := 150.0  # seconds
 const RED_FROM := 630.0
 const RED_AT := 720.0
+const MINE := Color8(86, 80, 122)  # the same all night, down there
 
 
 ## darkness: 0 by day, 1 at night.
@@ -26,6 +27,11 @@ static func sky(seconds: float) -> Color:
 	var darkness := lerpf(DUSK_AT_START, 1.0, smoothstep(0.0, DARK_FROM, seconds))
 	var light := color(darkness).lerp(RED_DAWN, smoothstep(RED_FROM, RED_AT, seconds))
 	return Color(light, LANTERN * darkness)
+
+
+## The same for a place inside a mountain: only the end of the night turns red there too.
+static func mine(seconds: float) -> Color:
+	return Color(MINE.lerp(RED_DAWN.darkened(0.45), smoothstep(RED_FROM, RED_AT, seconds)), 1.0)
 
 
 ## light: as from sky().

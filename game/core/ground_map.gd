@@ -7,13 +7,16 @@ const GRASS := "."
 const DIRT := ":"
 const WATER := "~"
 const PLANKS := "="
+const ROCK := "#"
 const LONGEST_BRIDGE := 40  # squares
 
-## What each letter in "things" stands for: the pictures it can use (assets/art/greenwood).
+## What each letter in "things" stands for: the pictures it can use (assets/art/greenwood, or assets/art/mine).
 const THINGS: Dictionary = {
 	"o": ["tree_oak"], "w": ["tree_willow"], "m": ["tree_maple"], "y": ["tree_yew"], "e": ["tree_elder"],
 	"u": ["bush"], "g": ["tuft"], "a": ["grass_a"], "b": ["grass_b"], "r": ["rock"], "s": ["stump"],
 	"f": ["flower_blue", "flower_red"],
+	"L": ["mine_lamp"], "C": ["mine_crystal_blue"], "P": ["mine_crystal_pink"],
+	"h": ["mine_boulder"], "i": ["mine_pebbles"], "j": ["mine_mushroom"], "k": ["mine_planks"],
 }
 
 var columns: int = 0
@@ -27,7 +30,7 @@ var _things: PackedStringArray = []
 
 static func from_file(path: String) -> GroundMap:
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-	var map := EndlessMap.new() if data is Dictionary and data.has("paths") else GroundMap.new()
+	var map := EndlessMap.new() if data is Dictionary and (data.has("paths") or data.has("caves")) else GroundMap.new()
 	if data is Dictionary:
 		map._read(data)
 	else:
@@ -88,6 +91,15 @@ func walk(from: Vector2, step: Vector2) -> Vector2:
 ## Water or a building.
 func is_blocked(column: int, row: int) -> bool:
 	return is_water(column, row)
+
+
+func is_rock(column: int, row: int) -> bool:
+	return is_inside(column, row) and ground_at(column, row) == ROCK
+
+
+## Whether this place lies inside a mountain.
+func is_underground() -> bool:
+	return false
 
 
 ## Whether what stood here was taken away, for a building.

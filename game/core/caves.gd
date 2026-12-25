@@ -1,0 +1,182 @@
+class_name Caves
+extends RefCounted
+## The inside of a mountain: one cave in every cell of a wide grid, with tunnels to the caves beside and below it.
+## EndlessMap asks for it block by block; the same seed always gives the same mine.
+
+const FLOOR := 46  # the letters of GroundMap as numbers
+const ROCK := 35
+const ROUNDS := 3  # a cave is a few circles in a row
+const RAGGED := 1.1  # squares; how uneven the walls are
+const START_ROOM := 8.5  # squares; the hero's fire stands in the middle of it
+const HIGH := 2.0  # metres
+const LOW := 0.5  # where rock would hide the ground behind it
+const LIGHT_CELL := 8  # squares; at most one lamp and one crystal in each. A block is a whole number of these
+const LAMP := "L"
+const CRYSTALS := "CP"
+
+var _seed: int
+var _recipe: Dictionary
+var _edge := FastNoiseLite.new()
+var _halls: Dictionary[Vector2i, PackedVector3Array] = {}  # circles of one cell: x, y and radius
+
+
+func _init(recipe: Dictionary, new_seed: int) -> void:
+	_recipe = recipe
+	_seed = new_seed
+	_edge.seed = hash([_seed, "edge"])
+	_edge.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	_edge.fractal_type = FastNoiseLite.FRACTAL_NONE
+	_edge.frequency = 0.17
+
+
+func _luck_for(what: String, cell: Vector2i) -> RandomNumberGenerator:
+	var luck := RandomNumberGenerator.new()
+	luck.seed = hash([_seed, what, cell.x, cell.y])
+	return luck
+
+
+## The squares of a part of the mine, row by row: rock with everything you can walk on taken out.
+func carve(area: Rect2i) -> PackedByteArray:
+	var ground := PackedByteArray()
+	ground.resize(area.size.x * area.size.y)
+	ground.fill(ROCK)
+	var apart := float(_recipe.caves.apart)
+	var first := Vector2i((Vector2(area.position) / apart).floor()) - Vector2i.ONE
+	var last := Vector2i((Vector2(area.end) / apart).floor()) + Vector2i.ONE
+	for y: int in range(first.y, last.y + 1):
+		for x: int in range(first.x, last.x + 1):
+			for circle: Vector3 in _hall(Vector2i(x, y)):
+				_take_out(ground, area, circle)
+	return ground
+
+
+func _take_out(ground: PackedByteArray, area: Rect2i, circle: Vector3) -> void:
+	var reach := circle.z + RAGGED
+	var from := Vector2i(maxi(area.position.x, floori(circle.x - reach)), maxi(area.position.y, floori(circle.y - reach)))
+	var to := Vector2i(mini(area.end.x, ceili(circle.x + reach)), mini(area.end.y, ceili(circle.y + reach)))
+	for row: int in range(from.y, to.y):
+		for column: int in range(from.x, to.x):
+			var number := (row - area.position.y) * area.size.x + column - area.position.x
+			if ground[number] == FLOOR:
+				continue
+			var away := Vector2(column + 0.5 - circle.x, row + 0.5 - circle.y).length()
+			# Only ever wider than the circle, so a tunnel never closes.
+			if away < circle.z or away < circle.z + maxf(0.0, _edge.get_noise_2d(column, row)) * RAGGED * 1.6:
+				ground[number] = FLOOR
+
+
+## The middle of the cave in this cell.
+func middle(cell: Vector2i) -> Vector2:
+	if cell == Vector2i.ZERO:
+		return Vector2(0.5, 0.5)
+	var luck := _luck_for("cave", cell)
+	return (Vector2(cell) + Vector2(luck.randf_range(-0.2, 0.2), luck.randf_range(-0.2, 0.2))) * float(_recipe.caves.apart)
+
+
+func _hall(cell: Vector2i) -> PackedVector3Array:
+	if not _halls.has(cell):
+		_halls[cell] = _make_hall(cell)
+	return _halls[cell]
+
+
+func _make_hall(cell: Vector2i) -> PackedVector3Array:
+	var luck := _luck_for("hall", cell)
+	var circles := PackedVector3Array()
+	var here := middle(cell)
+	if cell == Vector2i.ZERO:
+		for side: float in [-3.0, 0.0, 3.0]:
+			circles.append(Vector3(here.x + side, here.y, START_ROOM - absf(side) * 0.4))
+	else:
+		var size := luck.randf_range(float(_recipe.caves.smallest), float(_recipe.caves.largest))
+		var way := Vector2.from_angle(luck.randf() * TAU)
+		for number: int in ROUNDS:
+			var radius := size * (1.0 if number == 1 else luck.randf_range(0.5, 0.8))
+			var spot := here + way * (number - 1) * size * luck.randf_range(0.5, 0.8)
+			circles.append(Vector3(spot.x, spot.y, radius))
+	var goes_right := luck.randf() < float(_recipe.tunnels.right)
+	var goes_down := luck.randf() < float(_recipe.tunnels.down) or not goes_right  # every cave leads on
+	if goes_right:
+		_dig(circles, here, middle(cell + Vector2i.RIGHT), luck)
+	if goes_down:
+		_dig(circles, here, middle(cell + Vector2i.DOWN), luck)
+	return circles
+
+
+## A winding tunnel.
+func _dig(circles: PackedVector3Array, from: Vector2, to: Vector2, luck: RandomNumberGenerator) -> void:
+	var steps := ceili(from.distance_to(to))
+	var across := (to - from).normalized().orthogonal()
+	var bend := luck.randf_range(-1.0, 1.0) * float(_recipe.tunnels.bend)
+	var twist := luck.randf_range(-0.6, 0.6) * float(_recipe.tunnels.bend)
+	var radius := luck.randf_range(float(_recipe.tunnels.narrowest), float(_recipe.tunnels.widest)) * 0.5
+	for step: int in range(1, steps):
+		var part := float(step) / steps
+		var spot := from.lerp(to, part) + across * (sin(PI * part) * bend + sin(TAU * part) * twist)
+		circles.append(Vector3(spot.x, spot.y, radius))
+
+
+## Forgets the caves far away from here.
+func forget_far(from: Vector2, metres: float) -> void:
+	for cell: Vector2i in _halls.keys():
+		if (Vector2(cell) * float(_recipe.caves.apart)).distance_to(from) > metres:
+			_halls.erase(cell)
+
+
+## What stands on the floor of a block, as letters. is_rock(column, row) may ask about the squares round it too.
+func furnish(area: Rect2i, is_rock: Callable) -> PackedByteArray:
+	var cover := PackedByteArray()
+	cover.resize(area.size.x * area.size.y)
+	var luck := _luck_for("cover", area.position)
+	var share := float(_recipe.small_share)
+	for number: int in cover.size():
+		var ticket := luck.randf()
+		var square := area.position + Vector2i(number % area.size.x, number / area.size.x)
+		if ticket < share and not is_rock.call(square.x, square.y) and not _is_camp(square):
+			cover[number] = _pick(_recipe.small, ticket / share)
+	for y: int in range(area.position.y, area.end.y, LIGHT_CELL):
+		for x: int in range(area.position.x, area.end.x, LIGHT_CELL):
+			var lights := _lights_in(Vector2i(x, y), is_rock)
+			for square: Vector2i in lights:
+				cover[(square.y - area.position.y) * area.size.x + square.x - area.position.x] = lights[square]
+	return cover
+
+
+## At most one lamp on a wall, and one crystal at the foot of one.
+func _lights_in(corner: Vector2i, is_rock: Callable) -> Dictionary[Vector2i, int]:
+	var found: Dictionary[Vector2i, int] = {}
+	var luck := _luck_for("lights", corner)
+	var walls: Array[Vector2i] = []
+	var edges: Array[Vector2i] = []
+	for row: int in range(corner.y, corner.y + LIGHT_CELL):
+		for column: int in range(corner.x, corner.x + LIGHT_CELL):
+			if is_rock.call(column, row) or _is_camp(Vector2i(column, row)):
+				continue
+			if is_rock.call(column, row - 1):
+				if is_rock.call(column, row - 2) and is_rock.call(column, row - 3):
+					walls.append(Vector2i(column, row))  # the wall behind it is high
+				edges.append(Vector2i(column, row))
+			elif is_rock.call(column - 1, row) or is_rock.call(column + 1, row):
+				edges.append(Vector2i(column, row))
+	if not walls.is_empty() and luck.randf() < float(_recipe.lamps):
+		found[walls[luck.randi() % walls.size()]] = LAMP.unicode_at(0)
+	if not edges.is_empty() and luck.randf() < float(_recipe.crystals):
+		var square := edges[luck.randi() % edges.size()]
+		if not found.has(square):
+			found[square] = CRYSTALS.unicode_at(luck.randi() % CRYSTALS.length())
+	return found
+
+
+static func _is_camp(square: Vector2i) -> bool:
+	return Rect2i(-5, -3, 11, 11).has_point(square)
+
+
+func _pick(shares: Dictionary, ticket: float) -> int:
+	var total := 0.0
+	for one: float in shares.values():
+		total += one
+	var left := ticket * total
+	for letter: String in shares:
+		left -= float(shares[letter])
+		if left < 0.0:
+			return letter.unicode_at(0)
+	return 0

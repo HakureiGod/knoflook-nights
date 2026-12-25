@@ -15,3 +15,19 @@ One JSON file per place: a recipe from which the game makes a world without an e
 | `o w m y e` | oak, willow, maple, yew, elder tree | `r` `s` | rock, stump |
 | `u` `g` | bush, tuft | `f` | flower |
 | `a` `b` | small grass | | |
+
+## A mine
+
+A recipe with `caves` is the inside of a mountain (`core/caves.gd`): `mine.json`.
+
+| Part | What it does |
+| --- | --- |
+| `caves` | `apart`: metres between the caves; `smallest`, `largest`: metres |
+| `tunnels` | `right`, `down`: how often one goes on that way (0 to 1); `narrowest`, `widest`, `bend`: metres |
+| `lamps`, `crystals` | how many of the squares of 8 by 8 metres have one (0 to 1) |
+
+| Letter | | Letter | |
+| --- | --- | --- | --- |
+| `h` `i` | boulder, pebbles | `j` `k` | mushrooms, old planks |
+
+The waves of a place have the same name, in `data/waves`.

@@ -17,6 +17,7 @@ var _sheet := SpriteSheet.new(Scenery.pictures())
 var _blocks: Dictionary[Vector2i, GroundBlock] = {}
 var _making: GroundBlock = null  # not finished yet
 var _step: int = 0
+var _glow := GlowMap.new()
 
 
 func _init(map: EndlessMap, camera: FieldCamera) -> void:
@@ -32,6 +33,10 @@ func start_over(hero: Vector2) -> void:
 	_making = null
 	while follow(hero):
 		pass
+	if _map.is_underground():
+		_light_up(hero)
+	else:
+		GlowMap.put_out()
 
 
 ## Call it every frame. Makes at most one part of a block. Returns whether it had something to make.
@@ -40,7 +45,10 @@ func follow(hero: Vector2) -> bool:
 		if _making.build(_step, _sheet):
 			_step += 1
 		else:
+			var has_light := not _making.lights.is_empty()
 			_making = null
+			if has_light and is_inside_tree():
+				_light_up(hero)
 		return true
 	var next := _nearest_missing(hero)
 	if next.has_area():
@@ -51,6 +59,13 @@ func follow(hero: Vector2) -> bool:
 		return true
 	_remove_far(hero)
 	return false
+
+
+func _light_up(hero: Vector2) -> void:
+	var lights: Array[Dictionary] = []
+	for block: GroundBlock in _blocks.values():
+		lights.append_array(block.lights)
+	_glow.draw(lights, hero)
 
 
 ## Something was taken away here.
