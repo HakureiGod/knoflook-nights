@@ -5,6 +5,8 @@ extends RefCounted
 
 const FILE := "res://data/characters.json"
 const FIRST := &"kid"
+const HOVER := Vector2(0.14, 0.07)  # metres above the ground, and how far up and down from there
+const HOVERS_PER_SECOND := 0.6
 
 class Character:
 	var id: StringName
@@ -16,7 +18,13 @@ class Character:
 	var boosts: Dictionary = {}  ## for Build.lasting
 	var price: int  ## 0: theirs is a goal so hard that they come for free
 	var frames: int = 0  ## of standing and of running, in a folder named like the picture; 0: the one picture hops
+	var floats: bool  ## a ghost, which hovers instead of hopping
 	var is_coming: bool  ## in the list, but not in the game yet
+
+
+	## How high a ghost is after this many seconds, in metres.
+	func hover(seconds: float) -> float:
+		return HOVER.x + HOVER.y * sin(seconds * HOVERS_PER_SECOND * TAU) if floats else 0.0
 
 static var all: Array[Character] = _load_all()
 static var tried: StringName = &""  # with the test buttons on you can try anybody; nothing of that is kept
@@ -82,6 +90,7 @@ static func _load_all() -> Array[Character]:
 			one.boosts[StringName(what)] = entry.boosts[what]
 		one.price = int(entry.get("price", 0))
 		one.frames = int(entry.get("frames", 0))
+		one.floats = entry.get("floats", false)
 		one.is_coming = entry.get("is_coming", false)
 		found.append(one)
 	return found

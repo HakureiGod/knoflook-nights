@@ -25,8 +25,8 @@ func _find(id: StringName) -> Goals.Goal:
 
 
 func test_the_list_is_whole() -> void:
-	check_equal(Goals.total(), 15, "to see")
-	check_equal(Goals.all.size(), 17, "with the secret ones")
+	check_equal(Goals.total(), 20, "to see")
+	check_equal(Goals.all.size(), 22, "with the secret ones")
 	var ids: Array[StringName] = []
 	for goal: Goals.Goal in Goals.all:
 		check(goal.id not in ids, "%s is there once" % goal.id)
@@ -37,7 +37,14 @@ func test_the_list_is_whole() -> void:
 			check(ResourceLoader.exists(ShopScreen.ART + "heroes/" + goal.character + ".png"), "%s too" % goal.character)
 	var code := FileAccess.get_file_as_string("res://features/world/test_field.gd")
 	for goal: Goals.Goal in Goals.all:
-		if goal.counts not in [&"treant", &"gravekeeper"]:  # bosses count by their own name
+		var what := String(goal.counts)
+		for start: String in ["found_", "made_", "dawn_"]:
+			if what.begins_with(start):
+				check(code.contains('_count_goal(StringName("%s"' % start), "somebody counts '%s'" % what)
+				check(start != "found_" or WeaponKind.find(WeaponKind.load_all(), what.trim_prefix(start)).found_in != &"", "%s lies hidden" % what)
+				check(start != "made_" or WeaponKind.find(WeaponKind.load_all(), what.trim_prefix(start)).is_special(), "%s is a recipe" % what)
+				what = ""
+		if what != "" and goal.counts not in [&"treant", &"gravekeeper", &"giant_bat"]:  # bosses count by their own name
 			check(code.contains('_count_goal(&"%s"' % goal.counts), "somebody counts '%s'" % goal.counts)
 
 
@@ -55,7 +62,7 @@ func test_goals_count_over_several_nights() -> void:
 	check_equal(Memory.gold, 40, "which is kept right away")
 	Goals.begin_night()
 	check(Goals.has(_find(&"food")) and Goals.tonight.is_empty(), "like the goal")
-	check_equal(Goals.closest().size(), 14, "the others are left")
+	check_equal(Goals.closest().size(), 19, "the others are left")
 	_end()
 
 
@@ -93,7 +100,7 @@ func test_everything_done() -> void:
 		if not goal.is_secret:
 			Goals.count(goal.counts, goal.need)
 	check(Goals.is_all_done() and Goals.closest().is_empty(), "without the secret ones")
-	check_equal(Memory.gold, 870, "all the gold")
+	check_equal(Memory.gold, 1280, "all the gold")
 	var menu := Menu.new()
 	menu.show_goal()
 	check(not menu._next_goal.visible, "the menu has nothing left to show")
@@ -149,3 +156,21 @@ func test_nothing_hides_the_board() -> void:
 		for place: Vector2 in [BoardView.PLACE, PlantView.PLACE, BoardView.STATUE_PLACE, BookView.PLACE]:
 			var square := Vector2i((Vector2(map.start) + Vector2(0.5, 0.5) + place).floor())
 			check(not map.is_water(square.x, square.y), "world %d has water there" % number)
+
+
+func test_what_you_did_before_the_goal_was_there_counts() -> void:
+	_begin()
+	Memory.keep_weapon(&"lantern")
+	Memory.keep_goals({&"giant_bat": 2} as Dictionary[StringName, int], [] as Array[StringName], 0)
+	Goals.begin_night()
+	Goals.is_trial = true
+	Goals.catch_up()
+	check(Memory.reached.is_empty() and Memory.gold == 0, "a test night keeps nothing")
+	Goals.begin_night()
+	check_equal(Goals.catch_up().size(), 2, "the Lantern and the bat")
+	check(Goals.catch_up().is_empty(), "once")
+	Goals.begin_night()
+	check(Goals.catch_up().is_empty(), "also the next night")
+	check_equal(Memory.gold, 60, "and its gold once")
+	check(Characters.has(Characters.find(&"flint")), "and Flint is there")
+	_end()

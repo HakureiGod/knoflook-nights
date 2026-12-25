@@ -4,6 +4,7 @@ extends RefCounted
 ## races from wall to wall and hits everyone in its way, enemies too.
 
 signal rattled(line: Rails.Line)  ## one is coming
+signal ran_over(enemies: int)
 signal rolled(line: Rails.Line)  ## there it is
 
 const FIRST := Vector2(2.0, 6.0)  # seconds until the first, near rails you haven't seen before
@@ -110,8 +111,10 @@ func tick(horde: Horde, hero: Vector2) -> int:
 			rolled.emit(cart.line)
 		if _touches(cart, hero, Horde.HERO_RADIUS):
 			damage = DAMAGE
-		horde.run_over(cart.place(), cart.line.way(), Vector2(HALF_LONG, HALF_WIDE), roundi(ENEMY_DAMAGE * horde.health_part),
-			BOSS_PART, PUSH, hero)
+		var hit := horde.run_over(cart.place(), cart.line.way(), Vector2(HALF_LONG, HALF_WIDE),
+			roundi(ENEMY_DAMAGE * horde.health_part), BOSS_PART, PUSH, hero)
+		if hit > 0:
+			ran_over.emit(hit)
 	all = all.filter(func(cart: Cart) -> bool: return not cart.is_over())
 	return damage
 

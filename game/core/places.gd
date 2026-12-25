@@ -11,10 +11,11 @@ class Place:
 	var name: String
 	var needs: String  ## what you do to get in, for who can't yet
 	var is_underground: bool
+	var gold_part: float  ## times the gold of the first place
 
 static var all: Array[Place] = [
-	_make(FIRST, "Greenwood", "", false),
-	_make(MINE, "The Old Mine", "Locked\nFirst reach dawn\nin Greenwood", true),
+	_make(FIRST, "Greenwood", "", false, 1.0),
+	_make(MINE, "The Old Mine", "Locked\nFirst reach dawn\nin Greenwood", true, 1.25),
 ]
 
 
@@ -46,10 +47,11 @@ static func is_news(id: StringName) -> bool:
 	return id != FIRST and is_open(id) and id not in Memory.been
 
 
-static func _make(id: StringName, called: String, needs: String, is_underground: bool) -> Place:
+static func _make(id: StringName, called: String, needs: String, is_underground: bool, gold_part: float) -> Place:
 	var one := Place.new()
 	one.id = id
 	one.name = called
 	one.needs = needs
 	one.is_underground = is_underground
+	one.gold_part = gold_part
 	return one

@@ -488,8 +488,9 @@ func kill(i: int, hero: Vector2) -> void:
 
 
 ## Something heavy races by: everyone who touches it is hurt once and thrown aside. Those that fly are above it.
-## size: half its length and half its width.
-func run_over(at: Vector2, way: Vector2, size: Vector2, damage: int, boss_part: float, push: float, hero: Vector2) -> void:
+## size: half its length and half its width. Returns how many it hit.
+func run_over(at: Vector2, way: Vector2, size: Vector2, damage: int, boss_part: float, push: float, hero: Vector2) -> int:
+	var hit := 0
 	var across := way.orthogonal()
 	for i: int in range(count - 1, -1, -1):
 		var away := Vector2(x[i], z[i]) - at
@@ -500,11 +501,13 @@ func run_over(at: Vector2, way: Vector2, size: Vector2, damage: int, boss_part: 
 				or absf(away.dot(across)) > size.y + my_kind.radius):
 			continue
 		run_over_again[i] = _ticks + RUN_OVER_AGAIN
+		hit += 1
 		if wound(i, hero, maxi(1, roundi(damage * (boss_part if my_kind.is_boss else 1.0)))):
 			continue
 		var side := across * (1.0 if away.dot(across) >= 0.0 else -1.0) * push * (1.0 - PUSH_KEPT) * my_kind.pushed
 		_push_x[i] += side.x
 		_push_z[i] += side.y
+	return hit
 
 
 ## The damage of the strongest enemy that touches the hero, or 0. Only the strongest counts: a big crowd

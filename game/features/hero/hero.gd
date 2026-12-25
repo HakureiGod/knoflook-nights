@@ -75,7 +75,7 @@ static func picture_of(one: Characters.Character, is_left: bool, is_walking: boo
 
 func _process(delta: float) -> void:
 	_seconds += delta
-	if Characters.find(_look).frames > 0:
+	if Characters.find(_look).frames > 0 or Characters.find(_look).floats:
 		_draw_hero()
 
 
@@ -101,7 +101,7 @@ func walk(wanted: Vector2, delta: float) -> void:
 		if absf(wanted.x) > 0.1:
 			_turn(wanted.x)
 	_wave_left = maxf(0.0, _wave_left - delta)
-	_hop = 0.0 if Characters.find(_look).frames > 0 else absf(sin(_walked * HOPS_PER_SECOND * PI)) * HOP_HEIGHT
+	_hop = 0.0 if Characters.find(_look).frames > 0 or Characters.find(_look).floats else absf(sin(_walked * HOPS_PER_SECOND * PI)) * HOP_HEIGHT
 	_flash_left = maxf(0.0, _flash_left - delta)
 	_blink_left = maxf(0.0, _blink_left - delta)
 	_batch.visible = fmod(_blink_left * BLINKS_PER_SECOND, 1.0) < 0.5
@@ -161,7 +161,7 @@ func _picture_now() -> StringName:
 
 func _draw_hero() -> void:
 	_batch.show_heal_wave(1.0 - _wave_left / WAVE_SECONDS if _wave_left > 0.0 else -1.0)
-	_batch.move(0, foot() + Vector3(0.0, maxf(_hop, _lift), 0.0))
+	_batch.move(0, foot() + Vector3(0.0, maxf(_hop, _lift) + Characters.find(_look).hover(_seconds), 0.0))
 	if _flash_left > 0.0:
 		_batch.show_flash(0, _picture_now())
 	else:

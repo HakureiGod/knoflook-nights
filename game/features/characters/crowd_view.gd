@@ -67,6 +67,8 @@ func show_crowd(delta: float) -> void:
 		var at := Vector3(start.x + one.place.x, hop, start.y + one.place.y)
 		if one.who.frames > 0:  # she runs instead of hopping
 			at.y = 0.0
+		if one.who.floats:
+			at.y = one.who.hover(_seconds)
 		_people.add(Hero.picture_of(one.who, not one.looks_right, one.walked > 0.0, _seconds), at)
 		if shows_balloons and Characters.can_buy(one.who):
 			_balloons.add(BALLOON, at + Vector3(0.0, _tall[one.who.id] + 0.25 + 0.1 * sin(_seconds * 4.0), 0.0))

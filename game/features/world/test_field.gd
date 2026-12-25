@@ -47,6 +47,7 @@ const ANVIL_NEAR := 4.0
 const HIT_PUSH := 0.9
 const LAST_FEW := 3  # of a wave in the dungeon: arrows show where they are
 const CROSS_SECONDS := 0.2  # through a door: this long to dark, and as long to light again
+const CATCH_UP_AT := 3.0  # seconds into the night: goals from before they were in the game
 const HARD_GOLD := 1.5  # times the gold of a normal night
 const OUTSIDE_SAFE := 1.5  # seconds, coming out of the dungeon
 
@@ -151,6 +152,7 @@ var _new_recipe: WeaponKind  # to tell once its show is over
 var _goal_banner := GoalBanner.new(_sounds)
 var _fast_button := Button.new()
 var _is_fast: bool = false  # stays on for the next nights, until the game is closed
+var _has_caught_up: bool = false
 var _by_fire: float = 0.0  # seconds that the hero has stayed there
 var _is_in_camp: bool = false  # sitting at the fire, in the menu
 var _journey: Journey  # null while you are nowhere in between
@@ -1076,16 +1078,20 @@ func _keep_purse() -> void:
 ## Tells it when that reaches a goal. In a test crowd nothing counts.
 func _count_goal(what: StringName, amount: int = 1) -> void:
 	if _waves != null and not _is_in_camp:
-		var news := Goals.count(what, amount)
-		if not news.is_empty():
-			_goal_banner.tell(news)
-			_lock_weapons()
+		_tell_goals(Goals.count(what, amount))
+
+
+func _tell_goals(news: Array[Goals.Goal]) -> void:
+	if not news.is_empty():
+		_goal_banner.tell(news)
+		_lock_weapons()
 
 
 ## An evolution or fusion goes into the recipe book. In a test crowd nothing counts.
 func _find_recipe(made: WeaponKind) -> void:
 	if _waves != null and Recipes.find(made.id):
 		_new_recipe = made
+	_count_goal(StringName("made_" + made.id))
 
 
 func _tell_recipe() -> void:
@@ -1098,6 +1104,9 @@ func _tell_recipe() -> void:
 func _watch_goals() -> void:
 	if _waves == null or _health.left <= 0:
 		return
+	if not _has_caught_up and _waves.seconds > CATCH_UP_AT:
+		_has_caught_up = true
+		_tell_goals(Goals.catch_up())
 	_count_goal(&"seconds", Night.whole_seconds(_waves.seconds))
 	_earn(_wages.due(_waves.seconds))
 	var is_there := _camp.visible and not _is_inside and _hero.place.distance_to(_camp.fire()) < BY_FIRE
@@ -1274,6 +1283,7 @@ func _end_boss(place: Vector2) -> void:
 	if is_last:
 		_has_won = true
 		_count_goal(&"dawn")
+		_count_goal(StringName("dawn_" + _place))
 		_health.keep_safe(FALLS_APART + Sunrise.SECONDS + 1.0)
 		_begin_sunrise(GOLDEN_SUN, FALLS_APART)
 	elif not _anvil.is_there():
@@ -1444,6 +1454,7 @@ func _use_carts() -> void:
 	_carts.rattled.connect(func(_line: Rails.Line) -> void:
 		_sounds.play(&"rails", randf_range(0.95, 1.05))
 		_sounds.buzz(30))
+	_carts.ran_over.connect(func(enemies: int) -> void: _count_goal(&"run_over", enemies))
 	_carts.rolled.connect(func(line: Rails.Line) -> void:
 		_sounds.play(&"cart", randf_range(0.95, 1.05))
 		if line.distance_to(_hero.place) < 6.0:
@@ -1727,6 +1738,7 @@ func _take_weapon(id: StringName) -> void:
 	var card := _level_up.build.take_weapon(id)
 	if not Goals.is_trial:
 		Memory.keep_weapon(id)
+	_count_goal(StringName("found_" + id))
 	_use_build()
 	_treasure_show.begin(card, "Found in %s" % Places.name_inside(_place), "From now on it can be one of your cards")
 
@@ -1974,7 +1986,7 @@ func _send_waves() -> void:
 	_waves.is_first_night = Memory.is_new
 	_wages = Wages.new()
 	_waves.is_hard = Memory.is_hard()
-	_level_up.build.gold_part = HARD_GOLD if _waves.is_hard else 1.0
+	_level_up.build.gold_part = Places.find(_place).gold_part * (HARD_GOLD if _waves.is_hard else 1.0)
 	_clock.add_theme_color_override("font_color", Menu.RED if _waves.is_hard else Color.WHITE)
 	if Characters.tried != &"":
 		_is_test_night = true
@@ -2047,6 +2059,7 @@ func _start_over(in_parts: bool = false) -> void:
 	_by_fire = 0.0
 	_goal_banner.stop()
 	Goals.begin_night()
+	_has_caught_up = false
 	Recipes.begin_night()
 	_new_recipe = null
 	_is_in_camp = false

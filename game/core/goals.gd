@@ -56,6 +56,27 @@ static func count(what: StringName, amount: int = 1) -> Array[Goal]:
 	return news
 
 
+## The goals you have reached without anybody telling: a weapon you found or made before its goal was in the game.
+static func catch_up() -> Array[Goal]:
+	var news: Array[Goal] = []
+	var had: Array[String] = []
+	for id: StringName in Memory.weapons:
+		had.append("found_" + id)
+	for id: StringName in Memory.recipes:
+		had.append("made_" + id)
+	for what: String in had:
+		if _is_most(what):  # so counting it again changes nothing
+			news.append_array(count(StringName(what)))
+	for goal: Goal in all:
+		if goal.id not in _reached and _counts.get(goal.counts, 0) >= goal.need:
+			_reached.append(goal.id)
+			tonight.append(goal)
+			news.append(goal)
+			if not is_trial:
+				Memory.keep_goals(_counts, _reached, goal.gold)
+	return news
+
+
 ## Call it now and then, and at the end of a night.
 static func keep() -> void:
 	if not is_trial and _counts != Memory.counted:
