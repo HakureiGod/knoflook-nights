@@ -40,7 +40,7 @@ func show_for(build: Build, is_there: bool, is_near: bool) -> void:
 			var evolution := build.evolution_of(part)
 			var is_gone := evolution != null and build.level_of(evolution.id) > 0
 			has_gone = has_gone or is_gone
-			_add_word("evolved" if is_gone else "%d/%d" % [build.level_of(part), build.weapon(part).most_levels()],
+			_add_word("evolved" if is_gone else "%d/%d" % [build.level_of(part), WeaponKind.EVOLVES_AT],
 				Color("ff8a7a") if is_gone else LevelCard.GOLD)
 	if is_ready:
 		_add_word("ready! Go to the", LevelCard.GOLD)

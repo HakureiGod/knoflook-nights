@@ -20,7 +20,8 @@ func test_it_takes_two_complete_weapons_and_frees_a_slot() -> void:
 	check_equal(build.weapons().map(func(one: WeaponKind) -> StringName: return one.id), [&"pickaxe", &"garlic_sizzler"], "two became one")
 	check(build.ready_to_fuse().is_empty() and build.is_special(&"garlic_sizzler"), "only once")
 	for card: Build.Card in build._possible():
-		check(card.id not in [&"garlic_cloud", &"frying_pan", &"garlic_sizzler"], "%s may come as a card" % card.id)
+		check(card.id not in [&"garlic_cloud", &"frying_pan"], "%s may come as a card" % card.id)
+		check(card.id != &"garlic_sizzler" or card.level == 2, "only its next level")
 
 
 func test_evolved_weapons_cannot_fuse() -> void:

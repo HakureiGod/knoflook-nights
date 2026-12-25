@@ -38,7 +38,7 @@ func _throw(kind: WeaponKind, horde: Horde, seconds: float) -> Array[Vector2]:
 func test_every_weapon_is_complete() -> void:
 	for kind: WeaponKind in WeaponKind.load_all():
 		check(Arsenal.attacks.has(kind.attack), "%s has an attack that exists" % kind.id)
-		check_equal(kind.most_levels(), 1 if kind.is_special() else 6, "%s has all its levels" % kind.id)
+		check_equal(kind.most_levels(), 5 if kind.is_special() else 8, "%s has all its levels" % kind.id)
 		check(kind.at_level(6).seconds > 0.1, "%s never gets absurdly fast" % kind.id)
 		check(ResourceLoader.exists("res://assets/art/icons/" + kind.id + ".png"), "%s has an icon" % kind.id)
 		if kind.attack in [&"thrown", &"swung"]:

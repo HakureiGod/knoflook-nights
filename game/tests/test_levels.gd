@@ -52,7 +52,7 @@ func test_levels_need_more_and_more() -> void:
 
 func test_cards_are_different_and_have_pictures() -> void:
 	var build := Build.new(5)
-	for round: int in 40:
+	for round: int in 60:
 		var cards := build.offer()
 		check(not cards.is_empty() and cards.size() <= Build.CARDS, "one to three cards")
 		var seen: Array[StringName] = []
@@ -61,11 +61,11 @@ func test_cards_are_different_and_have_pictures() -> void:
 			seen.append(card.id)
 			check(ResourceLoader.exists(LevelCard.ICONS + card.id + ".png"), "%s has a picture" % card.id)
 		build.choose(cards[0].id)
-	check_equal(build.level_of(&"garlic_cloud"), 6, "the weapon is complete")
+	check_equal(build.level_of(&"garlic_cloud"), 8, "the weapon is complete")
 	var charms := 0
 	for id: StringName in [&"whetstone", &"olive_oil", &"hot_coals", &"lucky_lure", &"herb_pouch", &"lamp_wick"]:
 		charms += 1 if build.level_of(id) > 0 else 0
-		check(build.level_of(id) <= Build.MOST_CHARM_LEVEL, "%s has at most 3 levels" % id)
+		check(build.level_of(id) <= Build.MOST_CHARM_LEVEL, "%s has no more levels than there are" % id)
 	check(build.weapons().size() <= Build.WEAPON_SLOTS, "no more than four weapons")
 	check_equal(charms, Build.CHARM_SLOTS, "four charms and no more")
 
@@ -86,10 +86,10 @@ func test_every_card_does_something() -> void:
 
 func test_last_levels_are_marked() -> void:
 	var build := Build.new()
-	for level: int in range(2, 7):
+	for level: int in range(2, 9):
 		for card: Build.Card in build._possible():
 			if card.id == &"garlic_cloud":
-				check_equal(card.is_last, level == 6, "level %d" % level)
+				check_equal(card.is_last, level == 8, "level %d" % level)
 		build.choose(&"garlic_cloud")
 
 

@@ -34,15 +34,26 @@ func test_it_takes_a_complete_weapon_and_its_charm() -> void:
 	check(build.evolve() == null, "only once")
 
 
-func test_evolutions_never_come_as_cards() -> void:
+func test_evolutions_only_come_as_cards_to_make_them_better() -> void:
 	var build := Build.new()
 	_complete(build, &"garlic_cloud")
 	build.choose(&"olive_oil")
 	build.evolve()
 	for card: Build.Card in build._possible():
-		check(card.id not in [&"garlic_cloud", &"golden_aioli", &"drill_storm"], "%s is a normal card" % card.id)
-	for card: Build.Card in build.improve(50):
-		check(card.id != &"golden_aioli", "chests don't improve it either")
+		check(card.id not in [&"garlic_cloud", &"drill_storm"], "%s is a normal card" % card.id)
+		check(card.id != &"golden_aioli" or card.level == 2, "its next level")
+	build.improve(60)
+	check(build.is_complete(&"golden_aioli"), "it can be made complete")
+
+
+func test_levels_above_the_sixth_are_not_lost() -> void:
+	var build := Build.new()
+	_complete(build, &"garlic_cloud")
+	build.choose(&"garlic_cloud")
+	build.choose(&"garlic_cloud")
+	build.choose(&"olive_oil")
+	check_equal(build.evolve().level, 1, "the card says it's new")
+	check_equal(build.level_of(&"golden_aioli"), 3, "but it begins higher")
 
 
 func test_a_charm_shows_what_it_evolves() -> void:
@@ -57,8 +68,8 @@ func test_an_evolution_is_stronger() -> void:
 			continue
 		for old: WeaponKind in WeaponKind.load_all():
 			if old.id == evolution.evolves_from:
-				var best := old.at_level(old.most_levels())
-				check(evolution.damage > best.damage, "%s hits harder" % evolution.id)
+				check(evolution.damage > old.at_level(WeaponKind.EVOLVES_AT).damage, "%s hits harder" % evolution.id)
+				check(evolution.at_level(3).damage > old.at_level(8).damage, "%s also after two more levels" % evolution.id)
 		check(ResourceLoader.exists("res://assets/art/icons/" + evolution.needs + ".png"), "%s needs a charm that exists" % evolution.id)
 
 

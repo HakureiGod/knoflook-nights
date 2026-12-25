@@ -18,7 +18,7 @@ func _init(row: Tally.Row, build: Build, part: float, icon_size: float) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_theme_constant_override("separation", 18)
 	add_child(LevelCard.make_icon(row.id, icon_size))
-	var is_complete := build.is_special(row.id) or row.id == Finds.GRAVE_CANDLE
+	var is_complete := build.is_complete(row.id) or row.id == Finds.GRAVE_CANDLE
 	_add_word("Max" if is_complete else str(build.level_of(row.id)), 30, LevelCard.GOLD, 84.0)
 	var back := ColorRect.new()
 	back.color = BACK

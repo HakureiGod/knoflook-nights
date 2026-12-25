@@ -8,14 +8,30 @@ extends RefCounted
 
 const BOSS_AWAY := 8.0  # metres
 const CATCH_UP := 3.0  # how much faster they come while there are fewer than the wave wants
+const WARNING := Flocks.WARNING_SECONDS  # before a wall of them comes
+const RING := 6.0  # metres round the hero
+const RING_GAP := 1.3  # radians, the way out
+const WALL_APART := 1.1  # metres
+const WALL_AHEAD := 10.0  # metres; a wall in the north comes out of the ground here
+## Whoever keeps walking north would leave everyone behind. So they come out of the ground ahead.
+const NORTH := -0.6  # how much of the way has to go north
+const NORTH_AFTER := 3.5  # seconds
+const NORTH_AGAIN := 4.5
+const NORTH_AHEAD := 9.5  # metres
+const NORTH_WIDE := 4.0
 
 ## It's time for a boss of this kind. Answer with send_boss(), after its show.
 signal boss_due(kind: int)
+## A ring closes round the hero.
+signal ring_came
+## A wall of them comes from this direction, seen from the hero.
+signal wall_comes(way: Vector2)
 
 class BossTime:
 	var kind: int
 	var at: float  ## seconds
 	var calm: float  ## the part of the others that comes while it's there
+	var health: float  ## times its own health; 0 is that of the hour
 	var is_called: bool = false
 
 class Wave:
@@ -24,9 +40,21 @@ class Wave:
 	var per_second: float  ## new ones, also when the crowd is complete
 	var health: float  ## times the enemy's own health
 	var speed: float  ## times the enemy's own speed
+	var damage: float  ## times what the enemy's own hit takes
 	var enemies := PackedInt32Array()  ## per kind: how many of these for every one of the others
 
+## The night comes in peaks: more of them, with something special as it begins, and a rest after it.
+class Peak:
+	var at: float  ## seconds
+	var seconds: float
+	var more: float  ## times the usual crowd
+	var moment: StringName  ## ring or wall
+	var count: int  ## how many come with it
+	var is_past: bool = false  ## its moment has been, or was skipped
+
 var flocks: Flocks
+var diggers := Diggers.new()
+var peaks: Array[Peak] = []
 var seconds: float = 0.0
 var ceiling: int = 0
 var waiting: int = 0  ## how many didn't fit
@@ -44,6 +72,11 @@ var _next_carrier: float = 0.0  # seconds
 var _carrier_every: float = 0.0
 var _due: float = 0.0
 var _first_night: Dictionary = {}
+var _rest_seconds: float = 0.0
+var _rest_part: float = 1.0
+var _peaks_again: float = 0.0  # seconds from one peak to the next, once the list is over
+var _walls: Array[Dictionary] = []  # that were warned of: way, count, seconds
+var _north: float = 0.0  # seconds the hero has walked north
 var _endless_from: float = 0.0
 var _endless_health: float = 0.0
 var _endless_speed: float = 0.0
@@ -73,12 +106,26 @@ func _init(data: Dictionary, kinds: Array[EnemyKind], luck_seed: int = 1) -> voi
 		boss.kind = EnemyKind.find(kinds, StringName(entry.enemy))
 		boss.at = entry.at
 		boss.calm = entry.calm
+		boss.health = entry.get("health", 0.0)
 		if boss.kind < 0:
 			errors.append("bosses: there is no enemy called %s" % entry.enemy)
 		else:
 			bosses.append(boss)
 	treants = data.get("treants", {})
 	_first_night = data.get("first_night", {})
+	_rest_seconds = data.get("rest", {}).get("seconds", 0.0)
+	_rest_part = data.get("rest", {}).get("part", 1.0)
+	_peaks_again = data.get("peaks_again", 0.0)
+	for entry: Dictionary in data.get("peaks", []):
+		var peak := Peak.new()
+		peak.at = entry.at
+		peak.seconds = entry.seconds
+		peak.more = entry.more
+		peak.moment = StringName(entry.moment)
+		peak.count = int(entry.count)
+		peaks.append(peak)
+		if peak.moment not in [&"ring", &"wall"]:
+			errors.append("peaks: there is no moment called %s" % entry.moment)
 	flocks = Flocks.new(data.get("flocks", []), kinds, luck_seed)
 	for entry: Dictionary in data.waves:
 		waves.append(_read_wave(entry))
@@ -90,15 +137,25 @@ func tick(horde: Horde, hero: Vector2, hero_direction: Vector2) -> void:
 	var wave := now()
 	horde.speed_part = speed_part()
 	for number: int in bosses.size():
-		if not bosses[number].is_called and seconds >= bosses[number].at:
+		if not bosses[number].is_called and seconds >= bosses[number].at \
+				and not (horde.has_kind(bosses[number].kind) and not is_last_boss(bosses[number].kind)):  # one at a time
 			call_boss(number)
 	var calm := _calm(horde)
 	if calm == 1.0:
 		flocks.tick(horde, hero, self)
-	if calm == 1.0 and _carrier >= 0 and seconds >= _next_carrier:  # also when the field is full
+		_watch_north(horde, hero, hero_direction)
+	_look_for_peak(horde, hero, calm == 1.0)
+	_send_walls(horde, hero)
+	diggers.tick(horde)
+	if calm == 1.0:
+		calm = flow()
+	if is_quiet:
+		diggers.clear()
+		_walls.clear()
+	if is_usual(horde) and _carrier >= 0 and seconds >= _next_carrier:  # also when the field is full
 		_next_carrier = seconds + _carrier_every
 		horde.add(_carrier, roundi(_kinds[_carrier].health * health_part()), hero, hero_direction)
-	var hurry := CATCH_UP if horde.count - horde.standing < wave.crowd * calm else 1.0
+	var hurry := CATCH_UP if horde.count - horde.standing < minf(wave.crowd * calm, ceiling) else 1.0
 	_due += wave.per_second * hurry * calm * Horde.TICK
 	while _due >= 1.0:
 		_due -= 1.0
@@ -111,6 +168,91 @@ func tick(horde: Horde, hero: Vector2, hero_direction: Vector2) -> void:
 			waiting -= 1
 			health *= 2.0
 		horde.add(kind, roundi(health), hero, hero_direction)
+
+
+## How many come now, next to what is usual this minute: more in a peak, few in the rest after it.
+func flow() -> float:
+	for peak: Peak in peaks:
+		var since := seconds - peak.at
+		if since >= 0.0 and since < peak.seconds:
+			return peak.more
+		if since >= peak.seconds and since < peak.seconds + _rest_seconds:
+			return _rest_part
+	return 1.0
+
+
+func _look_for_peak(horde: Horde, hero: Vector2, may_begin: bool) -> void:
+	for peak: Peak in peaks:
+		if peak.is_past or seconds < peak.at:
+			continue
+		peak.is_past = true
+		if may_begin and seconds < peak.at + peak.seconds:
+			begin_moment(peak.moment, peak.count, horde, hero)
+	if _peaks_again > 0.0 and not peaks.is_empty() and seconds >= peaks[-1].at + _peaks_again:
+		var next := Peak.new()
+		next.at = peaks[-1].at + _peaks_again
+		next.seconds = peaks[-1].seconds
+		next.more = peaks[-1].more
+		next.moment = &"wall" if peaks[-1].moment == &"ring" else &"ring"
+		next.count = peaks[-1].count
+		peaks.append(next)
+
+
+func begin_moment(moment: StringName, wanted: int, horde: Horde, hero: Vector2) -> void:
+	if moment == &"ring":
+		var gap := _luck.randf() * TAU
+		for number: int in wanted:
+			var angle := gap + RING_GAP / 2.0 + (TAU - RING_GAP) * number / maxi(1, wanted - 1)
+			_dig(horde, hero + Vector2.from_angle(angle) * RING, _simplest())
+		ring_came.emit()
+		return
+	var way: Vector2 = [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT][_luck.randi() % 4]
+	_walls.append({"way": way, "count": wanted, "seconds": WARNING})
+	wall_comes.emit(way)
+
+
+## Two rows of them, side by side.
+func _send_walls(horde: Horde, hero: Vector2) -> void:
+	for wall: Dictionary in _walls:
+		wall.seconds -= Horde.TICK
+		if wall.seconds > 0.0:
+			continue
+		var way: Vector2 = wall.way
+		var is_north := way == Vector2.UP
+		var away := WALL_AHEAD if is_north else horde.out_of_sight(way) + 0.5
+		var in_row := ceili(wall.count / 2.0)
+		for number: int in int(wall.count):
+			var row := number / in_row
+			var beside := (number % in_row - (in_row - 1) / 2.0 + row * 0.5) * WALL_APART
+			var place := hero + way * (away + row * WALL_APART) + way.orthogonal() * beside
+			if is_north:
+				_dig(horde, place, _simplest())
+			elif horde.has_room(place) and horde.count - horde.standing < ceiling:
+				horde.add_at(_simplest(), roundi(health_of(_simplest())), place, Vector2.ZERO)
+	_walls = _walls.filter(func(wall: Dictionary) -> bool: return wall.seconds > 0.0)
+
+
+func _watch_north(horde: Horde, hero: Vector2, hero_direction: Vector2) -> void:
+	if hero_direction.y > NORTH:
+		_north = maxf(0.0, _north - Horde.TICK)
+		return
+	_north += Horde.TICK
+	if _north < NORTH_AFTER:
+		return
+	_north -= NORTH_AGAIN
+	var middle := hero + hero_direction.normalized() * NORTH_AHEAD
+	for number: int in clampi(3 + floori(seconds / 80.0), 3, 11):
+		_dig(horde, middle + Vector2(_luck.randf_range(-NORTH_WIDE, NORTH_WIDE), _luck.randf_range(-1.5, 1.5)), _pick(now().enemies))
+
+
+func _dig(horde: Horde, place: Vector2, kind: int) -> void:
+	if horde.has_room(place) and horde.count - horde.standing + diggers.waiting() < ceiling:
+		diggers.dig(place, kind, roundi(health_of(kind)))
+
+
+## The first in the list: everyone in a ring or a wall is the same.
+func _simplest() -> int:
+	return 0
 
 
 ## Whether the night goes on as usual: no boss, and not the quiet before the last one.
@@ -144,8 +286,16 @@ func send_boss(kind: int, horde: Horde, hero: Vector2) -> int:
 
 
 func send_boss_to(kind: int, horde: Horde, place: Vector2) -> int:
-	var health := roundi(health_of(kind))
+	var health := roundi(_boss_health(kind))
 	horde.add_at(kind, health, place, Vector2.ZERO)
+	return health
+
+
+func _boss_health(kind: int) -> float:
+	var health := health_of(kind)
+	for boss: BossTime in bosses:
+		if boss.kind == kind and boss.is_called and boss.health > 0.0:
+			health = _kinds[kind].health * boss.health
 	return health
 
 
@@ -167,7 +317,7 @@ func speed_part() -> float:
 
 ## Times what a hit takes from the hero.
 func damage_part() -> float:
-	return _gentle(&"damage")
+	return now().damage * _gentle(&"damage")
 
 
 ## 1 on every night but the first. That one begins with its own part and gets back to normal bit by bit.
@@ -214,6 +364,7 @@ func _read_wave(entry: Dictionary) -> Wave:
 	wave.per_second = entry.per_second
 	wave.health = entry.health
 	wave.speed = entry.get("speed", 1.0)
+	wave.damage = entry.get("damage", 1.0)
 	wave.enemies.resize(_kinds.size())
 	var known: Array = _kinds.map(func(kind: EnemyKind) -> String: return kind.id)
 	for id: String in entry.enemies:

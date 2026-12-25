@@ -102,7 +102,7 @@ func _add_front(card: Build.Card) -> void:
 		var level_line := HBoxContainer.new()
 		level_line.add_theme_constant_override("separation", 10)
 		level_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		level_line.add_child(_make_short_line(level_text + (" · complete!" if card.is_last else ""), TEXT_SIZE, GOLD))
+		level_line.add_child(_make_short_line(level_text + (" · complete!" if card.is_last else " · can evolve" if card.can_evolve else ""), TEXT_SIZE, GOLD))
 		if card.evolves != &"" and card.level == 1:
 			level_line.add_child(_make_short_line(" Evolves:", SMALL_SIZE, Color("ffb35c")))
 			if card.is_recipe_known:

@@ -26,6 +26,7 @@ var _hops: Array[bool] = []
 var _flies: Array[bool] = []
 var _shakes: Array[bool] = []
 var _sinks := PackedInt32Array()  # per kind: how many pixels can go into the floor
+var _heights := PackedInt32Array()  # per kind, in pixels
 var _floats: Array[bool] = []
 var _hovers: Array[bool] = []
 var _ready: Array[Color] = []  # per kind: its picture just before a dive
@@ -53,6 +54,7 @@ func _init(horde: Horde, kinds: Array[EnemyKind], room: int) -> void:
 		_stomps.append(kind.stomp)
 		_shakes.append(kind.shakes)
 		_sinks.append((textures[kind.pictures[0]] as Texture2D).get_height() - 1 if kind.is_boss and kind.floats else 0)
+		_heights.append((textures[kind.pictures[0]] as Texture2D).get_height())
 		_has_hurt.append(kind.hurt_picture != &"")
 		var hurt := Color() if kind.hurt_picture == &"" else _sheet.shader_place(kind.hurt_picture)
 		hurt.a += SpriteSheet.FLASH
@@ -96,6 +98,7 @@ func show_horde(between: float) -> void:
 	var phases := _horde.phase
 	var flashes := _horde.flash
 	var moods := _horde.mood
+	var rising := _horde.rising
 	var at := 0
 	_since_hurt += get_process_delta_time() if is_inside_tree() else 0.0
 	for i: int in _horde.count:
@@ -132,6 +135,9 @@ func show_horde(between: float) -> void:
 			shake = PIXEL if flashes[i] > Horde.FLASH_SECONDS / 2.0 else -PIXEL
 		if _sinks[kind] > 0 and boss_sunk > 0.0:  # only its upper part is left
 			place.a -= int(boss_sunk * _sinks[kind])
+		elif rising[i] > 0.0:  # only its head so far
+			height = 0.0
+			place.a -= mini(int(rising[i] / Diggers.RISING * _heights[kind]), _heights[kind] - 2)
 		_numbers[at + 3] = old_x[i] + (x[i] - old_x[i]) * between + shake
 		_numbers[at + 7] = height
 		_numbers[at + 11] = old_z[i] + (z[i] - old_z[i]) * between

@@ -25,7 +25,7 @@ func test_it_comes_once_at_its_own_time_and_others_stay_away() -> void:
 	check(waves.errors.is_empty(), "the file is right")
 	var calls: Array[int] = [0]
 	waves.boss_due.connect(func(_kind: int) -> void: calls[0] += 1)
-	waves.seconds = 479.0
+	waves.seconds = 239.0
 	waves.tick(horde, HERO, Vector2.ZERO)
 	check_equal(calls[0], 0, "not too early")
 	for tick: int in 60:

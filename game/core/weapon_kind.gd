@@ -3,6 +3,7 @@ extends RefCounted
 ## One weapon's numbers, read from data/weapons.json.
 
 const FILE := "res://data/weapons.json"
+const EVOLVES_AT := 6  # the level from which a weapon can evolve or fuse; it can still go higher
 
 var id: StringName
 var name: String
@@ -75,7 +76,7 @@ static func find(kinds: Array[WeaponKind], wanted: StringName) -> WeaponKind:
 	return null
 
 
-## An evolution or a fusion: it never comes as a card and has only one level.
+## An evolution or a fusion: a new one never comes as a card, but its next levels do.
 func is_special() -> bool:
 	return evolves_from != &"" or not fuses.is_empty()
 

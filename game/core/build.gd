@@ -9,12 +9,14 @@ const CHARM_FILE := "res://data/charms.json"
 const CARDS := 3
 const WEAPON_SLOTS := 4
 const CHARM_SLOTS := 4
-const MOST_CHARM_LEVEL := 3
+const MOST_CHARM_LEVEL := 5
 ## Cloves needed for the next level: a few at first, then more and more, because the horde grows too.
 ## A robot player that walks round and picks at random gets a level about every 25 seconds with these.
 const FIRST_LEVEL := 6.0
 const MORE_PER_LEVEL := 3.0
 const EVER_MORE := 0.5
+const LATE_FROM := 15  # from this level on the late horde would give a level every few seconds, so they need more
+const LATE_MORE := 16.0
 const LEAST_BOOST := 0.3  # however bad the deals
 const START_WEAPON := &"garlic_cloud"
 
@@ -24,6 +26,7 @@ class Card:
 	var text: String
 	var level: int  ## the level it would get; 0 for the extra card, which has none
 	var is_last: bool  ## complete with this one
+	var can_evolve: bool = false  ## with this one the weapon is strong enough for it
 	var is_evolution: bool = false
 	var evolves: StringName = &""  ## for charms: the carried weapon that needs it to evolve
 	var is_recipe_known: bool = false  ## whether you have made that evolution before
@@ -74,7 +77,7 @@ func gather(worth: float) -> int:
 
 func needed() -> float:
 	var before := level - 1
-	return FIRST_LEVEL + MORE_PER_LEVEL * before + EVER_MORE * before * before
+	return FIRST_LEVEL + MORE_PER_LEVEL * before + EVER_MORE * before * before + LATE_MORE * maxi(0, level - LATE_FROM)
 
 
 func level_of(id: StringName) -> int:
@@ -213,11 +216,11 @@ func next_weapon_levels() -> Array[Card]:
 		return card.level > 1 and _weapons.any(func(one: WeaponKind) -> bool: return one.id == card.id))
 
 
-## The weapons that will evolve in the next chests: complete, and with their charm.
+## The weapons that will evolve in the next chests: strong enough, and with their charm.
 func ready_to_evolve() -> Array[StringName]:
 	var ready: Array[StringName] = []
 	for one: WeaponKind in _weapons:
-		if one.evolves_from != &"" and level_of(one.needs) > 0 and _is_complete(one.evolves_from):
+		if one.evolves_from != &"" and level_of(one.needs) > 0 and _is_strong(one.evolves_from):
 			ready.append(one.evolves_from)
 	return ready
 
@@ -229,18 +232,19 @@ func evolve(kept: Array[StringName] = []) -> Card:
 	if ready.is_empty():
 		return null
 	var evolution := evolution_of(ready[0])
+	var more := _levels_above(evolution.evolves_from)
 	_levels.erase(evolution.evolves_from)
-	_levels[evolution.id] = 1
+	_levels[evolution.id] = 1 + more
 	var card := _card({"id": evolution.id, "name": evolution.name, "text": evolution.text}, 1, true)
 	card.is_evolution = true
 	return card
 
 
-## The fusions whose two weapons are both complete. Evolved weapons can't fuse: it's one or the other.
+## The fusions whose two weapons are both strong enough. Evolved weapons can't fuse: it's one or the other.
 func ready_to_fuse() -> Array[WeaponKind]:
 	var ready: Array[WeaponKind] = []
 	for one: WeaponKind in fusions():
-		if one.fuses.all(_is_complete):
+		if one.fuses.all(_is_strong):
 			ready.append(weapon(one.id))
 	return ready
 
@@ -251,9 +255,11 @@ func fusions() -> Array[WeaponKind]:
 
 ## Two weapons become one, which frees a slot.
 func fuse(id: StringName) -> void:
+	var more := 0
 	for part: StringName in weapon(id).fuses:
+		more = maxi(more, _levels_above(part))
 		_levels.erase(part)
-	_levels[id] = 1
+	_levels[id] = 1 + more
 
 
 func evolution_of(id: StringName) -> WeaponKind:
@@ -268,11 +274,18 @@ func is_special(id: StringName) -> bool:
 	return _weapons.any(func(one: WeaponKind) -> bool: return one.id == id and one.is_special())
 
 
-func _is_complete(id: StringName) -> bool:
-	for one: WeaponKind in _weapons:
-		if one.id == id:
-			return level_of(id) == one.most_levels()
-	return false
+## Whether this weapon can't get any better.
+func is_complete(id: StringName) -> bool:
+	return _weapons.any(func(one: WeaponKind) -> bool: return one.id == id and level_of(id) == one.most_levels())
+
+
+func _is_strong(id: StringName) -> bool:
+	return level_of(id) >= WeaponKind.EVOLVES_AT
+
+
+## The levels a weapon got after it could evolve are not lost when it does.
+func _levels_above(id: StringName) -> int:
+	return maxi(0, level_of(id) - WeaponKind.EVOLVES_AT)
 
 
 ## Evolutions only come out of chests and fusions from the Anvil. A weapon that was used up doesn't come back.
@@ -286,9 +299,11 @@ func _possible() -> Array[Card]:
 	var armed := weapons().size()
 	for one: WeaponKind in _weapons:
 		var next := level_of(one.id) + 1
-		if comes_as_card(one) and next <= one.most_levels() and (next > 1 or (armed < WEAPON_SLOTS and one.id not in locked)):
+		if next <= one.most_levels() and (next > 1 or (comes_as_card(one) and armed < WEAPON_SLOTS and one.id not in locked)):
 			var text: String = one.text if next == 1 else one.levels[next - 2].text
-			cards.append(_card({"id": one.id, "name": one.name, "text": text}, next, next == one.most_levels()))
+			var card := _card({"id": one.id, "name": one.name, "text": text}, next, next == one.most_levels())
+			card.can_evolve = next == WeaponKind.EVOLVES_AT and not one.is_special()
+			cards.append(card)
 	var owned := _charms.filter(func(charm: Dictionary) -> bool: return level_of(charm.id) > 0).size()
 	for charm: Dictionary in _charms:
 		var next := level_of(charm.id) + 1

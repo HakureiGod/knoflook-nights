@@ -161,6 +161,7 @@ var _pointers := Pointers.new(_camera)
 var _boss: Boss  # null while there is none
 var _anger: float = 0.0  # how red the Nightmare is; follows its health smoothly
 var _boss_due: int = -1  # its kind; its show begins as soon as nothing else is going on
+var _since_dug: float = 1.0  # seconds since the sound of moving soil
 var _sunrise: Sunrise  # null while no light sweeps over the field
 var _sun_view := SunView.new(_camera)
 var _is_dawn: bool = false  # the red light has burnt everyone, for the last fight
@@ -172,6 +173,7 @@ var _boss_show := BossShow.new(_sounds)
 var _boss_fall: BossFall
 var _lantern_view: LanternView
 var _boss_bar := BossBar.new()
+var _soil_view := SoilView.new()
 var _root_view := RootView.new(_camera)
 var _soul_view := SoulView.new()
 var _grove: Grove
@@ -694,6 +696,7 @@ func _build_world() -> void:
 	world.add_child(_bomb_ring)
 	_bomb_ring.warm_up(_hero.foot())
 	world.add_child(_root_view)
+	world.add_child(_soil_view)
 	world.add_child(_soul_view)
 	world.add_child(_hunt_view)
 	world.add_child(_anvil)
@@ -753,10 +756,11 @@ func _build_world() -> void:
 
 func _fit(pixels: Vector2i) -> void:
 	_camera.fit(pixels)
-	_horde.set_view(_camera.half_width(), _camera.widening(), _camera.sight_below())
+	_horde.set_view(_camera.half_width(), _camera.widening(), _camera.sight_below(), _camera.sight_above())
 
 
 func _move_horde(delta: float) -> void:
+	_since_dug += delta
 	var started := Time.get_ticks_usec()
 	_tick_time = minf(_tick_time + delta, Horde.TICK * MOST_TICKS * _pace())
 	while _tick_time >= Horde.TICK:
@@ -811,6 +815,7 @@ func _move_horde(delta: float) -> void:
 	_shine_fire()
 	_flock_warning.follow(_hero.foot())
 	_root_view.show_roots()
+	_soil_view.show_soil(_waves.diggers if _waves != null and not _is_inside else null)
 	_show_gravekeeper(delta)
 	_hunt_view.show_souls(_hunt.souls, _tick_time / Horde.TICK)
 	_point()
@@ -1089,7 +1094,7 @@ func _make_nightmare(kind: int) -> Nightmare:
 	return nightmare
 
 
-## It falls apart, pushes everyone away, and leaves a good chest and the Anvil.
+## It falls apart, pushes everyone away, and leaves a good chest, a magnet and the Anvil.
 func _end_boss(place: Vector2) -> void:
 	if _boss is Nightmare:
 		_bursts.crumble(place, _boss.kind, Nightmare.FOG_BELOW)
@@ -1101,6 +1106,7 @@ func _end_boss(place: Vector2) -> void:
 	_health.keep_safe(1.5)
 	_sounds.play(&"boss_falls")
 	_sounds.buzz(200)
+	_finds.drop(Finds.MAGNET, _map.nearest_walkable(place + Vector2(0.0, 1.6)))
 	var is_last := _boss is Nightmare
 	_shake.start(5.0 if is_last else 4.0, FALLS_APART if is_last else 0.6)
 	if _is_inside:
@@ -1666,7 +1672,7 @@ func _set_up_horde_buttons() -> void:
 
 
 ## In a dungeon: straight to its mini-boss. Outside it calls the new enemies in turn: the boss, a flock that flies over, one that stays, a ghoul, a slime king,
-## and a small Treant, awake and asleep.
+## a small Treant, awake and asleep, a ring and a wall.
 func _call_foe() -> void:
 	if _waves == null:
 		return
@@ -1675,8 +1681,10 @@ func _call_foe() -> void:
 			_horde.clear()
 			_dungeon.fight.skip_to_boss()
 		return
-	var turn := _foes_called % 7
-	if turn == 0:
+	var turn := _foes_called % 9
+	if turn > 6:
+		_waves.begin_moment(&"ring" if turn == 7 else &"wall", 16, _horde, _hero.place)
+	elif turn == 0:
 		if _boss == null:
 			_waves.call_boss(0)
 	elif turn < 3:
@@ -1724,7 +1732,7 @@ func _give_weapon() -> void:
 		if kind.evolves_from == &"" or build.level_of(kind.id) > 0 or kind.evolves_from in build.ready_to_evolve() \
 				or not build.comes_as_card(WeaponKind.find(kinds, kind.evolves_from)):
 			continue
-		while build.level_of(kind.evolves_from) < build.weapon(kind.evolves_from).most_levels():
+		while build.level_of(kind.evolves_from) < WeaponKind.EVOLVES_AT:
 			build.choose(kind.evolves_from)
 		if build.level_of(kind.needs) == 0:
 			build.choose(kind.needs)
@@ -1748,6 +1756,17 @@ func _send_waves() -> void:
 	_waves.flocks.coming.connect(func(way: Vector2) -> void:
 		_flock_warning.warn(way)
 		_sounds.play(&"squeak", randf_range(0.95, 1.05)))
+	_waves.ring_came.connect(func() -> void:
+		_sounds.play(&"rumble", 0.8)
+		_sounds.buzz(60)
+		_shake.start(1.5, 0.5))
+	_waves.wall_comes.connect(func(way: Vector2) -> void:
+		_flock_warning.warn(way)
+		_sounds.play(&"rumble", 1.2))
+	_waves.diggers.dug.connect(func(place: Vector2) -> void:
+		if place.y < _hero.place.y and _since_dug > 0.4:  # one sound for a whole group
+			_since_dug = 0.0
+			_sounds.play(&"rumble", 1.5))
 
 
 func _start_over() -> void:

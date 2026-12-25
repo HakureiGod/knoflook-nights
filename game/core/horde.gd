@@ -19,7 +19,7 @@ const GROUND_PART := 0.35  # the part of a hop spent on the ground
 const PARKED: Array[StringName] = [&"count", &"standing", &"x", &"z", &"old_x", &"old_z", &"kind", &"phase", &"health",
 	&"flash", &"aim_x", &"aim_z", &"mood", &"timer", &"bored_again", &"burnt_again", &"bitten_again", &"swooped_again", &"_hurt_again",
 	&"_burns_until", &"_burns_next", &"_burns_for",
-	&"_push_x", &"_push_z"]
+	&"_push_x", &"_push_z", &"rising"]
 
 const HERO_RADIUS := 0.45
 const TOUCH := 0.2  # metres; enemies stop just short of the hero
@@ -51,6 +51,7 @@ var aim_x := PackedFloat32Array()  ## where those that fly are heading
 var aim_z := PackedFloat32Array()
 var mood := PackedInt32Array()  ## what a diving bat is doing: see Flight
 var timer := PackedFloat32Array()  ## seconds until it does something else
+var rising := PackedFloat32Array()  ## seconds until it is all the way out of the ground; until then it does nothing
 ## The ticks from which these can hurt it again; each has its own list, so they don't get in each other's way.
 var bored_again := PackedInt32Array()  ## for things that circle
 var burnt_again := PackedInt32Array()  ## for fire
@@ -95,11 +96,12 @@ func _init(kinds: Array[EnemyKind], map: GroundMap, luck_seed: int) -> void:
 
 
 ## What the camera can see, in metres: half the width at the hero, how much of that is added per metre
-## further away, and how far below the hero the ground is in sight.
-func set_view(half_view: float, view_widens: float, sight_below: float) -> void:
+## further away, and how far below and above the hero the ground is in sight.
+func set_view(half_view: float, view_widens: float, sight_below: float, sight_above: float = Sight.SPAWN_ABOVE) -> void:
 	_sight.half_view = half_view
 	_sight.view_widens = view_widens
 	_sight.spawn_below = sight_below + Sight.TALLEST
+	_sight.far_above = sight_above
 
 
 ## A test crowd of exactly this many. The dead are replaced, so it keeps its size.
@@ -154,7 +156,7 @@ func add(new_kind: int, new_health: int, hero: Vector2, hero_direction: Vector2)
 
 
 func _make_room(room: int) -> void:
-	for list: PackedFloat32Array in [x, z, old_x, old_z, phase, flash, aim_x, aim_z, timer, _push_x, _push_z]:
+	for list: PackedFloat32Array in [x, z, old_x, old_z, phase, flash, aim_x, aim_z, timer, _push_x, _push_z, rising]:
 		list.resize(room)
 	for list: PackedInt32Array in [kind, health, mood, _hurt_again, bored_again, burnt_again, bitten_again, swooped_again,
 			_burns_until, _burns_next, _burns_for, _next, _square]:
@@ -179,6 +181,11 @@ func turn_into(i: int, new_kind: int, new_health: int) -> void:
 	kind[i] = new_kind
 	health[i] = new_health
 	phase[i] = 0.0
+
+
+## Whether someone who walks can stand here.
+func has_room(place: Vector2) -> bool:
+	return not _wet_at(place.x, place.y)
 
 
 ## How far from the hero the ground is just out of sight, in this direction.
@@ -237,7 +244,7 @@ func take_away(i: int) -> void:
 func _remove(i: int) -> void:
 	count -= 1
 	standing -= int(_kinds[kind[i]].stands())
-	for list: PackedFloat32Array in [x, z, old_x, old_z, phase, flash, aim_x, aim_z, timer, _push_x, _push_z]:
+	for list: PackedFloat32Array in [x, z, old_x, old_z, phase, flash, aim_x, aim_z, timer, _push_x, _push_z, rising]:
 		list[i] = list[count]
 	for list: PackedInt32Array in [kind, health, mood, _hurt_again, bored_again, burnt_again, bitten_again, swooped_again,
 			_burns_until, _burns_next, _burns_for]:
@@ -394,7 +401,7 @@ func touch_damage(hero: Vector2) -> int:
 	for i: int in count:
 		var away_x := x[i] - hero.x
 		var away_z := z[i] - hero.y
-		if absf(away_x) > furthest or absf(away_z) > furthest:
+		if absf(away_x) > furthest or absf(away_z) > furthest or rising[i] > 0.0:
 			continue
 		var my_kind := _kinds[kind[i]]
 		var near := HERO_RADIUS + my_kind.radius + TOUCH
@@ -428,6 +435,7 @@ func _begin(i: int, new_kind: int, new_health: int, hero: Vector2, hero_directio
 	_push_z[i] = 0.0
 	mood[i] = Flight.CIRCLE
 	timer[i] = _luck.randf_range(1.0, 3.0)
+	rising[i] = 0.0
 	_appear(i, hero, hero_direction)
 
 
@@ -510,7 +518,12 @@ func _move(hero: Vector2, hero_direction: Vector2) -> void:
 		if my_kind.is_boss:
 			_move_boss(i, my_kind, Vector2(to_x, to_z))
 			continue
-		if not is_indoors and _sight.is_left_behind(to_x, to_z):
+		if rising[i] > 0.0:
+			rising[i] -= TICK
+			_push_x[i] = 0.0
+			_push_z[i] = 0.0
+			continue
+		if not is_indoors and _sight.is_left_behind(to_x, to_z, _sight.far_above):
 			_appear(i, hero, hero_direction)
 			continue
 		var now := phase[i] + TICK / my_kind.step_seconds

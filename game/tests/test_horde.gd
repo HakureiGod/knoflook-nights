@@ -25,7 +25,7 @@ func test_enemies_appear_out_of_sight() -> void:
 		camera.fit(pixels)
 		camera.follow(Vector3(HERO.x, 0.0, HERO.y))
 		var horde := _horde()
-		horde.set_view(camera.half_width(), camera.widening(), camera.sight_below())
+		horde.set_view(camera.half_width(), camera.widening(), camera.sight_below(), camera.sight_above())
 		horde.set_count(300, HERO)
 		check_equal(horde.count, 300, "all there")
 		var seen := 0

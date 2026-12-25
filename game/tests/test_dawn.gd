@@ -22,7 +22,7 @@ func _fight(horde: Horde, health: int = 1000) -> Nightmare:
 func test_the_sky_is_the_clock() -> void:
 	var dusk := NightLight.sky(0.0)
 	var night := NightLight.sky(500.0)
-	var dawn := NightLight.sky(900.0)
+	var dawn := NightLight.sky(720.0)
 	check(dusk.r > dusk.b and dusk.a < night.a, "warm at first")
 	check(night.b > night.r, "then blue")
 	check(dawn.r > dawn.b * 2.0, "red at the end")
@@ -32,12 +32,13 @@ func test_the_nightmare_comes_at_dawn_and_nobody_else() -> void:
 	var waves := Waves.from_file("res://data/waves/greenwood.json", _kinds)
 	var called: Array[int] = []
 	waves.boss_due.connect(func(kind: int) -> void: called.append(kind))
-	waves.bosses[0].is_called = true
-	waves.seconds = 899.9
+	for boss: Waves.BossTime in waves.bosses.slice(0, -1):
+		boss.is_called = true
+	waves.seconds = 719.9
 	var horde := _horde()
 	for tick: int in 10:
 		waves.tick(horde, HERO, Vector2.ZERO)
-	check(called.size() == 1 and waves.is_last_boss(called[0]), "at 15:00")
+	check(called.size() == 1 and waves.is_last_boss(called[0]), "at 12:00")
 	horde.clear()
 	waves.is_quiet = true
 	for tick: int in 300:

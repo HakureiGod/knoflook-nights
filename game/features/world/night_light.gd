@@ -10,8 +10,8 @@ const MORNING := Color8(255, 226, 190)
 const MORNING_LANTERN := 0.1
 const DUSK_AT_START := 0.45  # how dark it is when a night begins
 const DARK_FROM := 150.0  # seconds
-const RED_FROM := 810.0
-const RED_AT := 900.0
+const RED_FROM := 630.0
+const RED_AT := 720.0
 
 
 ## darkness: 0 by day, 1 at night.

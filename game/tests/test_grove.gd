@@ -30,23 +30,23 @@ func _count(horde: Horde, kind: int) -> int:
 	return horde.kind.slice(0, horde.count).count(kind)
 
 
-func test_from_minute_ten_and_never_more_than_two() -> void:
+func test_late_in_the_night_and_never_more_than_three() -> void:
 	var set_up := _set_up(0.5)
 	var horde: Horde = set_up[0]
 	var waves: Waves = set_up[1]
 	var grove: Grove = set_up[2]
-	waves.seconds = 590.0
+	waves.seconds = 490.0
 	var most := 0
 	var seen := 0
 	for tick: int in 30 * 100:
 		waves.seconds += Horde.TICK
 		grove.tick(horde, HERO, Vector2.RIGHT, waves)
 		var here := _count(horde, _awake) + _count(horde, _asleep)
-		if waves.seconds < 600.0:
-			check_equal(here, 0, "not before minute ten")
+		if waves.seconds < 500.0:
+			check_equal(here, 0, "not before its time")
 		most = maxi(most, here)
 		seen += int(here > 0)
-	check_equal(most, 2, "two at once")
+	check_equal(most, 3, "three at once")
 	check(seen > 2000, "they do come")
 
 
