@@ -1,6 +1,6 @@
 class_name TreasureShow
 extends TimedShow
-## Something you only find in a dungeon: it rises out of the dark with its name and what it does. A tap ends it.
+## Something unique you have found: it rises out of the dark with its name and what it does. A tap ends it.
 
 const RISE := 0.45  # seconds
 const NAME := 0.6
@@ -20,14 +20,17 @@ func _init(sounds: Sounds) -> void:
 	add_child(_lines)
 
 
-func begin(card: Build.Card) -> void:
-	_picture = load(FindView.ART + card.id + ".png")  # the whole thing, not the small icon
+## where: the line above its name. more: one below what it does.
+func begin(card: Build.Card, where: String = "Only found in dungeons", more: String = "") -> void:
+	_picture = FindView.picture_of(card.id)  # the whole thing, not the small icon
 	for old: Node in _lines.get_children():
 		_lines.remove_child(old)
 		old.queue_free()
-	_add_line("Only found in dungeons", 30, Color("c8d3e0"))
+	_add_line(where, 30, Color("c8d3e0"))
 	_add_line(card.name, 58, LevelCard.GOLD)
 	_add_line(card.text, 36, Color.WHITE)
+	if more != "":
+		_add_line(more, 32, Color("9acd5a"))
 	_cues.clear()
 	_add_cue(0.05, &"rumble", 1.3, 30)
 	_add_cue(RISE, &"evolve", 1.0, 80)

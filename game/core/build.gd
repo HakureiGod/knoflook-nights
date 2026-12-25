@@ -184,6 +184,17 @@ func take_treasure(id: StringName) -> Card:
 	return null
 
 
+## Takes up a weapon that was found, also when there is no slot left. Returns its card.
+func take_weapon(id: StringName) -> Card:
+	locked.erase(id)
+	for one: WeaponKind in _weapons:
+		if one.id == id:
+			if level_of(id) < one.most_levels():
+				choose(id)
+			return _card({"id": one.id, "name": one.name, "text": one.text}, level_of(id))
+	return null
+
+
 ## For a while, on top of everything else: 1 is double. Nothing takes it back.
 func lend(what: StringName = &"", part: float = 0.0) -> void:
 	_lent = what

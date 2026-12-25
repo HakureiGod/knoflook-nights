@@ -70,7 +70,7 @@ func _fill_recipe() -> void:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 26)
 	var weapon := WeaponKind.find(WeaponKind.load_all(), recipe.fuses[0] if is_fusion else recipe.evolves_from)
-	var is_known := is_found or weapon.unlocked_by == &"" or Goals.has_id(weapon.unlocked_by)
+	var is_known := is_found or weapon.is_unlocked()
 	row.add_child(_make_part(weapon.id, is_known))
 	var plus := LevelCard.make_line("+", 60, INK)
 	plus.add_theme_constant_override("outline_size", 0)
@@ -81,9 +81,11 @@ func _fill_recipe() -> void:
 	if is_known:
 		_add(_how(weapon.name, is_found), 28, FADED)
 		return
+	if weapon.found_in != &"":
+		_add("Its weapon lies hidden in %s" % Places.name_inside(weapon.found_in), 30, FADED)
 	for goal: Goals.Goal in Goals.all:
 		if goal.id == weapon.unlocked_by:
-			_add("Its weapon comes when you do this:", 28, FADED)
+			_add("or comes when you do this:", 28, FADED)
 			_add(goal.text, 32, RED)
 
 

@@ -18,8 +18,8 @@ const CAVE_ATTEMPTS := 16
 const GROUND_PART := 0.35  # the part of a hop spent on the ground
 
 const PARKED: Array[StringName] = [&"count", &"standing", &"x", &"z", &"old_x", &"old_z", &"kind", &"phase", &"health",
-	&"flash", &"aim_x", &"aim_z", &"mood", &"timer", &"bored_again", &"burnt_again", &"bitten_again", &"swooped_again", &"run_over_again", &"_hurt_again",
-	&"_burns_until", &"_burns_next", &"_burns_for",
+	&"flash", &"aim_x", &"aim_z", &"mood", &"timer", &"bored_again", &"burnt_again", &"bitten_again", &"swooped_again", &"run_over_again", &"_lit_again", &"_hurt_again",
+	&"_burns_until", &"_burns_next", &"_burns_for", &"_burns_by",
 	&"_push_x", &"_push_z", &"rising"]
 
 const HERO_RADIUS := 0.45
@@ -91,7 +91,9 @@ var _burns_until := PackedInt32Array()  # the tick until which it is on fire
 var _burns_next := PackedInt32Array()  # the tick of the next hurt
 var _burns_for := PackedInt32Array()  # the damage each time
 var _last_burning: int = 0  # the tick from which nobody burns
-var _burnt_by: StringName = &""
+var _burns_by := PackedInt32Array()  # whose fire it is: a number in _burners
+var _burners: Array[StringName] = []
+var _lit_again := PackedInt32Array()
 var _hero_direction := Vector2.ZERO
 var _flight: Flight
 var _way_finder: WayFinder
@@ -182,8 +184,8 @@ func add(new_kind: int, new_health: int, hero: Vector2, hero_direction: Vector2)
 func _make_room(room: int) -> void:
 	for list: PackedFloat32Array in [x, z, old_x, old_z, phase, flash, aim_x, aim_z, timer, _push_x, _push_z, rising]:
 		list.resize(room)
-	for list: PackedInt32Array in [kind, health, mood, _hurt_again, bored_again, burnt_again, bitten_again, swooped_again, run_over_again,
-			_burns_until, _burns_next, _burns_for, _next, _square]:
+	for list: PackedInt32Array in [kind, health, mood, _hurt_again, bored_again, burnt_again, bitten_again, swooped_again, run_over_again, _lit_again,
+			_burns_until, _burns_next, _burns_for, _burns_by, _next, _square]:
 		list.resize(room)
 
 
@@ -279,8 +281,8 @@ func _remove(i: int) -> void:
 	standing -= int(_kinds[kind[i]].stands())
 	for list: PackedFloat32Array in [x, z, old_x, old_z, phase, flash, aim_x, aim_z, timer, _push_x, _push_z, rising]:
 		list[i] = list[count]
-	for list: PackedInt32Array in [kind, health, mood, _hurt_again, bored_again, burnt_again, bitten_again, swooped_again, run_over_again,
-			_burns_until, _burns_next, _burns_for]:
+	for list: PackedInt32Array in [kind, health, mood, _hurt_again, bored_again, burnt_again, bitten_again, swooped_again, run_over_again, _lit_again,
+			_burns_until, _burns_next, _burns_for, _burns_by]:
 		list[i] = list[count]
 
 
@@ -371,18 +373,58 @@ func hurt_at(place: Vector2, weapon: WeaponKind, hero: Vector2) -> void:
 			hurt_one(i, hero, weapon)
 
 
-## Sets everyone round this place on fire, for weapon.burn_seconds. New fire takes the place of old.
+## Sets everyone round this place on fire.
 func ignite(place: Vector2, weapon: WeaponKind) -> void:
-	var until := _ticks + roundi(weapon.burn_seconds * TICKS_PER_SECOND)
 	for i: int in count:
 		if stands(i) or Vector2(x[i], z[i]).distance_to(place) >= weapon.splash + radius_of(i):
 			continue
-		if _ticks > _burns_until[i]:
-			_burns_next[i] = _ticks + BURN_AGAIN + _luck.randi_range(-4, 4)  # not all in step
-		_burns_until[i] = until
-		_burns_for[i] = maxi(1, roundi(weapon.damage * weapon.burn_part))
-	_last_burning = until
-	_burnt_by = weapon.id
+		_set_on_fire(i, weapon)
+
+
+## For weapon.burn_seconds. New fire takes the place of old, unless the old one is hotter: then that goes on for longer.
+func _set_on_fire(i: int, weapon: WeaponKind) -> void:
+	var damage := maxi(1, roundi(weapon.damage * weapon.burn_part))
+	var until := _ticks + roundi(weapon.burn_seconds * TICKS_PER_SECOND)
+	if _ticks > _burns_until[i]:
+		_burns_next[i] = _ticks + BURN_AGAIN + _luck.randi_range(-4, 4)  # not all in step
+	if _ticks > _burns_until[i] or damage >= _burns_for[i]:
+		if weapon.id not in _burners:
+			_burners.append(weapon.id)
+		_burns_for[i] = damage
+		_burns_by[i] = _burners.find(weapon.id)
+	_burns_until[i] = maxi(_burns_until[i], until)
+	_last_burning = maxi(_last_burning, until)
+
+
+## Hurts everyone in a beam of light, each again after weapon.seconds, and sets them on fire. To spread the work, every
+## enemy is looked at in one of two ticks. Call it every tick.
+func shine_on(light: Light, hero: Vector2, weapon: WeaponKind) -> void:
+	var again := roundi(weapon.seconds * TICKS_PER_SECOND)
+	var widest := light.reach + _widest
+	for i: int in range(count - 1, -1, -1):
+		if _ticks < _lit_again[i] or (i + _ticks) % 2 != 0:
+			continue
+		var away := Vector2(x[i] - hero.x, z[i] - hero.y)
+		if absf(away.x) > widest or absf(away.y) > widest:
+			continue
+		if light.touches(away, _kinds[kind[i]].radius, _kinds[kind[i]].is_boss):
+			_lit_again[i] = _ticks + again
+			if not stands(i):
+				_set_on_fire(i, weapon)
+			hurt_one(i, hero, weapon)
+
+
+## Hurts everyone this close to the hero at once, but not behind rock.
+func flash_round(light: Light, hero: Vector2, weapon: WeaponKind, reach: float) -> void:
+	for i: int in range(count - 1, -1, -1):
+		var away := Vector2(x[i] - hero.x, z[i] - hero.y)
+		var near := away.length() - _kinds[kind[i]].radius
+		if near < reach and (_kinds[kind[i]].is_boss or light.gets_to(away.angle(), near)):
+			hurt_one(i, hero, weapon)
+
+
+func map() -> GroundMap:
+	return _map
 
 
 func is_burning(i: int) -> bool:
@@ -399,7 +441,7 @@ func _burn(hero: Vector2) -> void:
 	for i: int in range(count - 1, -1, -1):  # backwards, because the dead leave the lists
 		if _burns_until[i] >= _ticks and _ticks >= _burns_next[i]:
 			_burns_next[i] = _ticks + BURN_AGAIN
-			wound(i, hero, _burns_for[i], _burnt_by, false)
+			wound(i, hero, _burns_for[i], _burners[_burns_by[i]], false)
 
 
 ## Hurts one enemy and pushes it away from the hero. When it dies, another takes its number.
@@ -503,6 +545,7 @@ func _begin(i: int, new_kind: int, new_health: int, hero: Vector2, hero_directio
 	bitten_again[i] = 0
 	swooped_again[i] = 0
 	run_over_again[i] = 0
+	_lit_again[i] = 0
 	_burns_until[i] = 0
 	_push_x[i] = 0.0
 	_push_z[i] = 0.0

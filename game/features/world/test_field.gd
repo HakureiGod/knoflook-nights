@@ -106,6 +106,7 @@ var _flock_warning := FlockWarning.new(_camera)
 var _chests := Chests.new()
 var _breakables: Breakables
 var _finds := Finds.new()
+var _hidden: Hidden  # null in the camp
 var _find_view := FindView.new()
 var _eat_show := EatShow.new()
 var _sparkles := HealingSparkles.new()
@@ -1323,10 +1324,14 @@ func _rewards_here() -> PackedVector2Array:
 	for chest: Chests.Chest in _chests.lying:
 		places.append(chest.place)
 	for find: Finds.Find in _finds.lying:
-		if find.kind == Finds.GRAVE_CANDLE:
+		if find.kind == Finds.GRAVE_CANDLE or (_is_hidden_weapon(find) and _hidden.is_felt(_hero.place)):
 			places.append(find.place)
 	return PackedVector2Array(Array(places).filter(func(place: Vector2) -> bool:
 		return place.distance_to(_hero.place) < DungeonRoom.FAR_AWAY.x / 2.0))
+
+
+func _is_hidden_weapon(find: Finds.Find) -> bool:
+	return _hidden != null and _hidden.weapon != null and find.kind == _hidden.weapon.id and find.place == _hidden.place
 
 
 func _gather(worth: int) -> void:
@@ -1482,6 +1487,8 @@ func _look_for_spots() -> void:
 	if not _is_inside and not _map.is_underground():  # no room for a building down there
 		_keep_dungeon_apart()
 		_dungeon.tick(_waves.seconds, _hero.place)
+	if _hidden != null and not _is_inside and _hidden.settle():
+		_finds.drop(_hidden.weapon.id, _hidden.place)
 	_dungeon.light_candles(_horde, _candle, _candle_health, _hero.place, _is_inside)
 	_spots.tick(_place_outside(), _health.left < _health.most and not _is_inside)
 
@@ -1590,6 +1597,10 @@ func _shine_fire() -> void:
 		nearest = _dungeon.door().distance_to(_hero.place)
 		light = Vector4(_dungeon.door().x, _dungeon.door().y, FIRE_REACH,
 			_spot_view.fire_strength(Spots.BURNS) * _dungeon.light_at_door())
+	for find: Finds.Find in _finds.lying:
+		if _is_hidden_weapon(find) and find.place.distance_to(_hero.place) < nearest:
+			nearest = find.place.distance_to(_hero.place)
+			light = Vector4(find.place.x, find.place.y, Hidden.LIGHT, _spot_view.fire_strength(Spots.BURNS))
 	var guest := _visitors.guest
 	if guest != null and guest.goal.distance_to(_hero.place) < nearest:
 		light = Vector4(guest.goal.x, guest.goal.y, FIRE_REACH, _spot_view.fire_strength(Spots.BURNS))
@@ -1683,7 +1694,10 @@ func _earn(gold: int) -> void:
 func _look_for_finds() -> void:
 	if _health.left <= 0 or not _is_free():  # one of them has a show
 		return
-	match _finds.tick(_hero.place, _health.left < _health.most):
+	var found := _finds.tick(_hero.place, _health.left < _health.most)
+	match found:
+		&"":
+			return
 		Finds.FOOD:
 			var before := _health.left
 			_health.heal(roundi(Finds.FOOD_HEALS * _level_up.build.boost(&"food")))
@@ -1703,6 +1717,18 @@ func _look_for_finds() -> void:
 		Finds.GRAVE_CANDLE:
 			_level_up.stand_still()
 			_treasure_show.begin(_level_up.build.take_treasure(Finds.GRAVE_CANDLE))
+		_:
+			_take_weapon(found)
+
+
+## A weapon that lay hidden: it fights along right away, and from now on it comes as a card. Not for a test night.
+func _take_weapon(id: StringName) -> void:
+	_level_up.stand_still()
+	var card := _level_up.build.take_weapon(id)
+	if not Goals.is_trial:
+		Memory.keep_weapon(id)
+	_use_build()
+	_treasure_show.begin(card, "Found in %s" % Places.name_inside(_place), "From now on it can be one of your cards")
 
 
 ## Walking over a chest opens it. During a level-up it waits.
@@ -1813,7 +1839,9 @@ func _set_up_horde_buttons() -> void:
 		if not _dungeon.look_for_place(_hero.place, Vector2(12.0, 20.0), 200):
 			_dungeon.look_for_place(_hero.place, Vector2(20.0, 40.0), 400))
 	_find_button.pressed.connect(func() -> void:
-		_finds.drop([Finds.FOOD, Finds.MAGNET, Finds.BOMB][_finds_tried % 3], _map.nearest_walkable(_hero.place + Vector2(2.5, 0.0)))
+		var hidden := Hidden.wanted(_place)
+		var weapon := hidden.id if hidden != null else Hidden.in_place(_place)[-1].id
+		_finds.drop([weapon, Finds.FOOD, Finds.MAGNET, Finds.BOMB][_finds_tried % 4], _map.nearest_walkable(_hero.place + Vector2(2.5, 0.0)))
 		_finds_tried += 1)
 	_sound_button.pressed.connect(func() -> void:
 		_sounds.is_on = not _sounds.is_on
@@ -2002,11 +2030,13 @@ func _start_over(in_parts: bool = false) -> void:
 	_use_visitors()
 	_finds = Finds.new(randi())
 	_find_view.use(_finds)
+	_hidden = null
 	_level_healed = 1
 	_map.begin(randi())  # every night another world
 	_use_spots()
 	_use_dungeon()
 	_use_carts()
+	_hidden = Hidden.new(_map, _place, randi())
 	_breakables = Breakables.new(_map, EnemyKind.load_all())
 	_hero.start_over()
 	_camp.build_up(_hero.place)
@@ -2057,11 +2087,11 @@ func _use_character() -> void:
 	_use_plant()
 
 
-## Some weapons only come as a card after a goal.
+## Some weapons only come as a card once you have found them, or after a goal.
 func _lock_weapons() -> void:
 	_level_up.build.locked.clear()
 	for kind: WeaponKind in WeaponKind.load_all():
-		if kind.unlocked_by != &"" and not Goals.has_id(kind.unlocked_by):
+		if not kind.is_unlocked():
 			_level_up.build.locked.append(kind.id)
 
 

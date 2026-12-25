@@ -25,6 +25,11 @@ static func find(id: StringName) -> Place:
 	return all[0]
 
 
+## Its name in the middle of a sentence.
+static func name_inside(id: StringName) -> String:
+	return find(id).name.replace("The ", "the ")
+
+
 ## The one before or after this one, or null at the end.
 static func beside(id: StringName, step: int) -> Place:
 	var number := all.find(find(id)) + step

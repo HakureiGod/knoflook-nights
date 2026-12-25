@@ -97,6 +97,29 @@ func is_rock(column: int, row: int) -> bool:
 	return is_inside(column, row) and ground_at(column, row) == ROCK
 
 
+## How many metres from here, going this way, the first rock begins, or most when there is none before that.
+func light_end(from: Vector2, way: Vector2, most: float) -> float:
+	var square := Vector2i(from.floor())
+	var step := Vector2i(1 if way.x > 0.0 else -1, 1 if way.y > 0.0 else -1)
+	var each := Vector2(INF if way.x == 0.0 else absf(1.0 / way.x), INF if way.y == 0.0 else absf(1.0 / way.y))
+	var next := Vector2(
+		INF if way.x == 0.0 else (square.x + maxi(step.x, 0) - from.x) / way.x,
+		INF if way.y == 0.0 else (square.y + maxi(step.y, 0) - from.y) / way.y)
+	while true:
+		var gone := minf(next.x, next.y)
+		if gone >= most:
+			break
+		if next.x < next.y:
+			square.x += step.x
+			next.x += each.x
+		else:
+			square.y += step.y
+			next.y += each.y
+		if is_rock(square.x, square.y):
+			return gone
+	return most
+
+
 ## Whether this place lies inside a mountain.
 func is_underground() -> bool:
 	return false

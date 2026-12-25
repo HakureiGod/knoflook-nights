@@ -21,7 +21,7 @@ func _end() -> void:
 
 func test_every_recipe_has_a_page() -> void:
 	_begin()
-	check_equal(Recipes.all.size(), 6, "five evolutions and a fusion")
+	check_equal(Recipes.all.size(), 7, "six evolutions and a fusion")
 	for recipe: WeaponKind in Recipes.all:
 		check(recipe.riddle != "", "%s has a riddle" % recipe.id)
 		check(ResourceLoader.exists(LevelCard.ICONS + recipe.id + ".png"), "%s has a picture" % recipe.id)
@@ -77,7 +77,7 @@ func test_the_book_turns_its_pages() -> void:
 	tree.root.add_child(book)
 	Recipes.find(&"dragon_skillet")
 	book.begin()
-	check(book._pages.size() == 7 and book._pages[0].visible, "the cover first")
+	check(book._pages.size() == 8 and book._pages[0].visible, "the cover first")
 	check_equal(Memory.read_recipes, 1, "you have seen it")
 	book._turn.custom_step(5.0)
 	check_equal(book._pages[roundi(book._at)].recipe.id, &"dragon_skillet", "then the new one")
@@ -97,17 +97,17 @@ func test_the_book_turns_its_pages() -> void:
 	book._show_at(here)
 	check(not book._fold.visible and book._pages[here].get_parent() == book._book, "and lies in the book again")
 	check_equal(book._book.get_child(book._book.get_child_count() - 1), book._pages[0], "in the same order")
-	book._turn_to(6)
+	book._turn_to(7)
 	book._turn.custom_step(5.0)
 	book._held_at = book._at
 	book._held_from = book.size.x - 5.0
 	book._let_go(book.size.x - 5.0)
 	book._turn.custom_step(5.0)
-	check_equal(roundi(book._at), 6, "after the last page there is nothing")
+	check_equal(roundi(book._at), 7, "after the last page there is nothing")
 	book.close()
 	book.begin()
 	book._turn.custom_step(5.0)
-	check_equal(roundi(book._at), 6, "it opens where you left it")
+	check_equal(roundi(book._at), 7, "it opens where you left it")
 	book._sounds.free()
 	book.free()
 	_end()

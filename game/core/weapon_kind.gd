@@ -29,8 +29,11 @@ var spit_part: float = 1.0  ## times the damage of the cloud
 var fuses: Array[StringName] = []  ## the two weapons it was, for a fusion
 var evolves_from: StringName = &""  ## the weapon it was, for an evolution
 var needs: StringName = &""  ## the charm that takes
+var turn_seconds: float = 0.0  ## for a beam: once all round
+var flash_part: float = 0.0  ## for a beam: after every turn it hurts everyone within splash, times the damage
 var riddle: String = ""  ## for a recipe you haven't found: a hint about what is missing
 var unlocked_by: StringName = &""  ## the goal that lets it come as a card; &"" is from the start
+var found_in: StringName = &""  ## the place where it lies hidden until you find it
 var levels: Array = []  ## what level 2, 3 and so on add, each with a text for its card
 
 
@@ -63,6 +66,9 @@ static func load_all() -> Array[WeaponKind]:
 		weapon.evolves_from = StringName(entry.get("from", ""))
 		weapon.needs = StringName(entry.get("needs", ""))
 		weapon.unlocked_by = StringName(entry.get("unlocked_by", ""))
+		weapon.found_in = StringName(entry.get("found_in", ""))
+		weapon.turn_seconds = entry.get("turn_seconds", 0.0)
+		weapon.flash_part = entry.get("flash_part", 0.0)
 		weapon.riddle = entry.get("riddle", "")
 		weapon.levels = entry.get("levels", [])
 		weapons.append(weapon)
@@ -79,6 +85,13 @@ static func find(kinds: Array[WeaponKind], wanted: StringName) -> WeaponKind:
 ## An evolution or a fusion: a new one never comes as a card, but its next levels do.
 func is_special() -> bool:
 	return evolves_from != &"" or not fuses.is_empty()
+
+
+## Whether it may come as a card: from the start, after its goal, or once you have found it.
+func is_unlocked() -> bool:
+	if unlocked_by == &"" and found_in == &"":
+		return true
+	return id in Memory.weapons or (unlocked_by != &"" and Goals.has_id(unlocked_by))
 
 
 func most_levels() -> int:
@@ -100,6 +113,8 @@ func at_level(level: int, damage_part: float = 1.0, reach_part: float = 1.0, pac
 	better.spit_part = spit_part
 	better.spit_reach = spit_reach * reach_part
 	better.spit_seconds = spit_seconds / pace_part
+	better.turn_seconds = turn_seconds / pace_part
+	better.flash_part = flash_part
 	better.fuses = fuses
 	better.evolves_from = evolves_from
 	better.needs = needs

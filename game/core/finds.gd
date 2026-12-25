@@ -1,7 +1,7 @@
 class_name Finds
 extends RefCounted
 ## What can lie on the ground after something breaks: food, the magnet and the golden garlic bomb. They stay
-## until the hero walks over them, and food also waits until it's needed.
+## until the hero walks over them, and food also waits until it's needed. A weapon that lay hidden has its own name.
 
 const FOOD := &"food"
 const MAGNET := &"magnet"

@@ -27,6 +27,7 @@ static var hero: StringName = Characters.FIRST  # who plays
 static var bests: Dictionary[StringName, Night] = {}  # the best night of each of them
 static var looked_at: int = 0  # how many goals you have seen on the notice board
 static var recipes: Array[StringName] = []  # evolutions and fusions you have made, the oldest first
+static var weapons: Array[StringName] = []  # those you have found in the world
 static var hard: int = HARD_NEW  # whether the next night is a hard one
 static var read_recipes: int = 0  # how many of those you have seen in the book
 
@@ -51,6 +52,7 @@ static func load_all() -> void:
 	heroes.clear()
 	bests.clear()
 	recipes.clear()
+	weapons.clear()
 	been.clear()
 	place_bests.clear()
 	is_new = true
@@ -66,6 +68,7 @@ static func load_all() -> void:
 		for what: Variant in counts:
 			counted[StringName(str(what))] = int(counts[what])
 	_read_names(saved.get_value("recipes", "found", []), recipes)
+	_read_names(saved.get_value("weapons", "found", []), weapons)
 	hard = int(saved.get_value("nights", "hard", HARD_NEW))
 	read_recipes = int(saved.get_value("recipes", "read", 0))
 	_read_names(saved.get_value("heroes", "bought", []), heroes)
@@ -153,6 +156,12 @@ static func keep_recipe(id: StringName, extra_gold: int) -> void:
 	saved.set_value("recipes", "found", _as_text(recipes))
 	saved.set_value("nights", "gold", gold)
 	_write(saved)
+
+
+static func keep_weapon(id: StringName) -> void:
+	if id not in weapons:
+		weapons.append(id)
+		_keep("weapons", "found", _as_text(weapons))
 
 
 static func look_at_recipes() -> void:

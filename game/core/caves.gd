@@ -20,6 +20,9 @@ var _edge := FastNoiseLite.new()
 var _halls: Dictionary[Vector2i, PackedVector3Array] = {}  # circles of one cell: x, y and radius
 
 
+var _exits: Dictionary[Vector2i, Array] = {}  # per cave: the ways to the next ones it dug itself
+
+
 func _init(recipe: Dictionary, new_seed: int) -> void:
 	_recipe = recipe
 	_seed = new_seed
@@ -111,6 +114,7 @@ func _make_hall(cell: Vector2i) -> PackedVector3Array:
 			circles.append(Vector3(spot.x, spot.y, radius))
 	var goes_right := luck.randf() < float(_recipe.tunnels.right)
 	var goes_down := luck.randf() < float(_recipe.tunnels.down) or not goes_right  # every cave leads on
+	_exits[cell] = ([Vector2i.RIGHT] if goes_right else []) + ([Vector2i.DOWN] if goes_down else [])
 	if goes_right:
 		_dig(circles, here, middle(cell + Vector2i.RIGHT), luck)
 	if goes_down:
@@ -131,6 +135,19 @@ func _dig(circles: PackedVector3Array, from: Vector2, to: Vector2, luck: RandomN
 		circles.append(Vector3(spot.x, spot.y, radius))
 
 
+## The caves you can walk to from this one.
+func leads_to(cell: Vector2i) -> Array[Vector2i]:
+	var found: Array[Vector2i] = []
+	for way: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN]:
+		_hall(cell)
+		if way in _exits[cell]:
+			found.append(cell + way)
+		_hall(cell - way)
+		if way in _exits[cell - way]:
+			found.append(cell - way)
+	return found
+
+
 func apart() -> float:
 	return float(_recipe.caves.apart)
 
@@ -140,6 +157,7 @@ func forget_far(from: Vector2, metres: float) -> void:
 	for cell: Vector2i in _halls.keys():
 		if (Vector2(cell) * float(_recipe.caves.apart)).distance_to(from) > metres:
 			_halls.erase(cell)
+			_exits.erase(cell)
 
 
 ## What stands on the floor of a block, as letters. is_rock(column, row) may ask about the squares round it too.

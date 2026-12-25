@@ -6,12 +6,18 @@ extends Node3D
 static var attacks: Dictionary = {
 	&"cloud": GarlicCloud, &"thrown": ThrownWeapon, &"swung": SwungWeapon, &"cast": CastWeapon,
 	&"circling": CirclingWeapon, &"burning": BurningWeapon, &"leaping": LeapingWeapon, &"sizzling": SizzlingCloud,
-	&"exploding": ExplodingWeapon, &"diving": DivingWeapon}
+	&"exploding": ExplodingWeapon, &"diving": DivingWeapon, &"light": LightWeapon}
 
 signal struck(sound: StringName)
 signal healed(health: int)
 
 var _weapons: Dictionary = {}  # id to Weapon
+var _burning := BurningView.new()
+var _horde: Horde
+
+
+func _init() -> void:
+	add_child(_burning)
 
 
 ## Takes up new weapons, puts away old ones, and gives them all their newest numbers.
@@ -32,6 +38,7 @@ func use(kinds: Array[WeaponKind]) -> void:
 
 
 func tick(horde: Horde, hero: Vector2) -> void:
+	_horde = horde
 	for weapon: Weapon in _weapons.values():
 		weapon.tick(horde, hero)
 
@@ -39,3 +46,4 @@ func tick(horde: Horde, hero: Vector2) -> void:
 func show_weapons(foot: Vector3, between: float) -> void:
 	for weapon: Weapon in _weapons.values():
 		weapon.show_weapon(foot, between)
+	_burning.show_burning(_horde, between)

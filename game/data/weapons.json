@@ -70,6 +70,7 @@
     {
       "id": "fishing_line",
       "unlocked_by": "evolve",
+      "found_in": "greenwood",
       "name": "Fishing Line",
       "text": "Flung at the farthest enemy, hits all in between",
       "attack": "cast",
@@ -93,6 +94,7 @@
     {
       "id": "fireball",
       "unlocked_by": "dawn",
+      "found_in": "greenwood",
       "name": "Fireball",
       "text": "Explodes and sets enemies on fire",
       "attack": "exploding",
@@ -114,6 +116,33 @@
         { "text": "One more, and 5 more damage", "count": 1, "damage": 5 },
         { "text": "6 more damage", "damage": 6 },
         { "text": "A bigger explosion, and 7 more damage", "splash": 0.3, "damage": 7 }
+      ]
+    },
+    {
+      "id": "lantern",
+      "found_in": "mine",
+      "name": "Lantern",
+      "text": "A beam of light turns around you and burns enemies",
+      "attack": "light",
+      "helped_by": ["damage", "reach", "pace"],
+      "damage": 9,
+      "damage_spread": 1,
+      "seconds": 0.25,
+      "reach": 4.4,
+      "width": 40,
+      "count": 1,
+      "turn_seconds": 4.2,
+      "knockback": 0.12,
+      "burn_seconds": 2.0,
+      "burn_part": 0.35,
+      "levels": [
+        { "text": "A longer beam", "reach": 0.6 },
+        { "text": "One more beam, behind you", "count": 1 },
+        { "text": "A wider beam", "width": 14 },
+        { "text": "Longer, and 4 more damage", "reach": 0.5, "damage": 4 },
+        { "text": "One more beam", "count": 1 },
+        { "text": "Wider, and 4 more damage", "width": 10, "damage": 4 },
+        { "text": "Longer, and 6 more damage", "reach": 0.6, "damage": 6 }
       ]
     }
   ],
@@ -233,6 +262,34 @@
         { "text": "A wider dive", "splash": 0.25 },
         { "text": "Dives more often", "seconds": -0.3 },
         { "text": "16 more damage", "damage": 16 }
+      ]
+    },
+    {
+      "id": "lighthouse",
+      "from": "lantern",
+      "needs": "herb_pouch",
+      "name": "Lighthouse",
+      "text": "Huge beams, and a flash after every turn",
+      "riddle": "It needs a little bag that smells of the garden",
+      "attack": "light",
+      "helped_by": ["damage", "reach", "pace"],
+      "damage": 20,
+      "damage_spread": 2,
+      "seconds": 0.25,
+      "reach": 7.0,
+      "width": 60,
+      "count": 3,
+      "turn_seconds": 3.0,
+      "splash": 4.6,
+      "flash_part": 1.7,
+      "knockback": 0.15,
+      "burn_seconds": 2.6,
+      "burn_part": 0.35,
+      "levels": [
+        { "text": "5 more damage", "damage": 5 },
+        { "text": "Longer beams", "reach": 0.7 },
+        { "text": "A bigger flash, and wider beams", "splash": 0.8, "width": 10 },
+        { "text": "7 more damage", "damage": 7 }
       ]
     }
   ],

@@ -140,7 +140,7 @@ func _fill(page: Page) -> void:
 		if not who.is_coming and who.price > 0 and not Characters.has(who):
 			_lines.add_child(_centred("Plays with you for %d gold" % who.price, 34, LevelCard.GOLD))
 		for weapon: WeaponKind in WeaponKind.load_all():
-			if weapon.unlocked_by == page.goal.id:
+			if weapon.unlocked_by == page.goal.id and weapon.id not in Memory.weapons:
 				_lines.add_child(_centred("New on your cards: %s" % weapon.name, 34, Color("9acd5a")))
 		_lines.add_child(_centred(page.goal.text, 32, Color("95a0bd")))
 		return
