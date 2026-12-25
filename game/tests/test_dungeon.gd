@@ -233,3 +233,25 @@ func test_the_fight() -> void:
 	check(fight.state == DungeonFight.WON and not room.is_closed, "then the door opens")
 	fight.tick(horde, hero, waves)
 	check(fight.coming.is_empty(), "and it stays quiet")
+
+
+func test_the_lantern_of_the_gravekeeper() -> void:
+	var looks: Array[Texture2D] = [load(LanternView.PICTURE)]
+	var bursts := Bursts.new(looks)
+	var lantern := LanternView.new(bursts, 0)
+	lantern.circle(Vector2.INF, 0.1)
+	check_equal(lantern.light, 0.0, "nothing before he is there")
+	for number: int in 120:
+		lantern.circle(Vector2(10.0, 10.0), 0.05)
+		check(Vector2(lantern.place.x, lantern.place.z).distance_to(Vector2(10.0, 10.0)) <= LanternView.ROUND.x + 0.01, "it stays with him")
+	check_equal(lantern.light, 1.0, "it burns")
+	for number: int in 20:
+		lantern.circle(Vector2.INF, 0.05)
+	check_near(lantern.light, LanternView.DIM, 0.01, "dim while he is in the floor")
+	lantern.fall()
+	lantern._process(BossFall.SHAKE_SECONDS + 0.1)
+	check(bursts._bits.size() > 100, "it crumbles")
+	lantern._process(Bursts.CRUMBLE_SECONDS)
+	check(lantern.light == 0.0 and lantern.multimesh.visible_instance_count == 0, "and is gone")
+	lantern.free()
+	bursts.free()

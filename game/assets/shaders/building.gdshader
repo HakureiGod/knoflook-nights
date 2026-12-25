@@ -14,6 +14,10 @@ uniform float strength = 1.0;  // of the light painted on the stones
 uniform float dark = 1.0;  // how light it is far from any candle
 uniform vec4 candles[8];  // x, z, how brightly it burns
 
+uniform vec3 cold_light = vec3(0.0);  // the lantern of the Gravekeeper: x, z, how brightly it burns
+
+const float COLD_REACH = 3.6;  // metres
+const vec3 COLD = vec3(0.12, 0.5, 0.85);
 const float REACH = 5.5;  // metres, of a candle
 const vec3 GLOW = vec3(1.0, 0.72, 0.42);
 uniform float see_through = 21.0;  // round hole in front of the hero, in pixels
@@ -31,6 +35,7 @@ void vertex() {
 		glow += pow(max(0.0, 1.0 - distance(place.xz, candles[i].xy) / REACH), 1.5) * candles[i].z;
 	}
 	warm = mix(vec3(dark), GLOW, min(glow, 1.0));
+	warm += COLD * pow(max(0.0, 1.0 - distance(place.xz, cold_light.xy) / COLD_REACH), 1.3) * cold_light.z;
 	vec4 clip = PROJECTION_MATRIX * VIEW_MATRIX * vec4(place, 1.0);
 	vec4 low = PROJECTION_MATRIX * VIEW_MATRIX * vec4(place.x, min(place.y, 0.03), place.z, 1.0);
 	POSITION = vec4(clip.xy, low.z / low.w * clip.w, clip.w);

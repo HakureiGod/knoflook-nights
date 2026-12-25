@@ -12,8 +12,8 @@ const END := 2.6
 const LOOKS := {
 	&"treant": {"zoom": 5.0, "eyes": Vector2(8.0, -53.0), "aside": -1.0, "size": Vector2(2.0, 2.0), "eye_colour": Color("ff7f27"),
 		"light": Color(0.45, 0.75, 0.5, 0.14)},
-	&"gravekeeper": {"zoom": 6.5, "eyes": Vector2(7.0, -56.0), "aside": -0.5, "size": Vector2(4.0, 4.0), "eye_colour": Color("5fffe1"),
-		"light": Color(0.3, 0.9, 0.8, 0.13)},
+	&"gravekeeper": {"zoom": 6.5, "eyes": Vector2(5.0, -69.0), "aside": 0.0, "size": Vector2(2.0, 2.0), "eye_colour": Color("2ce8f5"),
+		"light": Color(0.15, 0.65, 1.0, 0.13)},
 	&"nightmare": {"zoom": 3.5, "eyes": Vector2(30.0, -108.5), "below": 42.0, "size": Vector2(6.0, 6.0), "eye_colour": Color("ff3b30"),
 		"light": Color(0.6, 0.3, 1.0, 0.16)},
 }

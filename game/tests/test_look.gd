@@ -36,3 +36,14 @@ func test_outline_goes_round_the_picture() -> void:
 	check_equal(image.get_pixel(1, 1), Color.BLUE, "the picture itself is unchanged")
 	check_equal(image.get_pixel(1, 0), Color.WHITE, "outline above")
 	check_equal(image.get_pixel(0, 0).a, 0.0, "no corners")
+
+
+func test_half_of_the_trees_are_mirrored() -> void:
+	var map := GroundMap.from_file("res://data/places/greenwood.json")
+	var trees := 0
+	var mirrored := 0
+	for item: Dictionary in Scenery.items_in(map, Rect2i(0, 0, 96, 96)):
+		trees += int(String(item.picture).begins_with("tree_"))
+		mirrored += int(String(item.picture).ends_with(Scenery.MIRRORED))
+	check(trees > 100, "%d trees" % trees)
+	check_near(float(mirrored) / trees, 0.5, 0.12, "about half")

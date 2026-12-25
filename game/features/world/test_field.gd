@@ -155,6 +155,7 @@ var _dawn_show := DawnShow.new(_sounds)
 var _dawn_choice := DawnChoice.new()
 var _boss_show := BossShow.new(_sounds)
 var _boss_fall: BossFall
+var _lantern_view: LanternView
 var _boss_bar := BossBar.new()
 var _root_view := RootView.new(_camera)
 var _soul_view := SoulView.new()
@@ -582,10 +583,14 @@ func _build_world() -> void:
 		looks.append(load(HordeView.ART + kind.last_picture() + ".png"))
 	_hero_look = looks.size()
 	looks.append(load(Hero.ART + "garlic_blue_left.png"))
+	var lantern_look := looks.size()
+	looks.append(load(LanternView.PICTURE))
 	_bursts = Bursts.new(looks)
 	world.add_child(_bursts)
 	_boss_fall = BossFall.new(_bursts, looks)
 	world.add_child(_boss_fall)
+	_lantern_view = LanternView.new(_bursts, lantern_look)
+	world.add_child(_lantern_view)
 	world.add_child(_health_bar)
 	world.add_child(_numbers)
 	world.add_child(_flock_warning)
@@ -896,7 +901,11 @@ func _show_gravekeeper(delta: float) -> void:
 	var souls: Array[Gravekeeper.Soul] = []
 	if keeper != null:
 		souls = keeper.souls
+		var number := keeper.find(_horde)
+		_lantern_view.circle(Vector2.INF if number < 0 else Vector2(_horde.old_x[number], _horde.old_z[number]).lerp(
+			Vector2(_horde.x[number], _horde.z[number]), clampf(_tick_time / Horde.TICK, 0.0, 1.0)), delta)
 	_soul_view.show_souls(souls, delta, _tick_time)
+	_room_view.light_lantern(_lantern_view.place, _lantern_view.shine())
 
 
 func _make_nightmare(kind: int) -> Nightmare:
@@ -914,6 +923,8 @@ func _end_boss(place: Vector2) -> void:
 		_bursts.crumble(place, _boss.kind, Nightmare.FOG_BELOW)
 	else:
 		_boss_fall.begin(place, _boss.kind)
+		if _boss is Gravekeeper:
+			_lantern_view.fall()
 	_horde.push_back(place, 8.0, 3.0)
 	_health.keep_safe(1.5)
 	_sounds.play(&"boss_falls")
@@ -1565,6 +1576,7 @@ func _start_over() -> void:
 	_hunt = SoulHunt.new(randi())
 	_boss_show.stop()
 	_boss_fall.stop()
+	_lantern_view.stop()
 	_boss_due = -1
 	_sunrise = null
 	_sun_view.use(null)

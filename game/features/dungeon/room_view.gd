@@ -98,6 +98,11 @@ func show_room(delta: float) -> void:
 	_look.set_shader_parameter("candles", lights)
 
 
+## The cold light of the Gravekeeper's lantern on the stones.
+func light_lantern(place: Vector3, shine: float) -> void:
+	_look.set_shader_parameter("cold_light", Vector3(place.x, place.z, shine))
+
+
 ## Flat pictures, like the trees outside, in the colour of the stones.
 func _put_pillars(room: DungeonRoom, dungeon: Dungeon) -> void:
 	if _pillars == null:
