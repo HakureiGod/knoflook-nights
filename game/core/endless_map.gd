@@ -28,6 +28,7 @@ var indoors: DungeonRoom  ## while the hero is in there, nothing else exists; nu
 
 var _recipe: Dictionary
 var _caves: Caves  # null under the open sky
+var _rails: Rails
 var _seed: int = 1
 var _grounds: Dictionary[Vector2i, PackedByteArray] = {}
 var _covers: Dictionary[Vector2i, PackedByteArray] = {}
@@ -55,6 +56,7 @@ func travel(path: String) -> void:
 func begin(new_seed: int) -> void:
 	_seed = new_seed
 	_caves = Caves.new(_recipe, new_seed) if _recipe.has("caves") else null
+	_rails = Rails.new(_caves, is_rock, float(_recipe.get("rails", 0.0))) if _caves != null else null
 	indoors = null
 	_building = Rect2i()
 	_yard = Rect2i()
@@ -89,6 +91,7 @@ func forget_far(from: Vector2) -> void:
 				blocks.erase(block)
 	if _caves != null:
 		_caves.forget_far(from, KEPT * BLOCK * 1.5)
+		_rails.forget_far(from, KEPT * BLOCK * 1.5)
 
 
 ## Works out one more block, or one more object, of what lies round here, for who will soon ask about it. Returns whether there was
@@ -141,6 +144,16 @@ func is_rock(column: int, row: int) -> bool:
 
 func is_underground() -> bool:
 	return _caves != null
+
+
+## The rails through this cave of a mine, or null.
+func rails_in(cave: Vector2i) -> Rails.Line:
+	return _rails.line_in(cave) if _rails != null else null
+
+
+## The number of the cave round here.
+func cave_at(place: Vector2) -> Vector2i:
+	return Vector2i((place / _caves.apart()).round()) if _caves != null else Vector2i.ZERO
 
 
 func is_cleared(column: int, row: int) -> bool:
@@ -433,7 +446,7 @@ func _is_open(square: Vector2i) -> bool:
 	if _ground_code(square.x, square.y) != GRASS_CODE or Vector2(square - start).length() < FREE_START or _yard.has_point(square):
 		return false
 	if _caves != null:
-		return thing_at(square.x, square.y).is_empty()
+		return thing_at(square.x, square.y).is_empty() and _rails.lines_in(Rect2i(square, Vector2i.ONE).grow(1)).is_empty()
 	for row: int in range(0, 4):
 		for column: int in range(-1, 2):
 			if _recipe.trees.has(thing_at(square.x + column, square.y + row)):
@@ -479,7 +492,7 @@ func _is_beside_path(square: Vector2i) -> bool:
 
 func _make_cover(block: Vector2i) -> PackedByteArray:
 	if _caves != null:
-		return _caves.furnish(Rect2i(block * BLOCK, Vector2i(BLOCK, BLOCK)), is_rock)
+		return _furnish_mine(Rect2i(block * BLOCK, Vector2i(BLOCK, BLOCK)))
 	var cover := PackedByteArray()
 	cover.resize(BLOCK * BLOCK)
 	var luck := luck_for("cover", block)
@@ -505,6 +518,17 @@ func _make_cover(block: Vector2i) -> PackedByteArray:
 				continue  # flowers stand together
 			cover[number] = letter
 	return cover
+
+
+## Nothing stands on the rails.
+func _furnish_mine(area: Rect2i) -> PackedByteArray:
+	var things := _caves.furnish(area, is_rock)
+	for line: Rails.Line in _rails.lines_in(area):
+		var on_it := line.squares().intersection(area)
+		for row: int in range(on_it.position.y, on_it.end.y):
+			for column: int in range(on_it.position.x, on_it.end.x):
+				things[(row - area.position.y) * BLOCK + column - area.position.x] = 0
+	return things
 
 
 ## Trees keep a little apart, so you can see between them.

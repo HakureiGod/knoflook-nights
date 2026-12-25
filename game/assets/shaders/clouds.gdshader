@@ -5,6 +5,7 @@ shader_type canvas_item;
 uniform vec2 pixels = vec2(216.0, 480.0);
 uniform float part : hint_range(0.0, 1.0) = 0.0;  // 0: nothing, 1: everything is covered
 uniform float seconds = 0.0;
+uniform float shapes = 1.0;  // how much of them you see where it's thick
 uniform vec3 edge : source_color;
 uniform vec3 middle : source_color;
 uniform vec3 deep : source_color;
@@ -46,7 +47,7 @@ void fragment() {
 	}
 	vec3 color = over < 0.06 ? edge : over < 0.16 || (over < 0.19 && checker) ? middle : deep;
 	if (over >= 0.19 && thick > 0.56) {
-		color = thick < 0.58 && checker ? deep : mix(deep, middle, 0.45);
+		color = thick < 0.58 && checker ? deep : mix(deep, middle, 0.45 * shapes);
 	}
 	COLOR = vec4(color, 1.0);
 }

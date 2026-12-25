@@ -183,6 +183,10 @@ var _boss_fall: BossFall
 var _lantern_view: LanternView
 var _boss_bar := BossBar.new()
 var _soil_view := SoilView.new()
+var _mine_view := MineView.new()
+var _carts: Carts = null  # only in a mine
+var _cart_damage: int = 0
+var _kinds: Array[EnemyKind] = EnemyKind.load_all()
 var _root_view := RootView.new(_camera)
 var _soul_view := SoulView.new()
 var _grove: Grove
@@ -801,6 +805,7 @@ func _build_world() -> void:
 	world.add_child(_bomb_ring)
 	_bomb_ring.warm_up(_hero.foot())
 	world.add_child(_root_view)
+	world.add_child(_mine_view)
 	world.add_child(_soil_view)
 	world.add_child(_soul_view)
 	world.add_child(_hunt_view)
@@ -878,7 +883,10 @@ func _move_horde(delta: float) -> void:
 				_waves.tick(_horde, _hero.place, _hero.heading)
 				_breakables.tick(_horde, _hero.place)
 				_tick_grove()
+				if _carts != null:
+					_cart_damage = _carts.tick(_horde, _hero.place)
 		_horde.tick(_hero.place, _hero.heading)
+		_hero.slowed = _horde.webs.hero_part()
 		if _health.left > 0:
 			_arsenal.tick(_horde, _hero.place)
 			if _hunt.tick(_horde, _hero.place) > 0:
@@ -921,7 +929,10 @@ func _move_horde(delta: float) -> void:
 	_shine_fire()
 	_flock_warning.follow(_hero.foot())
 	_root_view.show_roots()
-	_soil_view.show_soil(_waves.diggers if _waves != null and not _is_inside else null)
+	_soil_view.show_soil(_waves.diggers if _waves != null and not _is_inside else null, _horde.burrows, _tick_time / Horde.TICK)
+	if _carts != null:
+		_carts.look_at_next(_hero.place)
+	_mine_view.show_mine(_carts, _horde, _kinds, _hero.place, _tick_time / Horde.TICK)
 	_show_gravekeeper(delta)
 	_hunt_view.show_souls(_hunt.souls, _tick_time / Horde.TICK)
 	_point()
@@ -965,6 +976,8 @@ func _touch_hero() -> void:
 	var roots := _boss.tick(_horde, _hero.place) if _boss != null else 0  # also while nothing can hurt
 	roots = maxi(roots, _grove_damage)
 	_grove_damage = 0
+	roots = maxi(roots, _cart_damage)
+	_cart_damage = 0
 	if _waves == null or _health.is_safe() or _level_up.is_busy():
 		return
 	var before := _health.left
@@ -1392,6 +1405,20 @@ func _use_spots() -> void:
 		_sounds.play(&"heal", 1.25))
 
 
+func _use_carts() -> void:
+	_cart_damage = 0
+	_carts = Carts.new(_map, randi()) if _map.is_underground() else null
+	if _carts == null:
+		return
+	_carts.rattled.connect(func(_line: Rails.Line) -> void:
+		_sounds.play(&"rails", randf_range(0.95, 1.05))
+		_sounds.buzz(30))
+	_carts.rolled.connect(func(line: Rails.Line) -> void:
+		_sounds.play(&"cart", randf_range(0.95, 1.05))
+		if line.distance_to(_hero.place) < 6.0:
+			_shake.start(1.2, 0.5))
+
+
 func _use_dungeon() -> void:
 	_dungeon = Dungeon.new(_map, randi())
 	_dungeon_view.use(null)
@@ -1788,6 +1815,27 @@ func _set_up_horde_buttons() -> void:
 
 ## In a dungeon: straight to its mini-boss. Outside it calls the new enemies in turn: the boss, a flock that flies over, one that stays, a ghoul, a slime king,
 ## a small Treant, awake and asleep, a ring and a wall.
+## The test button, one after the other: everybody who lives in the mine, and a cart. After those come the usual ones.
+func _call_in_mine(turn: int) -> bool:
+	const LIVE_HERE: Array[StringName] = [&"mole", &"rock_slime", &"spider", &"ghost_miner"]
+	if turn < LIVE_HERE.size():
+		var foe := EnemyKind.find(_kinds, LIVE_HERE[turn])
+		for number: int in 3:
+			_horde.add(foe, roundi(_waves.health_of(foe)), _hero.place, _hero.heading)
+	elif turn == 4:
+		_waves.flocks.call_flock(true)
+	elif turn == 5:
+		var near: Rails.Line = null
+		for line: Rails.Line in _carts.lines:
+			if near == null or line.distance_to(_hero.place) < near.distance_to(_hero.place):
+				near = line
+		if near != null:
+			_carts.send(near)
+	else:
+		return false
+	return true
+
+
 func _call_foe() -> void:
 	if _waves == null:
 		return
@@ -1795,6 +1843,9 @@ func _call_foe() -> void:
 		if _dungeon.fight.state <= DungeonFight.FIGHTING:
 			_horde.clear()
 			_dungeon.fight.skip_to_boss()
+		return
+	if _carts != null and _call_in_mine(_foes_called % 9):
+		_foes_called += 1
 		return
 	var turn := _foes_called % 9
 	if turn > 6:
@@ -1926,6 +1977,7 @@ func _start_over(in_parts: bool = false) -> void:
 	_map.begin(randi())  # every night another world
 	_use_spots()
 	_use_dungeon()
+	_use_carts()
 	_breakables = Breakables.new(_map, EnemyKind.load_all())
 	_hero.start_over()
 	_camp.build_up(_hero.place)

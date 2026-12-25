@@ -214,6 +214,20 @@ def main():
         tone(rumble, number * 0.11, 0.14, note(-29 + number % 2 * 2), 0.9, attack=0.01, shape="retro")
     save("rumble", rumble, 0.4)
 
+    warning = silence(1.0)  # rails that begin to sing, a mine cart is coming
+    for number in range(9):
+        tone(warning, number * 0.1, 0.1, note(26 + number % 2 * 3), 0.25 + number * 0.05, attack=0.001, shape="bell")
+        hiss(warning, number * 0.1, 0.04, 0.4 + number * 0.08, 0.3, 0.7)
+    save("rails", warning, 0.3)
+
+    cart = silence(1.3)  # iron wheels over rails, fast
+    hiss(cart, 0, 1.3, 1.5, 0.93, 0.98, swell=True)
+    for number in range(16):
+        far = abs(number - 6) / 10
+        tone(cart, number * 0.075, 0.07, note(-20 + number % 2 * 3), 1.0 - far, attack=0.001, shape="retro")
+        tone(cart, number * 0.075, 0.05, note(21 + number % 3), 0.3 * (1.0 - far), attack=0.001, shape="bell")
+    save("cart", cart, 0.45)
+
     boss = silence(1.8)  # a hit, and a deep horn of three notes that don't like each other
     tone(boss, 0, 0.5, note(-10), 1.4, to_pitch=note(-30), attack=0.001)
     hiss(boss, 0, 0.5, 1.6, 0.4, 0.96)

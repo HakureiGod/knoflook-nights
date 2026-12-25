@@ -56,9 +56,12 @@ func _process(delta: float) -> void:
 	match stage:
 		LEAVES:
 			var part := minf(1.0, _age / LEAVE_SECONDS)
-			_clouds.part = maxf(_begins, smoothstep(0.84, 0.97, part) if _enters() else smoothstep(0.25, 0.95, part))
+			if not _enters():  # there the door itself fills the screen
+				_clouds.part = maxf(_begins, smoothstep(0.25, 0.95, part))
 			if part >= 1.0:
 				_clouds.part = 1.0
+				if _enters():
+					_clouds.begin_black()
 				_next(WAITS)
 				_clouds.turn(_to.is_underground)
 				_use_sky(_to.is_underground)

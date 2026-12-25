@@ -29,7 +29,7 @@ func _init(recipe: Dictionary, new_seed: int) -> void:
 	_edge.frequency = 0.17
 
 
-func _luck_for(what: String, cell: Vector2i) -> RandomNumberGenerator:
+func luck_for(what: String, cell: Vector2i) -> RandomNumberGenerator:
 	var luck := RandomNumberGenerator.new()
 	luck.seed = hash([_seed, what, cell.x, cell.y])
 	return luck
@@ -85,7 +85,7 @@ func _bulge(circle: Vector3, way: Vector2) -> float:
 func middle(cell: Vector2i) -> Vector2:
 	if cell == Vector2i.ZERO:
 		return Vector2(0.5, 0.5)
-	var luck := _luck_for("cave", cell)
+	var luck := luck_for("cave", cell)
 	return (Vector2(cell) + Vector2(luck.randf_range(-0.2, 0.2), luck.randf_range(-0.2, 0.2))) * float(_recipe.caves.apart)
 
 
@@ -96,7 +96,7 @@ func _hall(cell: Vector2i) -> PackedVector3Array:
 
 
 func _make_hall(cell: Vector2i) -> PackedVector3Array:
-	var luck := _luck_for("hall", cell)
+	var luck := luck_for("hall", cell)
 	var circles := PackedVector3Array()
 	var here := middle(cell)
 	if cell == Vector2i.ZERO:
@@ -131,6 +131,10 @@ func _dig(circles: PackedVector3Array, from: Vector2, to: Vector2, luck: RandomN
 		circles.append(Vector3(spot.x, spot.y, radius))
 
 
+func apart() -> float:
+	return float(_recipe.caves.apart)
+
+
 ## Forgets the caves far away from here.
 func forget_far(from: Vector2, metres: float) -> void:
 	for cell: Vector2i in _halls.keys():
@@ -142,7 +146,7 @@ func forget_far(from: Vector2, metres: float) -> void:
 func furnish(area: Rect2i, is_rock: Callable) -> PackedByteArray:
 	var cover := PackedByteArray()
 	cover.resize(area.size.x * area.size.y)
-	var luck := _luck_for("cover", area.position)
+	var luck := luck_for("cover", area.position)
 	var share := float(_recipe.small_share)
 	for number: int in cover.size():
 		var ticket := luck.randf()
@@ -160,7 +164,7 @@ func furnish(area: Rect2i, is_rock: Callable) -> PackedByteArray:
 ## At most one lamp on a wall, and one crystal at the foot of one.
 func _lights_in(corner: Vector2i, is_rock: Callable) -> Dictionary[Vector2i, int]:
 	var found: Dictionary[Vector2i, int] = {}
-	var luck := _luck_for("lights", corner)
+	var luck := luck_for("lights", corner)
 	var walls: Array[Vector2i] = []
 	var edges: Array[Vector2i] = []
 	for row: int in range(corner.y, corner.y + LIGHT_CELL):

@@ -5,7 +5,7 @@ extends Node
 const FOLDER := "res://assets/audio/"
 const NAMES: Array[StringName] = [&"clove", &"level_up", &"card", &"choose", &"power", &"land", &"hurt", &"fall",
 	&"swing", &"pan", &"whip", &"block", &"squeak", &"thud", &"rattle", &"chest", &"item", &"gather", &"evolve", &"drill", &"fire", &"leviathan",
-	&"rumble", &"boss", &"roots", &"boss_falls", &"hammer", &"sizzle",
+	&"rumble", &"boss", &"roots", &"boss_falls", &"hammer", &"sizzle", &"rails", &"cart",
 	&"break", &"magnet", &"bite", &"heal", &"coin", &"bomb",
 	&"visitor", &"hello", &"poof",
 	&"spit", &"slam", &"burn", &"dawn",

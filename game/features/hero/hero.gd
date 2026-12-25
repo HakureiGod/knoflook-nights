@@ -20,6 +20,7 @@ var heading := Vector2.ZERO
 
 ## Metres per second.
 var speed: float = SPEED
+var slowed: float = 1.0  ## the part of it that is left in a web
 
 var _map: GroundMap
 var _look: StringName = Characters.FIRST  # who it is
@@ -91,7 +92,7 @@ func foot() -> Vector3:
 ## wanted: which way to walk, 0 to 1 long.
 func walk(wanted: Vector2, delta: float) -> void:
 	heading = heading.move_toward(wanted, QUICKNESS / speed * delta)
-	place = _map.walk(place, heading * speed * delta)
+	place = _map.walk(place, heading * speed * slowed * delta)
 	_is_walking = not wanted.is_zero_approx()
 	if not _is_walking:
 		_walked = 0.0
@@ -144,6 +145,7 @@ func start_over() -> void:
 	_flash_left = 0.0
 	_blink_left = 0.0
 	_lift = 0.0
+	slowed = 1.0
 	_is_walking = false
 	visible = true
 	_draw_hero()

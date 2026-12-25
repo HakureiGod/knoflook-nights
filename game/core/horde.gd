@@ -18,7 +18,7 @@ const CAVE_ATTEMPTS := 16
 const GROUND_PART := 0.35  # the part of a hop spent on the ground
 
 const PARKED: Array[StringName] = [&"count", &"standing", &"x", &"z", &"old_x", &"old_z", &"kind", &"phase", &"health",
-	&"flash", &"aim_x", &"aim_z", &"mood", &"timer", &"bored_again", &"burnt_again", &"bitten_again", &"swooped_again", &"_hurt_again",
+	&"flash", &"aim_x", &"aim_z", &"mood", &"timer", &"bored_again", &"burnt_again", &"bitten_again", &"swooped_again", &"run_over_again", &"_hurt_again",
 	&"_burns_until", &"_burns_next", &"_burns_for",
 	&"_push_x", &"_push_z", &"rising"]
 
@@ -27,6 +27,13 @@ const TOUCH := 0.2  # metres; enemies stop just short of the hero
 ## How much of an overlap is solved at once. Each pair is looked at every second tick, to spread the work.
 const PUSH := 0.5
 const PUSH_KEPT := 0.5  # the part of a push that goes on in the next tick
+const SINKING := 0.3  # seconds a mole needs to go under
+const UP_SECONDS := Vector2(3.0, 4.5)  # that a mole stays up
+const WEB_EVERY := Vector2(1.6, 2.4)  # seconds
+const WEBS := 3  # then the spider comes at you
+const RUNS_ROUND := 4.2  # metres from the hero
+const RUNS_WITHIN := 7.0
+const RUN_OVER_AGAIN := 20  # ticks
 const FLASH_SECONDS := 0.1
 const BURN_AGAIN := 15  # ticks
 const BLOCKED_PUSH := 0.012  # metres per tick
@@ -40,6 +47,9 @@ var count: int = 0
 var standing: int = 0
 var replaces_dead: bool = false
 var speed_part: float = 1.0  ## 1 is the normal speed for everyone
+var health_part: float = 1.0  ## how much more health than usual new ones have now
+var burrows: Burrows  ## those under the ground
+var webs := Webs.new()
 var x := PackedFloat32Array()
 var z := PackedFloat32Array()
 var old_x := PackedFloat32Array()
@@ -52,15 +62,17 @@ var aim_x := PackedFloat32Array()  ## where those that fly are heading
 var aim_z := PackedFloat32Array()
 var mood := PackedInt32Array()  ## what a diving bat is doing: see Flight
 var timer := PackedFloat32Array()  ## seconds until it does something else
-var rising := PackedFloat32Array()  ## seconds until it is all the way out of the ground; until then it does nothing
+var rising := PackedFloat32Array()  ## seconds until it is all the way out of the ground; until then it does nothing. Below 0: on its way down
 ## The ticks from which these can hurt it again; each has its own list, so they don't get in each other's way.
 var bored_again := PackedInt32Array()  ## for things that circle
 var burnt_again := PackedInt32Array()  ## for fire
 var bitten_again := PackedInt32Array()  ## for a monster that leaps
 
 var swooped_again := PackedInt32Array()  ## for a bird that dives
+var run_over_again := PackedInt32Array()  ## for a mine cart
 
 var is_indoors: bool = false  ## walls all round: nobody is left behind, or comes from out of sight
+var _born: Array[Dictionary] = []  # halves of those that split: kind, place, way
 var _parked: Dictionary = {}  # those that wait outside: the name of each list, and what was in it
 var _widest: float = 0.0  # the largest radius there is
 var _kinds: Array[EnemyKind]
@@ -91,6 +103,7 @@ func _init(kinds: Array[EnemyKind], map: GroundMap, luck_seed: int) -> void:
 		_widest = maxf(_widest, one.radius)
 	_map = map
 	_luck.seed = luck_seed
+	burrows = Burrows.new(luck_seed)
 	_flight = Flight.new(_sight, _luck)
 	_way_finder = WayFinder.new(map)
 	_first.resize(GRID * GRID)
@@ -120,6 +133,8 @@ func clear() -> void:
 	is_indoors = false
 	_way_finder.forget()
 	speed_part = 1.0
+	health_part = 1.0
+	_forget_the_rest()
 	count = 0
 	standing = 0
 	_parked.clear()
@@ -128,11 +143,19 @@ func clear() -> void:
 ## Everyone stays where they are and waits, and the field is empty: the hero has gone inside.
 func park() -> void:
 	is_indoors = true
+	_forget_the_rest()
 	for list: StringName in PARKED:
 		_parked[list] = get(list)
 	_way_finder.forget()
 	count = 0
 	standing = 0
+
+
+## What the enemies left behind, and who is not on the field yet.
+func _forget_the_rest() -> void:
+	burrows.clear()
+	webs.clear()
+	_born.clear()
 
 
 ## The hero is outside again. Whoever came inside is gone.
@@ -159,7 +182,7 @@ func add(new_kind: int, new_health: int, hero: Vector2, hero_direction: Vector2)
 func _make_room(room: int) -> void:
 	for list: PackedFloat32Array in [x, z, old_x, old_z, phase, flash, aim_x, aim_z, timer, _push_x, _push_z, rising]:
 		list.resize(room)
-	for list: PackedInt32Array in [kind, health, mood, _hurt_again, bored_again, burnt_again, bitten_again, swooped_again,
+	for list: PackedInt32Array in [kind, health, mood, _hurt_again, bored_again, burnt_again, bitten_again, swooped_again, run_over_again,
 			_burns_until, _burns_next, _burns_for, _next, _square]:
 		list.resize(room)
 
@@ -187,6 +210,15 @@ func turn_into(i: int, new_kind: int, new_health: int) -> void:
 ## Whether someone who walks can stand here.
 func has_room(place: Vector2) -> bool:
 	return not _wet_at(place.x, place.y)
+
+
+func is_in_rock(i: int) -> bool:
+	return _wet_at(x[i], z[i])
+
+
+## How many enemies there are, also those under the ground.
+func crowd() -> int:
+	return count - standing + burrows.all.size()
 
 
 ## How far from the hero the ground is just out of sight, in this direction.
@@ -247,7 +279,7 @@ func _remove(i: int) -> void:
 	standing -= int(_kinds[kind[i]].stands())
 	for list: PackedFloat32Array in [x, z, old_x, old_z, phase, flash, aim_x, aim_z, timer, _push_x, _push_z, rising]:
 		list[i] = list[count]
-	for list: PackedInt32Array in [kind, health, mood, _hurt_again, bored_again, burnt_again, bitten_again, swooped_again,
+	for list: PackedInt32Array in [kind, health, mood, _hurt_again, bored_again, burnt_again, bitten_again, swooped_again, run_over_again,
 			_burns_until, _burns_next, _burns_for]:
 		list[i] = list[count]
 
@@ -255,11 +287,25 @@ func _remove(i: int) -> void:
 func tick(hero: Vector2, hero_direction: Vector2) -> void:
 	_hero_direction = hero_direction
 	_ticks += 1
+	_split()
+	burrows.tick(self, hero, hero_direction)
+	webs.tick(hero)
 	_sort_into_squares(hero)
 	_keep_apart()
 	_way_finder.tick(hero)
 	_move(hero, hero_direction)
 	_burn(hero)
+
+
+## The halves come a tick after it died, so nothing hits them at once.
+func _split() -> void:
+	for half: Dictionary in _born:
+		var place: Vector2 = half.place + half.way * 0.4
+		add_at(half.kind, maxi(1, roundi(_kinds[half.kind].health * health_part)), place if has_room(place) else half.place, half.way)
+		phase[count - 1] = GROUND_PART
+		_push_x[count - 1] = half.way.x * 0.25
+		_push_z[count - 1] = half.way.y * 0.25
+	_born.clear()
 
 
 func radius_of(i: int) -> float:
@@ -391,7 +437,32 @@ func kill(i: int, hero: Vector2) -> void:
 		var picked := _pick_kind()
 		_begin(i, picked, _kinds[picked].health, hero, _hero_direction)
 	else:
+		var half := EnemyKind.find(_kinds, _kinds[kind[i]].splits_into) if _kinds[kind[i]].splits_into != &"" else -1
+		if half >= 0:
+			var beside := (Vector2(x[i], z[i]) - hero).normalized().orthogonal()
+			for way: Vector2 in [beside, -beside]:
+				_born.append({"kind": half, "place": Vector2(x[i], z[i]), "way": way})
 		_remove(i)
+
+
+## Something heavy races by: everyone who touches it is hurt once and thrown aside. Those that fly are above it.
+## size: half its length and half its width.
+func run_over(at: Vector2, way: Vector2, size: Vector2, damage: int, boss_part: float, push: float, hero: Vector2) -> void:
+	var across := way.orthogonal()
+	for i: int in range(count - 1, -1, -1):
+		var away := Vector2(x[i], z[i]) - at
+		if absf(away.x) > 4.0 or absf(away.y) > 4.0 or _ticks < run_over_again[i]:
+			continue
+		var my_kind := _kinds[kind[i]]
+		if (my_kind.flies() or my_kind.stands() or absf(away.dot(way)) > size.x + my_kind.radius
+				or absf(away.dot(across)) > size.y + my_kind.radius):
+			continue
+		run_over_again[i] = _ticks + RUN_OVER_AGAIN
+		if wound(i, hero, maxi(1, roundi(damage * (boss_part if my_kind.is_boss else 1.0)))):
+			continue
+		var side := across * (1.0 if away.dot(across) >= 0.0 else -1.0) * push * (1.0 - PUSH_KEPT) * my_kind.pushed
+		_push_x[i] += side.x
+		_push_z[i] += side.y
 
 
 ## The damage of the strongest enemy that touches the hero, or 0. Only the strongest counts: a big crowd
@@ -402,7 +473,7 @@ func touch_damage(hero: Vector2) -> int:
 	for i: int in count:
 		var away_x := x[i] - hero.x
 		var away_z := z[i] - hero.y
-		if absf(away_x) > furthest or absf(away_z) > furthest or rising[i] > 0.0:
+		if absf(away_x) > furthest or absf(away_z) > furthest or rising[i] != 0.0:
 			continue
 		var my_kind := _kinds[kind[i]]
 		var near := HERO_RADIUS + my_kind.radius + TOUCH
@@ -431,10 +502,13 @@ func _begin(i: int, new_kind: int, new_health: int, hero: Vector2, hero_directio
 	burnt_again[i] = 0
 	bitten_again[i] = 0
 	swooped_again[i] = 0
+	run_over_again[i] = 0
 	_burns_until[i] = 0
 	_push_x[i] = 0.0
 	_push_z[i] = 0.0
 	mood[i] = Flight.CIRCLE
+	aim_x[i] = 0.0
+	aim_z[i] = 0.0
 	timer[i] = _luck.randf_range(1.0, 3.0)
 	rising[i] = 0.0
 	_appear(i, hero, hero_direction)
@@ -448,7 +522,7 @@ func _sort_into_squares(hero: Vector2) -> void:
 		var column := int((x[i] - left) / SQUARE)
 		var row := int((z[i] - back) / SQUARE)
 		# Those that fly keep out of the way of nobody. The outer squares stay empty, so looking at neighbours never leaves the grid.
-		if _kinds[kind[i]].flies() or _kinds[kind[i]].stands() or column < 1 or row < 1 or column >= GRID - 1 or row >= GRID - 1:
+		if (_kinds[kind[i]].flies() and _kinds[kind[i]].moves != &"ghost") or _kinds[kind[i]].stands() or column < 1 or row < 1 or column >= GRID - 1 or row >= GRID - 1:
 			_square[i] = -1
 			continue
 		var square := row * GRID + column
@@ -520,9 +594,15 @@ func _move(hero: Vector2, hero_direction: Vector2) -> void:
 			_move_boss(i, my_kind, Vector2(to_x, to_z))
 			continue
 		if rising[i] > 0.0:
-			rising[i] -= TICK
+			rising[i] = maxf(0.0, rising[i] - TICK)
 			_push_x[i] = 0.0
 			_push_z[i] = 0.0
+			continue
+		if rising[i] < 0.0:  # a mole on its way down
+			rising[i] += TICK
+			if rising[i] >= 0.0:
+				burrows.add(kind[i], health[i], Vector2(from_x, from_z))
+				gone.append(i)
 			continue
 		if not is_indoors and _sight.is_left_behind(to_x, to_z, _sight.far_above):
 			_appear(i, hero, hero_direction)
@@ -539,6 +619,11 @@ func _move(hero: Vector2, hero_direction: Vector2) -> void:
 			_push_z[i] *= PUSH_KEPT
 			continue
 
+		if my_kind.moves == &"dig":
+			timer[i] -= TICK
+			if timer[i] <= 0.0 and not is_indoors:
+				rising[i] = -SINKING
+				continue
 		var speed := my_kind.speed * speed_part
 		if my_kind.hops:
 			speed = 0.0 if now < GROUND_PART else speed / (1.0 - GROUND_PART)
@@ -555,6 +640,8 @@ func _move(hero: Vector2, hero_direction: Vector2) -> void:
 			var way := _way_finder.way(Vector2(from_x, from_z))
 			if way == Vector2.ZERO:
 				way = Vector2(to_x / distance, to_z / distance)
+			if my_kind.lays_webs:
+				way = _spider_way(i, way, distance)
 			step_x += way.x * speed * TICK
 			step_z += way.y * speed * TICK
 		if _wet_at(from_x + step_x, from_z + step_z):
@@ -602,6 +689,19 @@ func _move_boss(i: int, my_kind: EnemyKind, to_hero: Vector2) -> void:
 	z[i] += way.y * step
 
 
+## Once it's near, a spider runs round the hero and leaves its webs. When it has none left it attacks.
+func _spider_way(i: int, way: Vector2, distance: float) -> Vector2:
+	if distance > RUNS_WITHIN or aim_x[i] >= WEBS:
+		return way
+	timer[i] -= TICK
+	if timer[i] <= 0.0:
+		timer[i] = _luck.randf_range(WEB_EVERY.x, WEB_EVERY.y)
+		aim_x[i] = maxf(0.0, aim_x[i]) + 1.0
+		webs.lay(Vector2(x[i], z[i]))
+	var aside := way.orthogonal() * (1.0 if i & 1 else -1.0)
+	return (aside + way * clampf(distance - RUNS_ROUND, -1.0, 1.0)).normalized()
+
+
 func _remove_gone(gone: PackedInt32Array) -> void:
 	for number: int in range(gone.size() - 1, -1, -1):  # backwards: the last enemy takes the empty place
 		_remove(gone[number])
@@ -632,6 +732,8 @@ func _appear(i: int, hero: Vector2, hero_direction: Vector2) -> void:
 		best = _spot_in_caves(best, hero, hero_direction)
 	if best == Vector2.ZERO:  # only water found: below the screen, where the next tick sorts it out
 		best = Vector2(0.0, _sight.spawn_below)
+		if _map.is_underground():
+			best = _map.nearest_walkable(hero + best) - hero
 	x[i] = hero.x + best.x
 	z[i] = hero.y + best.y
 	old_x[i] = x[i]

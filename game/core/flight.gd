@@ -8,7 +8,6 @@ enum {CIRCLE, READY, DIVE}
 const CIRCLE_METRES := 4.8
 const CIRCLE_PART := 0.75  # of its speed
 const CIRCLE_SECONDS := Vector2(2.0, 4.5)
-const READY_SECONDS := 0.5  # time to step aside
 const DIVE_PART := 1.4
 const DIVE_ON := 3.5  # metres past the hero
 const FASTER := 0.4  # they are fast already, so only this part of the night's extra speed counts
@@ -35,6 +34,8 @@ func step(horde: Horde, i: int, kind: EnemyKind, hero: Vector2) -> Vector2:
 	if kind.moves == &"cross":
 		return way * metres
 	var from_hero := Vector2(horde.x[i], horde.z[i]) - hero
+	if kind.moves == &"ghost":
+		return -from_hero.normalized() * minf(metres, maxf(0.0, from_hero.length() - Horde.HERO_RADIUS - kind.radius))
 	horde.timer[i] -= Horde.TICK
 	var is_time := horde.timer[i] <= 0.0
 	match horde.mood[i]:
@@ -53,6 +54,6 @@ func step(horde: Horde, i: int, kind: EnemyKind, hero: Vector2) -> Vector2:
 			return way * metres * DIVE_PART
 	if is_time and from_hero.length() < CIRCLE_METRES * 1.3:
 		horde.mood[i] = READY
-		horde.timer[i] = READY_SECONDS
+		horde.timer[i] = kind.ready_seconds
 	var ahead := from_hero.angle() + (0.5 if i & 1 else -0.5)
 	return (Vector2.from_angle(ahead) * CIRCLE_METRES - from_hero).limit_length(metres * CIRCLE_PART)

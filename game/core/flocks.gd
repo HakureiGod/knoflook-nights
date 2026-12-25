@@ -7,7 +7,7 @@ signal coming(way: Vector2)
 
 const WARNING_SECONDS := 1.4
 const CROSSING := &"bat"
-const STAYING := &"bat_diver"
+const STAYING := &"bat_diver"  # unless the line names another
 const UNEVEN := 0.2  # flocks come this part earlier or later
 const LOOSE := 2.3  # metres between bats
 const ASIDE := 1.0  # metres the flock can miss the hero by
@@ -15,12 +15,15 @@ const ASIDE := 1.0  # metres the flock can miss the hero by
 var _lines: Array = []
 var _kinds: Array[EnemyKind]
 var _luck := RandomNumberGenerator.new()
+var _staying: StringName = STAYING
 var _next: float = -1.0  # seconds until the next flock; below 0: not planned yet
 var _called: Array[Dictionary] = []  # way, seconds, bats, is_staying
 
 
 func _init(lines: Array, kinds: Array[EnemyKind], luck_seed: int) -> void:
 	_lines = lines
+	if not lines.is_empty():
+		_staying = StringName(lines[0].get("kind", STAYING))
 	_kinds = kinds
 	_luck.seed = luck_seed + 1
 
@@ -54,7 +57,7 @@ func _call(bats: int, is_staying: bool) -> void:
 
 
 func _send(flock: Dictionary, horde: Horde, hero: Vector2, waves: Waves) -> void:
-	var kind := EnemyKind.find(_kinds, STAYING if flock.is_staying else CROSSING)
+	var kind := EnemyKind.find(_kinds, _staying if flock.is_staying else CROSSING)
 	# Bats stay weak: they get tougher much slower than the rest of the night.
 	var health := maxi(1, roundi(_kinds[kind].health * sqrt(waves.health_part())))
 	var from: Vector2 = flock.way

@@ -11,7 +11,7 @@ var cloves: int = 1  ## what the clove it drops is worth
 var damage: int = 1  ## to the hero, when it touches them
 var speed: float = 1.0  ## metres per second, on average
 var radius: float = 0.5  ## metres; enemies keep this far apart
-var moves: StringName = &"walk"  ## walk, or for those that fly: cross (straight over) dive (circles and dives) or hover (a boss that is moved by its own rules); stand is for things that break
+var moves: StringName = &"walk"  ## walk; dig (walks, and goes under the ground); or for those that fly: cross (straight over) dive (circles and dives) or hover (a boss that is moved by its own rules); ghost (straight on, through rock); stand is for things that break
 var blocks: bool = false  ## stops thrown things and lines, for those behind it
 var pushed: float = 1.0  ## the part of a push that works on it
 var hops: bool = false  ## moves in hops: ground, jump, fall. Otherwise it slides, using all its pictures in turn
@@ -25,6 +25,9 @@ var shakes: bool = false  ## a big one: it shakes when it is hit, instead of tur
 var pictures: Array[StringName] = []
 var stomp: int = 0  ## heavy steps: how many pixels it drops as a foot lands, twice in every round of pictures
 var hurt_picture: StringName = &""  ## its face now and then when it is hit, instead of turning white, and when it falls
+var ready_seconds: float = 0.5  ## how long a diving one shows itself before it dives
+var splits_into: StringName = &""  ## two of these are left when it dies
+var lays_webs: bool = false  ## runs round the hero first, and leaves webs
 var ready_picture: StringName = &""  ## shown just before it dives or bites, or while a boss attacks
 
 
@@ -49,6 +52,9 @@ static func load_all() -> Array[EnemyKind]:
 		kind.blocks = entry.get("blocks", false)
 		kind.pushed = entry.get("pushed", 1.0)
 		kind.ready_picture = StringName(entry.get("ready_picture", ""))
+		kind.ready_seconds = entry.get("ready_seconds", 0.5)
+		kind.splits_into = StringName(entry.get("splits_into", ""))
+		kind.lays_webs = entry.get("lays_webs", false)
 		kind.stomp = int(entry.get("stomp", 0))
 		kind.hurt_picture = StringName(entry.get("hurt_picture", ""))
 		kind.has_chest = entry.get("has_chest", false)
@@ -66,7 +72,7 @@ static func load_all() -> Array[EnemyKind]:
 
 
 func flies() -> bool:
-	return moves != &"walk" and moves != &"stand"
+	return moves not in [&"walk", &"dig", &"stand"]
 
 
 ## What it looks like as it dies.

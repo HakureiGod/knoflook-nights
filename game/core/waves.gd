@@ -139,6 +139,7 @@ func tick(horde: Horde, hero: Vector2, hero_direction: Vector2) -> void:
 	seconds += Horde.TICK
 	var wave := now()
 	horde.speed_part = speed_part()
+	horde.health_part = health_part()
 	for number: int in bosses.size():
 		if not bosses[number].is_called and seconds >= bosses[number].at \
 				and not (horde.has_kind(bosses[number].kind) and not is_last_boss(bosses[number].kind)):  # one at a time
@@ -159,11 +160,11 @@ func tick(horde: Horde, hero: Vector2, hero_direction: Vector2) -> void:
 	if is_usual(horde) and _carrier >= 0 and seconds >= _next_carrier:  # also when the field is full
 		_next_carrier = seconds + _carrier_every
 		horde.add(_carrier, roundi(_kinds[_carrier].health * health_part()), hero, hero_direction)
-	var hurry := CATCH_UP if horde.count - horde.standing < minf(wave.crowd * calm, ceiling) else 1.0
+	var hurry := CATCH_UP if horde.crowd() < minf(wave.crowd * calm, ceiling) else 1.0
 	_due += wave.per_second * hurry * calm * Horde.TICK
 	while _due >= 1.0:
 		_due -= 1.0
-		if horde.count - horde.standing >= ceiling:
+		if horde.crowd() >= ceiling:
 			waiting = mini(waiting + 1, ceiling)
 			continue
 		var kind := _pick(wave.enemies)
@@ -231,7 +232,7 @@ func _send_walls(horde: Horde, hero: Vector2) -> void:
 			var place := hero + way * (away + row * WALL_APART) + way.orthogonal() * beside
 			if is_north:
 				_dig(horde, place, _simplest())
-			elif horde.has_room(place) and horde.count - horde.standing < ceiling:
+			elif horde.has_room(place) and horde.crowd() < ceiling:
 				horde.add_at(_simplest(), roundi(health_of(_simplest())), place, Vector2.ZERO)
 	_walls = _walls.filter(func(wall: Dictionary) -> bool: return wall.seconds > 0.0)
 
@@ -250,13 +251,18 @@ func _watch_north(horde: Horde, hero: Vector2, hero_direction: Vector2) -> void:
 
 
 func _dig(horde: Horde, place: Vector2, kind: int) -> void:
-	if horde.has_room(place) and horde.count - horde.standing + diggers.waiting() < ceiling:
+	if horde.has_room(place) and horde.crowd() + diggers.waiting() < ceiling:
 		diggers.dig(place, kind, roundi(health_of(kind)))
 
 
-## The first in the list: everyone in a ring or a wall is the same.
+## Who comes most when the night begins: everyone in a ring or a wall is the same.
 func _simplest() -> int:
-	return 0
+	var shares := waves[0].enemies
+	var best := 0
+	for kind: int in shares.size():
+		if shares[kind] > shares[best]:
+			best = kind
+	return best
 
 
 ## Whether the night goes on as usual: no boss, and not the quiet before the last one.

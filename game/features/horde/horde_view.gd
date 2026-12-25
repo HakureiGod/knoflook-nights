@@ -10,6 +10,8 @@ const FLAP_HEIGHT := 0.15
 const FLOAT_HEIGHT := 0.12
 const PIXEL := 1.0 / 16.0  # metres
 const HURT_SECONDS := 0.2  # how long a hurt face stays
+const IN_ROCK := 1024.0  # added to y: drawn in front of the rock it is in
+const GHOST := 2048.0  # added to y: half see-through as well
 const HURT_AGAIN := 1.1  # from one to the next: weapons hit so often that it would never go away
 
 var boss_height: float = 0.0  ## metres, for one that hovers
@@ -29,6 +31,7 @@ var _sinks := PackedInt32Array()  # per kind: how many pixels can go into the fl
 var _heights := PackedInt32Array()  # per kind, in pixels
 var _floats: Array[bool] = []
 var _hovers: Array[bool] = []
+var _ghosts: Array[bool] = []
 var _ready: Array[Color] = []  # per kind: its picture just before a dive
 var _first_picture := PackedInt32Array()  # per kind: its first picture in _pictures
 var _picture_count := PackedInt32Array()
@@ -52,6 +55,7 @@ func _init(horde: Horde, kinds: Array[EnemyKind], room: int) -> void:
 		_floats.append(kind.floats)
 		_hovers.append(kind.moves == &"hover")
 		_stomps.append(kind.stomp)
+		_ghosts.append(kind.moves == &"ghost")
 		_shakes.append(kind.shakes)
 		_sinks.append((textures[kind.pictures[0]] as Texture2D).get_height() - 1 if kind.is_boss and kind.floats else 0)
 		_heights.append((textures[kind.pictures[0]] as Texture2D).get_height())
@@ -135,9 +139,12 @@ func show_horde(between: float) -> void:
 			shake = PIXEL if flashes[i] > Horde.FLASH_SECONDS / 2.0 else -PIXEL
 		if _sinks[kind] > 0 and boss_sunk > 0.0:  # only its upper part is left
 			place.a -= int(boss_sunk * _sinks[kind])
-		elif rising[i] > 0.0:  # only its head so far
+		elif rising[i] != 0.0:  # only its head
 			height = 0.0
-			place.a -= mini(int(rising[i] / Diggers.RISING * _heights[kind]), _heights[kind] - 2)
+			var hidden := rising[i] / Diggers.RISING if rising[i] > 0.0 else 1.0 + rising[i] / Horde.SINKING
+			place.a -= mini(int(hidden * _heights[kind]), _heights[kind] - 2)
+		if _flies[kind] and not _hovers[kind] and _horde.is_in_rock(i):
+			place.g += GHOST if _ghosts[kind] else IN_ROCK
 		_numbers[at + 3] = old_x[i] + (x[i] - old_x[i]) * between + shake
 		_numbers[at + 7] = height
 		_numbers[at + 11] = old_z[i] + (z[i] - old_z[i]) * between

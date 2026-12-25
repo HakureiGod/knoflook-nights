@@ -7,7 +7,8 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 // INSTANCE_CUSTOM: where the picture is in the sheet, in pixels (x, y, width, height). With FLASH added
 // to the width it is drawn white, except for its outline, for enemies that are hit. With FLASH added to
 // the height it keeps its own colour in the dark, for small dark ones you have to see coming. With FLASH
-// added to x, fog flows round it.
+// added to x, fog flows round it. With FLASH added to y it is drawn in front of the rock it is in, and with two times
+// FLASH you can see through half of it as well.
 
 #include "res://assets/shaders/night.gdshaderinc"
 #include "res://assets/shaders/fog.gdshaderinc"
@@ -29,6 +30,7 @@ const vec3 WAVE_GREEN = vec3(0.42, 0.88, 0.36);
 const float PIXELS_PER_METRE = 16.0;
 const float FLASH = 1024.0;
 const float CLEAR = 1.0;  // how much of its own colour that is
+const float OUT_OF_ROCK = 4.5;  // metres nearer
 const float GIANT = 110.0;  // pictures this wide come a little nearer, so a tree does not hide them
 const float GIANT_FORWARD = 1.8;  // less than the hero
 const float BOSS_TALL = 50.0;  // so do clear ones this high, like the Treant
@@ -41,6 +43,7 @@ varying flat vec3 foot;
 varying flat float hides_hero;
 varying flat float is_white;
 varying flat float is_clear;
+varying flat float is_ghost;
 varying flat float has_fog;
 varying flat float fog_seconds;
 varying flat vec2 picture_size;
@@ -53,6 +56,8 @@ void vertex() {
 	size.x -= is_white * FLASH;
 	is_clear = step(FLASH, size.y);
 	size.y -= is_clear * FLASH;
+	float in_rock = floor(INSTANCE_CUSTOM.y / FLASH);
+	is_ghost = step(1.5, in_rock);
 	foot = MODEL_MATRIX[3].xyz;
 	vec4 clip = PROJECTION_MATRIX * VIEW_MATRIX * vec4(foot, 1.0);
 	vec4 hero_clip = PROJECTION_MATRIX * VIEW_MATRIX * vec4(hero_position, 1.0);
@@ -67,10 +72,11 @@ void vertex() {
 	vec2 at = corner + vec2(UV.x, 1.0 - UV.y) * pixels * up;
 	from_hero = at - hero_clip.xy / hero_clip.w * 0.5 * VIEWPORT_SIZE - vec2(0.0, HERO_MIDDLE) * up;
 	hides_hero = (can_hide > 0.5 && size.y >= TALL && foot.z > hero_position.z + 0.3) ? 1.0 : 0.0;
-	vec4 nearer = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(foot, 1.0) + vec4(0.0, 0.0, forward + max(step(GIANT, size.x), is_clear * step(BOSS_TALL, size.y)) * GIANT_FORWARD, 0.0));
+	vec4 nearer = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(foot, 1.0) + vec4(0.0, 0.0, forward + max(step(GIANT, size.x), is_clear * step(BOSS_TALL, size.y)) * GIANT_FORWARD + min(in_rock, 1.0) * OUT_OF_ROCK, 0.0));
 	POSITION = vec4(at / (0.5 * VIEWPORT_SIZE), nearer.z / nearer.w, 1.0);
 
 	vec2 start = INSTANCE_CUSTOM.xy;
+	start.y -= in_rock * FLASH;
 	has_fog = step(FLASH, start.x);
 	start.x -= has_fog * FLASH;
 	picture_size = size;
@@ -85,7 +91,7 @@ void fragment() {
 		color = fog(in_picture, picture_size, picture_size.x > GIANT ? 2.0 : 1.0, fog_seconds, fog_anger);
 	}
 	bool checker = mod(floor(FRAGCOORD.x) + floor(FRAGCOORD.y), 2.0) > 0.5;
-	if (color.a < 0.5 || (hides_hero > 0.5 && checker && length(from_hero) < SEE_THROUGH)) {
+	if (color.a < 0.5 || (is_ghost > 0.5 && checker) || (hides_hero > 0.5 && checker && length(from_hero) < SEE_THROUGH)) {
 		discard;
 	}
 	if (has_fog > 0.5 && picture_size.x > GIANT) {  // the giant opens up round the hero, whoever is in front
