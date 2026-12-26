@@ -81,9 +81,6 @@ func test_the_mine_pays_more() -> void:
 	Memory.switch_hard()
 	field._begin_night()
 	check_near(field._level_up.build.gold_part, 1.25 * TestField.HARD_GOLD, 0.001, "on top of a hard night")
-	check(field._menu._pays.text == "Pays 25% more", "the menu says so")
-	field._menu.show_place(Places.FIRST)
-	check(field._menu._pays.text == "", "not in the forest")
 	_close(field)
 
 

@@ -34,7 +34,6 @@ var _board := Button.new()  # the same, for the notice board
 var _book := Button.new()  # and the recipe book
 var _people := Button.new()  # and for the garlic, and who else is at the fire
 var _next_goal := Button.new()
-var _pays: Label  # that you find more gold there
 var _hard: Button  # only there after the first dawn
 var _purse := Purse.new(44)
 var _title := VBoxContainer.new()
@@ -81,10 +80,6 @@ func _init() -> void:
 	gap.custom_minimum_size.y = 44.0
 	_title.add_child(gap)
 	_name = _add_title("", 46, Color.WHITE)
-	var below := Control.new()
-	below.custom_minimum_size.y = 38.0
-	_title.add_child(below)
-	_pays = _add_title("", 32, LevelCard.GOLD)
 	for step: int in [-1, 1]:
 		var arrow := PlaceArrow.new(step)
 		arrow.size = ARROW
@@ -170,7 +165,6 @@ func show_place(id: StringName) -> void:
 	var place := Places.find(id)
 	var is_open := Places.is_open(id)
 	_name.text = place.name
-	_pays.text = "Pays %d%% more" % roundi((place.gold_part - 1.0) * 100.0) if place.gold_part > 1.0 else ""
 	_play.visible = is_open
 	_lock.visible = not is_open
 	_lock_text.text = place.needs
