@@ -212,7 +212,77 @@ def spores():
         outlined(image).save(MARSH / f"swell_{number}.png")
 
 
+FLAMES = ("""
+......k.....
+.....kok....
+.....koook..
+....koook...
+..k.kooook..
+.kokoollook.
+.kooollllok.
+kooollwwlook
+koollwwwwlok
+koollwwwwlok
+.kollwwwllk.
+.kkolllllk..
+...kkkkkk...""", """
+.....k......
+....kok.....
+...kook.....
+...koook.k..
+..koooookok.
+..koolloook.
+.kooolllook.
+kooollwwlook
+koollwwwwlok
+koollwwwwlok
+.kollwwwllk.
+..kolllllkk.
+...kkkkkk...""", """
+.......k....
+......kok...
+..k..kook...
+.kok.koook..
+..kokooook..
+..koolloook.
+.koollllook.
+.koollwwlook
+koollwwwwlok
+koollwwwwlok
+.kollwwwllk.
+.kkolllllk..
+...kkkkkk...""")
+WISPS = {"gold": ("b8641c", "ffb02e", "ffe066", "fffbe0"), "violet": ("5a1e8c", "a03cf0", "d088ff", "f8dcff")}
+
+
+def wisps():
+    for colour, (edge, outer, inner, heart) in WISPS.items():
+        colours = {"k": edge, "o": outer, "l": inner, "w": heart}
+        for number, rows in enumerate(FLAMES):
+            image, draw = canvas(12, 13)
+            for y, row in enumerate(rows.strip().split("\n")):
+                for x, letter in enumerate(row):
+                    if letter != ".":
+                        image.putpixel((x, y), rgb(colours[letter]))
+            if colour == "violet":  # it looks at you
+                for x in (4, 7):
+                    draw.rectangle((x, 7, x, 8), fill=DARK)
+                draw.point((3, 6), fill=DARK)
+                draw.point((8, 6), fill=DARK)
+            image.save(MARSH / f"wisp_{colour}_{number}.png")
+        for number, size in enumerate((2, 1)):
+            Image.new("RGBA", (size, size), rgb(inner if number == 0 else outer)).save(MARSH / f"wisp_spark_{colour}_{number}.png")
+        light, _ = canvas(60, 60)
+        for x in range(60):
+            for y in range(60):
+                away = math.hypot(x - 29.5, y - 29.5) / 30
+                if away < 0.42 or (away < 0.72 and (x + y) % 2 == 0) or (away < 1 and x % 2 == 0 and y % 2 == 0):
+                    light.putpixel((x, y), rgb(outer))
+        light.save(MARSH / f"wisp_light_{colour}.png")
+
+
 if __name__ == "__main__":
+    wisps()
     frogs()
     leeches()
     mushrooms()

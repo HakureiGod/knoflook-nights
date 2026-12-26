@@ -19,6 +19,9 @@ const HOP_SECONDS := 0.4  # off the stump
 const HOP_HEIGHT := 1.1  # metres
 const SET_OUT_SECONDS := 1.5  # the garlic walks by itself; steering takes over at once
 const SET_OUT := Vector2(-0.35, 0.94)  # which way
+const TRAP := 7  # enemies, and this many more every minute
+const TRAP_MORE := 2
+const BAIT := 4  # coins
 const CROAKS_WITHIN := 9.0  # metres
 const CROAK_AGAIN := 0.5  # seconds; many frogs are one sound
 const WADES := 0.65  # times the speed of the hero, in shallow water
@@ -195,6 +198,9 @@ var _boss_bar := BossBar.new()
 var _soil_view := SoilView.new()
 var _mine_view := MineView.new()
 var _marsh_view := MarshView.new()
+var _wisps: Wisps  # null outside the marsh
+var _wisp_view := WispView.new()
+var _wisps_called: int = 0
 var _carts: Carts = null  # only in a mine
 var _cart_damage: int = 0
 var _kinds: Array[EnemyKind] = EnemyKind.load_all()
@@ -680,6 +686,7 @@ func _warm_up() -> void:
 	_wave_text.say("Wave 123 of 456 Beaten!")
 	_soul_view.warm_up(_hero.place)
 	_hunt_view.warm_up(_hero.place)
+	_wisp_view.warm_up(_hero.place)
 	sample.fight.coming.append(DungeonFight.Coming.new())
 	sample.fight.coming[0].place = _hero.place
 	_level_up.warm_up()
@@ -825,6 +832,7 @@ func _build_world() -> void:
 	world.add_child(_root_view)
 	world.add_child(_mine_view)
 	world.add_child(_marsh_view)
+	world.add_child(_wisp_view)
 	world.add_child(_soil_view)
 	world.add_child(_soul_view)
 	world.add_child(_bat_view)
@@ -933,6 +941,7 @@ func _move_horde(delta: float) -> void:
 		_look_for_dawn()
 		_look_for_finds()
 		_look_for_visitors()
+		_look_for_wisps()
 		_look_for_spots()
 		_look_for_treasure()
 		_look_for_chest()
@@ -966,6 +975,7 @@ func _move_horde(delta: float) -> void:
 	if _carts != null:
 		_carts.look_at_next(_hero.place)
 	_mine_view.show_mine(_carts, _horde, _kinds, _hero.place, _tick_time / Horde.TICK)
+	_wisp_view.show_wisps(_wisps if not _is_inside else null, _tick_time / Horde.TICK, delta)
 	_marsh_view.show_marsh(_horde, _kinds, _hero.place)
 	_show_gravekeeper(delta)
 	_show_giant_bat()
@@ -1559,6 +1569,40 @@ func _look_for_treasure() -> void:
 	_level_up.offer_gifts(_treasure.count - 1)
 
 
+func _use_wisps() -> void:
+	_wisp_view.forget()
+	_wisps = Wisps.new(_map, randi()) if _place == Places.MARSH else null
+	if _wisps == null:
+		return
+	_wisps.came.connect(func(is_trap: bool) -> void: _sounds.play(&"lure" if is_trap else &"wisp"))
+	_wisps.set_off.connect(func(is_trap: bool) -> void:
+		_sounds.play(&"lure" if is_trap else &"wisp", 1.25)
+		_sounds.buzz(15))
+	_wisps.ended.connect(_end_wisp)
+
+
+## A chest, or enemies all round. The bait of a trap is real gold, so being wrong isn't only bad.
+func _end_wisp(place: Vector2, is_trap: bool) -> void:
+	var spot := _map.nearest_walkable(place)
+	if is_trap:
+		_sounds.play(&"lure", 0.6)
+		_waves.begin_moment(&"ring", TRAP + int(_waves.seconds / 60.0) * TRAP_MORE, _horde, _hero.place)
+	else:
+		_sounds.play(&"power")
+		_sounds.buzz(40)
+		_visitor_view.puff(spot)
+		_chests.drop(spot, 1)
+	for number: int in BAIT:
+		_coins.drop(_map.nearest_walkable(spot + Vector2.from_angle(TAU * number / BAIT) * 0.9), Breakables.coin_worth(_waves.seconds), _hero.place)
+
+
+func _look_for_wisps() -> void:
+	if _wisps == null or _waves == null or _health.left <= 0 or _is_inside or _set_out_left > 0.0:
+		return
+	var is_calm := _boss == null and _boss_due < 0 and not _waves.is_quiet and not _is_dawn
+	_wisps.tick(_hero.place, is_calm, _is_free())
+
+
 func _use_treasure() -> void:
 	_treasure = TreasureMap.new(_map, randi())
 	_treasure_view.use(_treasure)
@@ -1887,6 +1931,10 @@ func _set_up_horde_buttons() -> void:
 	_spot_button.pressed.connect(func() -> void:
 		if _health.left <= 0 or _waves == null or _is_inside:
 			return
+		if _wisps != null and _wisps_called <= _spots_called:  # in the marsh first a wisp, every other time
+			_wisps.call_one(_hero.place, _wisps_called % 2 == 1)
+			_wisps_called += 1
+			return
 		var is_fire := _spots_called % 2 == 1
 		_spots_called += 1
 		var luck := RandomNumberGenerator.new()
@@ -2132,6 +2180,7 @@ func _start_over(in_parts: bool = false) -> void:
 	_use_spots()
 	_use_dungeon()
 	_use_carts()
+	_use_wisps()
 	_hidden = Hidden.new(_map, _place, randi())
 	_use_treasure()
 	_breakables = Breakables.new(_map, EnemyKind.load_all())

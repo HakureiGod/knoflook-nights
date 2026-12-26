@@ -315,6 +315,16 @@ def main():
     hiss(spores, 0, 0.6, 1.8, 0.6, 0.93)
     save("spores", spores, 0.4)
 
+    wisp = silence(1.0)  # a golden light in the fog
+    for number, steps in enumerate((12, 19, 16, 24)):
+        tone(wisp, number * 0.12, 0.6, note(steps), 0.6, attack=0.01, shape="bell")
+    save("wisp", wisp, 0.3)
+
+    lure = silence(1.1)  # and a violet one: almost the same, but it slides down
+    for number, steps in enumerate((12, 18, 15, 11)):
+        tone(lure, number * 0.13, 0.65, note(steps), 0.6, to_pitch=note(steps - 1.2), attack=0.01, shape="bell")
+    save("lure", lure, 0.3)
+
     buzz = silence(1.1)  # mosquitoes come
     for steps in (14, 14.4, 15.1):
         tone(buzz, 0, 0.6, note(steps), 0.4, to_pitch=note(steps + 1.5), attack=0.3, shape="retro")
