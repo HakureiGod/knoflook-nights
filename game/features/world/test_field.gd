@@ -342,6 +342,8 @@ func _process(delta: float) -> void:
 	if not _is_inside:
 		_light = _light.lerp(_wanted_light(), 1.0 - exp(-delta * SKY_CATCHES_UP))
 	NightLight.apply(_light)
+	if _journey != null and _journey.is_hidden() and _map.has_shallows():
+		_mist.arrive()
 	_mist.blow(delta, _map.has_shallows() and not _is_inside, _is_in_camp)
 	_spots.prepare(_place_outside(), CAMP_WORK if _is_in_camp and _hop_left <= 0.0 else NIGHT_WORK)
 	_camera.shift(_shake.tick(delta) * Settings.shake_part())
@@ -612,7 +614,7 @@ func _fly(step: int) -> void:
 	_journey.position = _screen.position
 	_journey.size = _screen.size
 	move_child(_journey, _clouds.get_index())
-	_gate.visible = to.is_underground and not _map.is_underground()
+	_gate.visible = to.is_underground != _map.is_underground()
 	_menu.go_away()
 	_sounds.play(&"swing", 0.5)
 	_journey.covered.connect(func() -> void:

@@ -12,6 +12,7 @@ class Place:
 	var name: String
 	var needs: String  ## what you do to get in, for who can't yet
 	var is_underground: bool
+	var is_misty: bool = false
 	var gold_part: float  ## times the gold of the first place
 
 static var all: Array[Place] = [
@@ -58,4 +59,5 @@ static func _make(id: StringName, called: String, needs: String, is_underground:
 	one.needs = needs
 	one.is_underground = is_underground
 	one.gold_part = gold_part
+	one.is_misty = id == MARSH
 	return one

@@ -3,6 +3,7 @@ extends RefCounted
 ## The inside of a mountain: one cave in every cell of a wide grid, with tunnels to the caves beside and below it.
 ## EndlessMap asks for it block by block; the same seed always gives the same mine.
 
+const WAY_OUT := Rect2i(-3, -49, 9, 36)  # squares without rock: here the camera flies low, to the tunnel outside
 const FLOOR := 46  # the letters of GroundMap as numbers
 const ROCK := 35
 const ROUNDS := 3  # a cave is a few circles in a row
@@ -50,6 +51,10 @@ func carve(area: Rect2i) -> PackedByteArray:
 		for x: int in range(first.x, last.x + 1):
 			for circle: Vector3 in _hall(Vector2i(x, y)):
 				_take_out(ground, area, circle)
+	var way_out := WAY_OUT.intersection(area)
+	for row: int in range(way_out.position.y, way_out.end.y):
+		for column: int in range(way_out.position.x, way_out.end.x):
+			ground[(row - area.position.y) * area.size.x + column - area.position.x] = FLOOR
 	return ground
 
 

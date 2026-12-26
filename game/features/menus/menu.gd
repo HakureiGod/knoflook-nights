@@ -157,7 +157,9 @@ func open(waits_for_sky: bool = false) -> void:
 ## Out of sight while you travel.
 func go_away() -> void:
 	_let_tap(false)
-	_new_slide().tween_method(_place, _away, 1.0, SLIDE_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	var slide := _new_slide()
+	slide.tween_method(_place, _away, 1.0, SLIDE_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	slide.parallel().tween_property(_curtain, "color:a", 0.0, SLIDE_SECONDS)  # it may still be there, just after opening
 
 
 ## The place whose fire you look at.

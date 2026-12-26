@@ -143,3 +143,48 @@ func test_a_swipe_is_not_a_tap() -> void:
 		menu._input(touch)
 	check_equal(ways, [1, -1] as Array[int], "to the left is on, to the right is back; not down, not a little")
 	_close(field)
+
+
+func test_out_of_the_mine_through_a_tunnel() -> void:
+	var field := _open_game(true)
+	await field.get_tree().process_frame
+	field._fly(1)
+	check(field._gate.visible, "into the rock")
+	while field._journey.stage == Journey.LEAVES:
+		field._journey._process(1.0 / 60.0)
+	check(field._journey._tunnel == null, "that way is only dark")
+	_fly(field)
+	for step: int in [1, -1]:
+		field._fly(step)
+		check(field._gate.visible, "an opening in the rock")
+		while field._journey.stage == Journey.LEAVES:
+			field._journey._process(1.0 / 60.0)
+		var tunnel: Tunnel = field._journey._tunnel
+		check(tunnel != null and tunnel.visible and tunnel.is_inside_tree(), "and a tunnel behind it")
+		check(not field._gate.visible, "the opening is behind you")
+		for frame: int in 300:
+			field._journey._process(1.0 / 60.0)
+		check(not tunnel.is_out, "it goes on until the world outside is ready")
+		if step == 1:
+			field._process(1.0 / 60.0)
+			check(field._mist._veil > 0.9, "everything out there is in the fog")
+		check(_fly(field) < 1200, "then you come out")
+		await field.get_tree().process_frame
+		check(not is_instance_valid(tunnel), "and the tunnel is gone")
+		if step == 1:
+			check(field._place == Places.MARSH, "in the marsh")
+			field._fly(-1)
+			check(field._gate.visible, "and back into the rock")
+			_fly(field)
+	check_equal(field._place, Places.FIRST, "or in Greenwood")
+	_close(field)
+
+
+func test_the_curtain_never_stays() -> void:
+	var field := _open_game(true)
+	await field.get_tree().process_frame
+	check(field._menu._curtain.color.a > 0.5, "it has just opened")
+	field._fly(1)
+	field._menu._slide.custom_step(1.0)
+	check_equal(field._menu._curtain.color.a, 0.0, "gone")
+	_close(field)

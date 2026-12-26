@@ -116,3 +116,14 @@ func test_enemies_find_you() -> void:
 			near += int(Vector2(horde.x[i], horde.z[i]).distance_to(hero) < 6.0)
 			check(not map.is_blocked(floori(horde.x[i]), floori(horde.z[i])), "nobody stands in the rock")
 		check(near >= 32, "world %d: %d of 40 have found you" % [world, near])
+
+
+func test_nothing_is_in_the_way_of_the_camera() -> void:
+	for world: int in range(1, 5):
+		var map := GroundMap.from_file(MINE) as EndlessMap
+		map.begin(world)
+		var rocks := 0
+		for row: int in range(-49, -13):
+			for column: int in range(-3, 4):
+				rocks += int(map.is_rock(column, row))
+		check_equal(rocks, 0, "world %d: the way to the tunnel is free" % world)

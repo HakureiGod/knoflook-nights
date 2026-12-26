@@ -12,7 +12,7 @@ global uniform vec4 beam;  // the light of the Lantern: its angle, half its widt
 global uniform vec2 beam_flash;  // a flash all round the hero: how far, how strong
 global uniform sampler2D beam_ends : filter_linear, repeat_enable;  // per direction, where rock stops it, in parts of 16 metres
 
-global uniform vec4 mist;  // fog banks: how far they drifted (x, z), whether there are any, and how many metres stay clear round the hero
+global uniform vec4 mist;  // fog banks: how far they drifted (x, z), whether there are any (above 1: it is everywhere), and how many metres stay clear round the hero
 
 const vec3 MIST_COLOR = vec3(0.70, 0.80, 0.74);
 const vec3 MIST_LIGHT = vec3(0.42, 0.47, 0.52);  // at least: it's never quite dark in there
@@ -72,7 +72,7 @@ float mist_noise(vec2 at) {
 float mist_at(vec2 at) {
 	vec2 from = at - mist.xy;
 	float bank = mist_noise(from / vec2(17.0, 11.0)) * 0.72 + mist_noise((from + mist.xy * 0.45) / vec2(5.5, 3.6)) * 0.28;
-	return smoothstep(0.5, 0.63, bank) * smoothstep(mist.w, mist.w + 3.0, distance(at, hero_position.xz)) * MIST_MOST;
+	return smoothstep(0.5, 0.63, bank + (mist.z - 1.0) * 0.6) * smoothstep(mist.w, mist.w + 3.0, distance(at, hero_position.xz)) * MIST_MOST;
 }
 
 vec3 in_mist(vec3 color, float thick, vec3 light) {
