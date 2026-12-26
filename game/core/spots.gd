@@ -18,6 +18,8 @@ const DRAINS := 0.5  # times as fast as it fills, when you step out
 const LIGHT := 3.2  # metres round a fire
 const HEALS := 3  # every second
 const BURNS := 20.0  # seconds
+const EARLY_AT := 30.0  # seconds into the night: a shrine near the hero, so there is something to go to
+const EARLY_AWAY := Vector2(17.0, 23.0)
 const FELT := 28.0  # metres; from here an arrow shows it
 
 class Spot:
@@ -52,6 +54,7 @@ var _powers: Array[Power] = []
 var _cells: Dictionary[Vector2i, Spot] = {}  # null where there is none
 var _extra: Array[Spot] = []
 var _cell := Vector2i.MAX
+var _had_early: bool = false
 
 
 func _init(map: EndlessMap, luck_seed: int = 1) -> void:
@@ -115,6 +118,14 @@ func tick(hero: Vector2, is_hurt: bool) -> void:
 			_fill(spot, spot.place.distance_to(hero) < CIRCLE)
 		else:
 			_burn(spot, is_hurt and spot.place.distance_to(hero) < LIGHT)
+
+
+## The shrine that is there early in every night. Returns it when it appears, once.
+func look_for_early(seconds: float, hero: Vector2) -> Spot:
+	if _had_early or seconds < EARLY_AT:
+		return null
+	_had_early = true
+	return put(SHRINE, _map.open_place(hero, EARLY_AWAY.x, EARLY_AWAY.y, _luck))
 
 
 ## What an arrow may show: a fire only to who needs it.

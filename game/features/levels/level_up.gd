@@ -161,6 +161,14 @@ func offer_weapon() -> void:
 	_cards.show_cards("Second weapon", build.offer_weapons())
 
 
+## What was under an X. Only when nothing else is going on.
+func offer_gifts(number: int) -> void:
+	_beat = Beat.CHOICE
+	_to_choose += 1  # it goes just like a level
+	stand_still()
+	_cards.show_cards("Treasure!", build.offer_gifts(number))
+
+
 ## The chosen card has landed in the hero.
 func _release(id: StringName) -> void:
 	_to_choose -= 1

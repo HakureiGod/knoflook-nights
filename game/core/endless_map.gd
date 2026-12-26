@@ -156,10 +156,10 @@ func cave_at(place: Vector2) -> Vector2i:
 	return Vector2i((place / _caves.apart()).round()) if _caves != null else Vector2i.ZERO
 
 
-## A spot some caves away from the first one, along the tunnels: so you can really get there.
-func further_on(caves: int, luck: RandomNumberGenerator) -> Vector2:
-	var before := Vector2i.ZERO
-	var cave := Vector2i.ZERO
+## A spot some caves away from this one, along the tunnels: so you can really get there.
+func further_on(caves: int, luck: RandomNumberGenerator, from := Vector2i.ZERO) -> Vector2:
+	var before := from
+	var cave := from
 	for turn: int in caves:
 		var ways := _caves.leads_to(cave).filter(func(one: Vector2i) -> bool: return one != before)
 		if ways.is_empty():

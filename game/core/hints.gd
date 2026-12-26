@@ -1,15 +1,17 @@
 class_name Hints
 extends RefCounted
-## Three short hints for someone who plays for the first time. Each stays until you have done what it says,
+## A few short hints for someone who plays for the first time. Each stays until you have done what it says,
 ## and never comes back.
 
 const MOVE := &"move"
 const CLOVES := &"cloves"
 const CHEST := &"chest"
+const TREASURE := &"treasure"
 const TEXTS := {
 	MOVE: "Drag your thumb to walk",
 	CLOVES: "Pick up cloves to get stronger",
 	CHEST: "Walk to the chest to open it",
+	TREASURE: "Stand on the X to dig up a treasure",
 }
 const WALKED := 2.0  # metres
 const LEAST := 3.0  # seconds; time to read it, also when you did it at once
@@ -34,7 +36,7 @@ func is_over() -> bool:
 
 ## Call it once a frame while the night goes on. walked: metres since the last time. Returns the hint that
 ## was just learned, or nothing.
-func tick(seconds: float, walked: float, has_cloves: bool, has_chest: bool) -> StringName:
+func tick(seconds: float, walked: float, has_cloves: bool, has_chest: bool, sees_treasure: bool = false) -> StringName:
 	_walked += walked
 	if _walked >= WALKED:
 		_done[MOVE] = true
@@ -56,6 +58,8 @@ func tick(seconds: float, walked: float, has_cloves: bool, has_chest: bool) -> S
 		_show(CLOVES)
 	elif CHEST not in _known and has_chest:
 		_show(CHEST)
+	elif TREASURE not in _known and sees_treasure:
+		_show(TREASURE)
 	return &""
 
 
@@ -64,12 +68,12 @@ func has_gathered() -> void:
 
 
 ## Whoever has opened one needs no hint any more. Returns whether that is news.
-func has_opened() -> bool:
-	_done[CHEST] = true
-	if CHEST in _known:
+func has_opened(what: StringName = CHEST) -> bool:
+	_done[what] = true
+	if what in _known:
 		return false
-	_known.append(CHEST)
-	if showing == CHEST:
+	_known.append(what)
+	if showing == what:
 		showing = &""
 		_wait = WAIT
 	return true

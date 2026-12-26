@@ -165,4 +165,5 @@ func test_hints_wait_for_you_and_go() -> void:
 	check_equal(hints.showing, Hints.CHEST, "the first chest")
 	check(hints.has_opened(), "learned")
 	check(not hints.has_opened(), "only once")
+	check(hints.has_opened(Hints.TREASURE), "and the treasure")
 	check(hints.is_over() and hints.showing == &"", "never again")

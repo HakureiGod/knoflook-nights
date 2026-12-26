@@ -46,6 +46,7 @@ const ANVIL_REACH := 1.5  # metres
 const ANVIL_NEAR := 4.0
 const HIT_PUSH := 0.9
 const LAST_FEW := 3  # of a wave in the dungeon: arrows show where they are
+const TREASURE_SEEN := 6.0  # metres; from here a hint tells what to do
 const CROSS_SECONDS := 0.2  # through a door: this long to dark, and as long to light again
 const CATCH_UP_AT := 3.0  # seconds into the night: goals from before they were in the game
 const HARD_GOLD := 1.5  # times the gold of a normal night
@@ -109,6 +110,8 @@ var _breakables: Breakables
 var _finds := Finds.new()
 var _hidden: Hidden  # null in the camp
 var _find_view := FindView.new()
+var _treasure: TreasureMap  # null in the camp
+var _treasure_view := TreasureView.new(_camera)
 var _eat_show := EatShow.new()
 var _sparkles := HealingSparkles.new()
 var _eaten: int = 0  # the health that the last food gave
@@ -375,7 +378,8 @@ func _show_hints(delta: float) -> void:
 	var is_out := not _is_in_camp and _waves != null and _health.left > 0 and not _night_end.is_on()
 	if is_out and not _hints.is_over():
 		var walked := _hero.heading.length() * _hero.speed * delta if _set_out_left <= 0.0 else 0.0
-		var learned := _hints.tick(delta, walked, _cloves.count > 0, not _chests.lying.is_empty())
+		var learned := _hints.tick(delta, walked, _cloves.count > 0, not _chests.lying.is_empty(),
+			_has_treasure() and _treasure.place.distance_to(_hero.place) < TREASURE_SEEN)
 		if learned != &"":
 			Memory.remember_hint(learned)
 	_hint_view.show_hint(_hints.showing if is_out else &"", delta)
@@ -793,6 +797,8 @@ func _build_world() -> void:
 	world.add_child(_coin_view)
 	world.add_child(_chest_view)
 	world.add_child(_find_view)
+	world.add_child(_treasure_view)
+	world.add_child(_treasure_view.circle)
 	world.add_child(_visitor_view)
 	world.add_child(_spot_view.circles)
 	world.add_child(_spot_view)
@@ -909,6 +915,7 @@ func _move_horde(delta: float) -> void:
 		_look_for_finds()
 		_look_for_visitors()
 		_look_for_spots()
+		_look_for_treasure()
 		_look_for_chest()
 		_look_for_anvil()
 		_look_for_doors()
@@ -925,6 +932,7 @@ func _move_horde(delta: float) -> void:
 	_gold.text = str(_level_up.build.gold)
 	_chest_view.show_chests()
 	_find_view.show_finds()
+	_treasure_view.show_treasure(delta)
 	_visitor_view.show_visitors(delta)
 	_spot_view.show_spots(_hero.foot(), delta)
 	_dungeon_view.show_dungeon(_hero.place, delta)
@@ -1323,6 +1331,7 @@ func _point() -> void:
 	var friend := _visitors.pointed_at()
 	_pointers.follow_friends(PackedVector2Array([friend] if friend != Vector2.INF else []), _visitors.is_in_a_hurry())
 	_pointers.follow_dungeons(PackedVector2Array([_dungeon.door()] if _dungeon.is_felt(_hero.place) else []))
+	_pointers.follow_treasure(PackedVector2Array([_treasure.place] if _has_treasure() else []))
 	var is_hurt := _health.left < _health.most
 	_pointers.follow_spots(_spots.felt(_hero.place, Spots.SHRINE),
 		_spots.felt(_hero.place, Spots.CAMPFIRE) if is_hurt else PackedVector2Array())
@@ -1488,6 +1497,8 @@ func _keep_dungeon_apart() -> void:
 		_dungeon.others.append(_visitors.guest.place)
 	if _anvil.is_there():
 		_dungeon.others.append(_anvil.place)
+	if _has_treasure():
+		_dungeon.others.append(_treasure.place)
 	for chest: Chests.Chest in _chests.lying:
 		_dungeon.others.append(chest.place)
 
@@ -1501,7 +1512,39 @@ func _look_for_spots() -> void:
 	if _hidden != null and not _is_inside and _hidden.settle():
 		_finds.drop(_hidden.weapon.id, _hidden.place)
 	_dungeon.light_candles(_horde, _candle, _candle_health, _hero.place, _is_inside)
+	if not _is_inside and _boss == null:
+		var early := _spots.look_for_early(_waves.seconds, _hero.place)
+		if early != null:
+			_visitor_view.puff(early.place)
+			_sounds.play(&"visitor", 0.85)
 	_spots.tick(_place_outside(), _health.left < _health.most and not _is_inside)
+
+
+func _has_treasure() -> bool:
+	return _treasure != null and _treasure.is_there()
+
+
+## Standing on the X digs it up.
+func _look_for_treasure() -> void:
+	if _treasure == null or _waves == null or _health.left <= 0 or _is_inside or _set_out_left > 0.0:
+		return
+	if _is_dawn or not _treasure.tick(_hero.place, _is_free()):
+		return
+	if _hints.has_opened(Hints.TREASURE):
+		Memory.remember_hint(Hints.TREASURE)
+	_count_goal(&"dug")
+	_sounds.play(&"chest")
+	_sounds.buzz(50)
+	_hint_view.modulate.a = 0.0  # it would stand still behind the cards
+	_level_up.offer_gifts(_treasure.count - 1)
+
+
+func _use_treasure() -> void:
+	_treasure = TreasureMap.new(_map, randi())
+	_treasure_view.use(_treasure)
+	_treasure.scooped.connect(func(_place: Vector2) -> void:
+		_sounds.play(&"land", randf_range(0.6, 0.75))
+		_sounds.buzz(15))
 
 
 ## Where the hero is, or the door they went in through.
@@ -2049,6 +2092,7 @@ func _start_over(in_parts: bool = false) -> void:
 	_use_dungeon()
 	_use_carts()
 	_hidden = Hidden.new(_map, _place, randi())
+	_use_treasure()
 	_breakables = Breakables.new(_map, EnemyKind.load_all())
 	_hero.start_over()
 	_camp.build_up(_hero.place)

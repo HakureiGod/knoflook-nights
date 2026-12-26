@@ -18,6 +18,10 @@ const EVER_MORE := 0.5
 const LATE_FROM := 15  # from this level on the late horde would give a level every few seconds, so they need more
 const LATE_MORE := 16.0
 const LEAST_BOOST := 0.3  # however bad the deals
+const GOLD := &"gold"  # the card of a treasure
+const FIRST_GOLD := 20
+const MORE_GOLD := 5  # for each treasure before it
+const MOST_GOLD := 40
 const START_WEAPON := &"garlic_cloud"
 
 class Card:
@@ -53,6 +57,7 @@ var _treasures: Array = []  # only found in special places; they take no slot an
 var _extra: Dictionary = {}
 var _boosts: Dictionary = {}
 var _gold_rest: float = 0.0
+var _gold_offered: int = 0
 var _luck := RandomNumberGenerator.new()
 
 
@@ -169,7 +174,35 @@ func offer_weapons() -> Array[Card]:
 	return cards.slice(0, CARDS)
 
 
+## What is under an X: a weapon, a charm and gold. A new weapon as long as there is a free slot. number: how many treasures
+## there were before. Once nothing is left to improve there are only two.
+func offer_gifts(number: int) -> Array[Card]:
+	var weapon_cards: Array[Card] = []
+	var charm_cards: Array[Card] = []
+	for card: Card in _possible():
+		if _weapons.any(func(one: WeaponKind) -> bool: return one.id == card.id):
+			weapon_cards.append(card)
+		else:
+			charm_cards.append(card)
+	var fresh := weapon_cards.filter(func(card: Card) -> bool: return card.level == 1)
+	if not fresh.is_empty():
+		weapon_cards = fresh
+	var gifts: Array[Card] = []
+	for cards: Array[Card] in [weapon_cards, charm_cards]:
+		if not cards.is_empty():
+			gifts.append(cards[_luck.randi() % cards.size()])
+	if gifts.size() < 2:
+		gifts.append(_card(_extra, 0))
+	_gold_offered = mini(FIRST_GOLD + MORE_GOLD * number, MOST_GOLD)
+	var worth := floori(_gold_offered * boost(&"gold") * gold_part + 0.0001)
+	gifts.append(_card({"id": GOLD, "name": "%d gold" % worth, "text": "For the merchant or the garlic plant"}, 0))
+	return gifts
+
+
 func choose(id: StringName) -> void:
+	if id == GOLD:
+		earn(_gold_offered)
+		return
 	for charm: Dictionary in _charms + [_extra]:
 		if StringName(charm.id) == id:
 			var what := StringName(charm.boosts)

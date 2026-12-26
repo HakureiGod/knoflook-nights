@@ -15,6 +15,8 @@ const DARK := Color("18142a")
 const LENGTH := 9.0
 const HALF_WIDTH := 6.0
 const NUDGES_PER_SECOND := 1.5
+const CROSS := 3.5  # half its size
+const CROSS_BEHIND := 18.0
 const NUDGE := 3.0  # pixels
 
 var _camera: Camera3D
@@ -24,6 +26,7 @@ var _friends := PackedVector2Array()
 var _shrines := PackedVector2Array()
 var _fires := PackedVector2Array()
 var _dungeons := PackedVector2Array()
+var _treasures := PackedVector2Array()
 var _blinks: bool = false
 var _foot := Vector3.ZERO
 var _seconds: float = 0.0
@@ -66,6 +69,7 @@ func point_out(foot: Vector3, doors: PackedVector2Array, wanted: PackedVector2Ar
 	_shrines = PackedVector2Array()
 	_fires = PackedVector2Array()
 	follow_dungeons(doors)
+	_treasures = PackedVector2Array()
 
 
 func follow_dungeons(dungeons: PackedVector2Array) -> void:
@@ -75,11 +79,19 @@ func follow_dungeons(dungeons: PackedVector2Array) -> void:
 		queue_redraw()
 
 
+func follow_treasure(treasures: PackedVector2Array) -> void:
+	_treasures = treasures
+	if not treasures.is_empty():
+		visible = true
+		queue_redraw()
+
+
 func _process(delta: float) -> void:
 	_seconds += delta
 
 
 func _draw() -> void:
+	_draw_arrows(_treasures, GOLD, true)
 	_draw_arrows(_wanted, GOLD)
 	_draw_arrows(_shrines, BLUE)
 	_draw_arrows(_fires, ORANGE)
@@ -89,7 +101,7 @@ func _draw() -> void:
 		_draw_arrows(_friends, WHITE)
 
 
-func _draw_arrows(places: PackedVector2Array, colour: Color) -> void:
+func _draw_arrows(places: PackedVector2Array, colour: Color, has_cross: bool = false) -> void:
 	var screen := get_viewport_rect().size
 	var hero := _camera.unproject_position(_foot)
 	for place: Vector2 in places:
@@ -99,7 +111,18 @@ func _draw_arrows(places: PackedVector2Array, colour: Color) -> void:
 		var way := (spot - _foot).normalized()
 		var beside := (_camera.unproject_position(_foot + way) - hero).normalized()
 		var nudge := absf(sin(_seconds * PI * NUDGES_PER_SECOND)) * NUDGE
-		_draw_arrow(FlockWarning.edge_place(hero, beside, screen) - beside * nudge, beside, colour)
+		var tip := FlockWarning.edge_place(hero, beside, screen) - beside * nudge
+		_draw_arrow(tip, beside, colour)
+		if has_cross:
+			_draw_cross((tip - beside * CROSS_BEHIND).round(), colour)
+
+
+## The X of the treasure map, behind its arrow.
+func _draw_cross(middle: Vector2, colour: Color) -> void:
+	for line: Array in [[DARK, 4.5, 1.0], [colour, 2.0, 0.0]]:
+		var arm: float = CROSS + line[2]
+		draw_line(middle - Vector2(arm, arm), middle + Vector2(arm, arm), line[0], line[1])
+		draw_line(middle - Vector2(arm, -arm), middle + Vector2(arm, -arm), line[0], line[1])
 
 
 func _draw_arrow(tip: Vector2, way: Vector2, colour: Color) -> void:
