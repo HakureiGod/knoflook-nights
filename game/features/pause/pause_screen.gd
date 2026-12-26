@@ -44,6 +44,13 @@ func begin(build: Build, clock: String) -> void:
 	open_again()
 
 
+## Back from the map: straight to the countdown.
+func count_down_after(build: Build, clock: String) -> void:
+	_build = build
+	_clock = clock
+	count_down()
+
+
 ## Also back from the settings or the recipe book.
 func open_again() -> void:
 	_stop_counting()

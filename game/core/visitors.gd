@@ -18,6 +18,7 @@ const GOODBYE := 2.5  # seconds between meeting and going
 const CRUMB := 0.1  # metres between two places the follower remembers
 const FOLLOW_SPEED := 3.8  # metres per second; the hero is a little faster
 const BEHIND := 1.3  # metres; closer they don't come
+const LOOKS_ROUND := 40  # times, for a place where the hero has been
 const LOST := 9.0  # metres; further away they stop and wait
 const SAFE_NEAR := 4.0  # metres from the fire
 const SEAT := Vector2(1.2, 0.2)  # beside the fire
@@ -63,6 +64,8 @@ var moments: Array[float] = []  ## the seconds at which someone comes tonight
 
 var _stay: float
 var _hurry: float
+var explored: Explored  ## they turn up where the hero has been, if they can; null: anywhere
+
 var _away: Vector2
 var _journey: Vector2
 var _journey_time: float
@@ -189,9 +192,22 @@ func invite(hero: Vector2, map: WorldMap, wanted: StringName = &"") -> void:
 		turn = _still_to_come.find_custom(func(kind: Kind) -> bool: return kind.id == wanted)
 	guest.kind = _still_to_come.pop_at(turn)
 	guest.look = guest.kind.looks[_luck.randi() % guest.kind.looks.size()]
-	guest.place = map.open_place(hero, _away.x, _away.y, _luck)
+	guest.place = _place_to_come(hero, map)
 	guest.left = _stay
 	came.emit(guest)
+
+
+func _place_to_come(hero: Vector2, map: WorldMap) -> Vector2:
+	var place := map.open_place(hero, _away.x, _away.y, _luck)
+	if explored == null:
+		return place
+	for turn: int in LOOKS_ROUND:
+		if explored.sees(place):
+			return place
+		var way := Vector2.from_angle(_luck.randf() * TAU) * _luck.randf_range(_away.x, _away.y)
+		if explored.sees(hero + way):
+			place = map.open_place(hero + way, 0.0, 3.0, _luck)
+	return place
 
 
 func send_away() -> void:

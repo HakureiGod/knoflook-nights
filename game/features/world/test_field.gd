@@ -115,6 +115,9 @@ var _chests := Chests.new()
 var _breakables: Breakables
 var _finds := Finds.new()
 var _layout: Layout  # where everything of this night lies
+var _explored: Explored  # what the hero has seen of this world
+var _small_map := SmallMap.new()
+var _map_screen := MapScreen.new()
 var _hidden: Hidden  # null in the camp
 var _find_view := FindView.new()
 var _treasure: TreasureMap  # null in the camp
@@ -321,6 +324,7 @@ func _ready() -> void:
 	add_child(_hurt_edge)
 	move_child(_hurt_edge, _screen.get_index() + 1)  # under everything you read or tap
 	_set_up_fast_button()
+	_set_up_map()
 	_set_up_pause()
 	_set_up_menu()
 	_night_end.sounds = _sounds
@@ -387,6 +391,7 @@ func _process(delta: float) -> void:
 	_clouds.size = _screen.size
 	_follow_hero()
 	_move_horde(delta)
+	_show_map()
 	_show_hints(delta)
 
 
@@ -455,6 +460,100 @@ func _light_up_fast() -> void:
 			_fast_button.remove_theme_color_override(state)
 
 
+func _set_up_map() -> void:
+	_deals_made.add_sibling(_small_map)
+	_small_map.pressed.connect(_open_map)
+	add_child(_map_screen)
+	_map_screen.closed.connect(func() -> void: _pause_screen.count_down_after(_level_up.build, _clock.text))
+
+
+func _open_map() -> void:
+	if not _may_pause() or _is_inside or _crossing > 0.0:
+		return
+	get_tree().paused = true
+	_steering.release()
+	_sounds.play(&"choose")
+	_map_screen.begin(Places.find(_place).name, _explored.middle(), _things_found())
+
+
+## A new night: nothing is known yet.
+func _use_map() -> void:
+	_explored = Explored.new(_map)
+	_small_map.sheet.use(_explored)
+	_map_screen.sheet.use(_explored)
+	_visitors.explored = _explored
+
+
+func _show_map() -> void:
+	if _is_making_place or _is_inside:
+		return
+	_explored.look(_hero.place)
+	_explored.work()
+	if not _is_in_camp:
+		_small_map.sheet.show_map(_hero.place, _things_found())
+
+
+## Everything on the map: kind to places. What lies in the fog isn't there.
+func _things_found() -> Dictionary[StringName, PackedVector2Array]:
+	var found: Dictionary[StringName, PackedVector2Array] = {&"home": [Vector2(_map.start) + Vector2(0.5, 0.5)]}
+	found[&"campfire"] = _seen_spots(Spots.CAMPFIRE)
+	found[&"shrine"] = _seen_spots(Spots.SHRINE)
+	if _dungeon.is_there() and _explored.sees(_dungeon.door()):
+		found[&"dungeon"] = [_dungeon.door() + Vector2(0.0, -3.0)]
+	found[&"treasure"] = _seen_treasures()
+	found[&"chest"] = PackedVector2Array()
+	for chest: Chests.Chest in _chests.lying:
+		if chest.is_found and _is_out_here(chest.place):
+			found[&"chest"].append(chest.place)
+	for find: Finds.Find in _finds.lying:
+		if _is_hidden_weapon(find) and _explored.sees(find.place):
+			found[&"weapon"] = [find.place]
+	if _anvil.is_there():
+		found[&"anvil"] = [_anvil.place]
+	var friend := _visitors.pointed_at()
+	if friend != Vector2.INF and _knows_friend():
+		found[&"visitor"] = [friend]
+	var boss := _boss.find(_horde) if _boss != null else -1
+	if boss >= 0:
+		found[&"boss"] = [Vector2(_horde.x[boss], _horde.z[boss])]
+	found[&"hero"] = [_hero.place]
+	return found
+
+
+func _seen_spots(kind: StringName) -> PackedVector2Array:
+	var places := PackedVector2Array()
+	for spot: Spots.Spot in _spots.all:
+		if spot.kind == kind and not spot.is_used and _explored.sees(spot.place):
+			places.append(spot.place)
+	return places
+
+
+func _seen_treasures() -> PackedVector2Array:
+	var places := PackedVector2Array()
+	for mark: TreasureMap.Mark in _treasure.marks:
+		if _explored.sees(mark.place):
+			places.append(mark.place)
+	return places
+
+
+## Whoever walks along tells where they want to go, even through the fog.
+func _knows_friend() -> bool:
+	return _visitors.guest.is_following or _explored.sees(_visitors.guest.place)
+
+
+## Not in the room of a dungeon.
+func _is_out_here(place: Vector2) -> bool:
+	return place.distance_to(_hero.place) < DungeonRoom.FAR_AWAY.x / 2.0
+
+
+func _nearest_of(places: PackedVector2Array) -> PackedVector2Array:
+	var nearest := PackedVector2Array()
+	for place: Vector2 in places:
+		if nearest.is_empty() or place.distance_to(_hero.place) < nearest[0].distance_to(_hero.place):
+			nearest = [place]
+	return nearest
+
+
 func _set_up_pause() -> void:
 	add_child(_pause_screen)
 	add_child(_settings_screen)
@@ -484,11 +583,15 @@ func _set_up_pause() -> void:
 
 ## Not while something else has stopped the game, or is about to.
 func _pause() -> void:
-	if _is_in_camp or get_tree().paused or _health.left <= 0 or _level_up.is_busy():
+	if not _may_pause():
 		return
 	get_tree().paused = true
 	_steering.release()
 	_pause_screen.begin(_level_up.build, _clock.text)
+
+
+func _may_pause() -> bool:
+	return not (_is_in_camp or get_tree().paused or _health.left <= 0 or _level_up.is_busy())
 
 
 func _end_pause() -> void:
@@ -519,6 +622,8 @@ func _notification(what: int) -> void:
 				_book_screen.close()
 			elif _settings_screen.visible:
 				_settings_screen.close()
+			elif _map_screen.visible:
+				_map_screen.close()
 			elif _is_in_camp:
 				get_tree().quit()
 			elif _pause_screen.is_counting():
@@ -905,6 +1010,7 @@ func _build_world() -> void:
 
 func _fit(pixels: Vector2i) -> void:
 	_clouds.fit(pixels)
+	_small_map.fit(_screen.size.x / _screen.world_size().x)
 	_camera.fit(pixels)
 	_horde.set_view(_camera.half_width(), _camera.widening(), _camera.sight_below(), _camera.sight_above())
 
@@ -1363,12 +1469,16 @@ func _point() -> void:
 		_horde_view.boss_height = (_boss as Nightmare).height if _boss is Nightmare else (_boss as GiantBat).height if _boss is GiantBat else 0.0
 	_pointers.follow(_hero.foot(), wanted, feared)
 	var friend := _visitors.pointed_at()
-	_pointers.follow_friends(PackedVector2Array([friend] if friend != Vector2.INF else []), _visitors.is_in_a_hurry())
-	_pointers.follow_dungeons(PackedVector2Array([_dungeon.door()] if _dungeon.is_felt(_hero.place) else []))
-	_pointers.follow_treasure(PackedVector2Array([_treasure.place()] if _treasure.nearest != null else []))
+	_pointers.follow_friends(PackedVector2Array([friend] if friend != Vector2.INF and _knows_friend() else []), _visitors.is_in_a_hurry())
+	_pointers.follow_dungeons(PackedVector2Array([_dungeon.door()] if _dungeon.is_felt(_hero.place) and _explored.sees(_dungeon.door()) else []))
+	_pointers.follow_treasure(_nearest_of(_seen_treasures()))
 	var is_hurt := _health.left < _health.most
-	_pointers.follow_spots(_spots.felt(_hero.place, Spots.SHRINE),
-		_spots.felt(_hero.place, Spots.CAMPFIRE) if is_hurt else PackedVector2Array())
+	_pointers.follow_spots(_only_seen(_spots.felt(_hero.place, Spots.SHRINE)),
+		_only_seen(_spots.felt(_hero.place, Spots.CAMPFIRE)) if is_hurt else PackedVector2Array())
+
+
+func _only_seen(places: PackedVector2Array) -> PackedVector2Array:
+	return PackedVector2Array(Array(places).filter(_explored.sees))
 
 
 ## Chests and unique things, but not those on the other side of a dungeon's door.
@@ -1378,10 +1488,9 @@ func _rewards_here() -> PackedVector2Array:
 		if chest.is_found:
 			places.append(chest.place)
 	for find: Finds.Find in _finds.lying:
-		if find.kind == Finds.GRAVE_CANDLE or (_is_hidden_weapon(find) and _hidden.is_felt(_hero.place)):
+		if find.kind == Finds.GRAVE_CANDLE or (_is_hidden_weapon(find) and _hidden.is_felt(_hero.place) and _explored.sees(find.place)):
 			places.append(find.place)
-	return PackedVector2Array(Array(places).filter(func(place: Vector2) -> bool:
-		return place.distance_to(_hero.place) < DungeonRoom.FAR_AWAY.x / 2.0))
+	return PackedVector2Array(Array(places).filter(_is_out_here))
 
 
 func _is_hidden_weapon(find: Finds.Find) -> bool:
@@ -1669,6 +1778,7 @@ func _cross_over() -> void:
 		_grove.roots.clear()
 	_root_view.others = []
 	_use_build()
+	_small_map.visible = not _is_inside
 	if _is_inside:
 		_horde.park()
 		_map.indoors = _dungeon.room
@@ -1694,6 +1804,7 @@ func _stay_outside() -> void:
 	_curtain.color.a = 0.0
 	_room_view.hide()
 	_land.show()
+	_small_map.show()
 
 
 ## The nearest fire lights up the ground round it.
@@ -2182,6 +2293,7 @@ func _start_over(in_parts: bool = false) -> void:
 	_hidden = Hidden.new(_place)
 	_use_treasure()
 	_lay_out()
+	_use_map()
 	_breakables = Breakables.new(_map, EnemyKind.load_all())
 	_hero.start_over()
 	_camp.build_up(_hero.place)
