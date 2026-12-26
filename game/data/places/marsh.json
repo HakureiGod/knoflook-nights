@@ -1,6 +1,7 @@
 {
   "version": 1,
   "name": "Misty Marsh",
+  "size": 240,
   "look": "marsh",
   "paths": {"apart": 30, "right": 0.9, "down": 0.75, "wide": 2, "bend": 4},
   "ponds": {"apart": 32, "share": 1, "smallest": 3.2, "largest": 9.5},

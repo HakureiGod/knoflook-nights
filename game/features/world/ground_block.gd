@@ -26,7 +26,7 @@ var shallows: Image  ## where you can wade, or null
 ## block: its number, counted in blocks.
 func _init(map: GroundMap, block: Vector2i) -> void:
 	_map = map
-	_area = Rect2i(block * EndlessMap.BLOCK, Vector2i.ONE * EndlessMap.BLOCK)
+	_area = Rect2i(block * WorldMap.BLOCK, Vector2i.ONE * WorldMap.BLOCK)
 	_level = GroundPicture.level(map) * METRE
 
 

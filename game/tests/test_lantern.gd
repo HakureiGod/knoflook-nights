@@ -70,7 +70,7 @@ func test_more_beams_and_wider_ones() -> void:
 
 
 func test_rock_stops_the_light() -> void:
-	var map := GroundMap.from_file("res://data/places/mine.json") as EndlessMap
+	var map := GroundMap.from_file("res://data/places/mine.json") as WorldMap
 	map.begin(2)
 	var light := Light.new()
 	light.reach = 14.0
@@ -136,7 +136,7 @@ func test_you_can_walk_to_it() -> void:
 	_begin()
 	for where: StringName in [Places.FIRST, Places.MINE]:
 		for seed_number: int in [1, 2, 3, 4]:
-			var map := GroundMap.from_file("res://data/places/%s.json" % where) as EndlessMap
+			var map := GroundMap.from_file("res://data/places/%s.json" % where) as WorldMap
 			map.begin(seed_number)
 			var hidden := Hidden.new(map, where, seed_number)
 			var calls := 0
@@ -150,7 +150,7 @@ func test_you_can_walk_to_it() -> void:
 	_end()
 
 
-func _can_get_there(map: EndlessMap, place: Vector2) -> bool:
+func _can_get_there(map: WorldMap, place: Vector2) -> bool:
 	var goal := Vector2i(place.floor())
 	var seen: Dictionary[Vector2i, bool] = {map.start: true}
 	var rim: Array[Vector2i] = [map.start]

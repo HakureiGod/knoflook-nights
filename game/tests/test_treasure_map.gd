@@ -2,8 +2,8 @@ extends TestCase
 ## The X in the ground, and what is under it.
 
 
-func _place(name: String, world: int) -> EndlessMap:
-	var map := GroundMap.from_file("res://data/places/%s.json" % name) as EndlessMap
+func _place(name: String, world: int) -> WorldMap:
+	var map := GroundMap.from_file("res://data/places/%s.json" % name) as WorldMap
 	map.begin(world)
 	return map
 
@@ -25,7 +25,7 @@ func _dig(treasure: TreasureMap) -> int:
 
 
 ## Whether you can walk from here to there.
-func _has_way(map: EndlessMap, from: Vector2, to: Vector2) -> bool:
+func _has_way(map: WorldMap, from: Vector2, to: Vector2) -> bool:
 	var goal := Vector2i(to.floor())
 	var area := Rect2(from, Vector2.ZERO).expand(to).grow(45.0)
 	var found: Dictionary = {Vector2i(from.floor()): true}

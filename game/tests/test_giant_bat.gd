@@ -104,7 +104,7 @@ func test_you_can_slip_through_every_ring() -> void:
 
 
 func test_rock_stops_the_sound() -> void:
-	var map := GroundMap.from_file("res://data/places/mine.json") as EndlessMap
+	var map := GroundMap.from_file("res://data/places/mine.json") as WorldMap
 	map.begin(2)
 	var ring := GiantBat.Ring.new(Vector2(0.5, 0.5), 0.0)
 	var bat := GiantBat.new(EnemyKind.find(_kinds, &"giant_bat"), map)
@@ -118,7 +118,7 @@ func test_rock_stops_the_sound() -> void:
 
 
 func test_it_lands_where_you_can_walk() -> void:
-	var map := GroundMap.from_file("res://data/places/mine.json") as EndlessMap
+	var map := GroundMap.from_file("res://data/places/mine.json") as WorldMap
 	map.begin(4)
 	var bat := GiantBat.new(EnemyKind.find(_kinds, &"giant_bat"), map)
 	for number: int in 40:

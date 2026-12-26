@@ -47,7 +47,7 @@ var looks: Array[Look] = []
 var comes_at: float = INF  ## seconds
 var others := PackedVector2Array()  ## places to stay away from
 
-var _map: EndlessMap
+var _map: WorldMap
 var _fight_data: Dictionary
 var _reward: Dictionary
 var _is_opening: bool = false
@@ -55,7 +55,7 @@ var _luck := RandomNumberGenerator.new()
 var _away: Vector2
 
 
-func _init(map: EndlessMap, luck_seed: int = 1) -> void:
+func _init(map: WorldMap, luck_seed: int = 1) -> void:
 	_map = map
 	_luck.seed = luck_seed
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FILE))
@@ -77,7 +77,7 @@ func _init(map: EndlessMap, luck_seed: int = 1) -> void:
 
 
 ## One right here that isn't part of the world, to draw it once in time.
-static func sample(map: EndlessMap, place: Vector2) -> Dungeon:
+static func sample(map: WorldMap, place: Vector2) -> Dungeon:
 	var dungeon := Dungeon.new(map)
 	dungeon.area = Rect2i(Vector2i(place.floor()), SIZE)
 	dungeon.room = DungeonRoom.new(dungeon.area.position - DungeonRoom.FAR_AWAY, dungeon.look.pillars)
@@ -188,5 +188,8 @@ func _fits(building: Rect2i) -> bool:
 		return false
 	for place: Vector2 in others:
 		if place.distance_to(Vector2(building.get_center())) < FROM_OTHERS:
+			return false
+	for corner: Vector2i in [building.position, Vector2i(building.end.x, building.position.y)]:
+		if not _map.edge.has_inside(Vector2(corner), SIDE) or not _map.edge.has_inside(Vector2(corner) + Vector2(0.0, SIZE.y + YARD), SIDE):
 			return false
 	return _map.is_free_land(needed)

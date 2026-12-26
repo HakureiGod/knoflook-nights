@@ -14,6 +14,7 @@ const TICKS_PER_SECOND := 30.0
 const TICK := 1.0 / TICKS_PER_SECOND
 const ROOM_STEP := 100
 const BOSS_FURTHEST := 13.0  # metres from the hero
+const MORE_ATTEMPTS := 30
 const CAVE_ATTEMPTS := 16
 const GROUND_PART := 0.35  # the part of a hop spent on the ground
 
@@ -840,10 +841,14 @@ func _appear(i: int, hero: Vector2, hero_direction: Vector2) -> void:
 			best_ahead = ahead
 	if _map.is_underground():  # most of it is rock, so look further, and only where a way leads to the hero
 		best = _spot_in_caves(best, hero, hero_direction)
-	if best == Vector2.ZERO:  # only water found: below the screen, where the next tick sorts it out
-		best = Vector2(0.0, _sight.spawn_below)
-		if _map.is_underground():
-			best = _map.nearest_walkable(hero + best) - hero
+	for attempt: int in MORE_ATTEMPTS:  # at the edge of the world only one or two sides are left
+		if best != Vector2.ZERO:
+			break
+		var spot := _sight.hidden_spot(_luck)
+		if not _wet_at(hero.x + spot.x, hero.y + spot.y):
+			best = spot
+	if best == Vector2.ZERO:
+		best = _map.nearest_walkable(hero + Vector2(0.0, _sight.spawn_below)) - hero
 	x[i] = hero.x + best.x
 	z[i] = hero.y + best.y
 	old_x[i] = x[i]

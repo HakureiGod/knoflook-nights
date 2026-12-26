@@ -17,14 +17,14 @@ func _put(horde: Horde, id: StringName, place: Vector2, health: int = 1000) -> i
 	return horde.count - 1
 
 
-func _marsh(world: int) -> EndlessMap:
-	var map := GroundMap.from_file("res://data/places/marsh.json") as EndlessMap
+func _marsh(world: int) -> WorldMap:
+	var map := GroundMap.from_file("res://data/places/marsh.json") as WorldMap
 	map.begin(world)
 	return map
 
 
 ## A square near the start with this ground this far to all sides.
-func _find(map: EndlessMap, ground: String, room: int = 1) -> Vector2:
+func _find(map: WorldMap, ground: String, room: int = 1) -> Vector2:
 	for away: int in range(6, 90):
 		for part: int in away * 6:
 			var square := map.start + Vector2i(Vector2.from_angle(TAU * part / (away * 6.0)) * away)

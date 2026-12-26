@@ -7,7 +7,7 @@ var _kinds := EnemyKind.load_all()
 
 
 func test_one_in_four_has_something_unique() -> void:
-	var map := GroundMap.from_file("res://data/places/greenwood.json") as EndlessMap
+	var map := GroundMap.from_file("res://data/places/greenwood.json") as WorldMap
 	map.begin(3)
 	var dungeon := Dungeon.new(map, 5)
 	check_equal(dungeon.chest_items(), 3, "three upgrades")

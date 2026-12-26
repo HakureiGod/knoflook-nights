@@ -1,5 +1,5 @@
 extends TestCase
-## The Old Mine: caves and tunnels without an end, where nobody gets stuck.
+## The Old Mine: caves and tunnels where nobody gets stuck.
 
 const AROUND := 80  # squares to every side
 const WALKED := 130  # further than that, because the way to a cave may lead round
@@ -7,8 +7,8 @@ const WORLDS := 3
 const MINE := "res://data/places/mine.json"
 
 
-func _mine(world: int) -> EndlessMap:
-	var map := GroundMap.from_file(MINE) as EndlessMap
+func _mine(world: int) -> WorldMap:
+	var map := GroundMap.from_file(MINE) as WorldMap
 	map.begin(world)
 	return map
 
@@ -120,7 +120,7 @@ func test_enemies_find_you() -> void:
 
 func test_nothing_is_in_the_way_of_the_camera() -> void:
 	for world: int in range(1, 5):
-		var map := GroundMap.from_file(MINE) as EndlessMap
+		var map := GroundMap.from_file(MINE) as WorldMap
 		map.begin(world)
 		var rocks := 0
 		for row: int in range(-49, -13):

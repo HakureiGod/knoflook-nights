@@ -99,14 +99,14 @@ func test_more_and_less_health() -> void:
 	check_equal([health.most, health.left], [60, 50], "only what doesn't fit is lost")
 
 
-func _greenwood(world: int) -> EndlessMap:
-	var map := GroundMap.from_file("res://data/places/greenwood.json") as EndlessMap
+func _greenwood(world: int) -> WorldMap:
+	var map := GroundMap.from_file("res://data/places/greenwood.json") as WorldMap
 	map.begin(world)
 	return map
 
 
 ## A corner may be cut a little.
-func _is_shore(map: EndlessMap, place: Vector2) -> bool:
+func _is_shore(map: WorldMap, place: Vector2) -> bool:
 	for way: Vector2 in [Vector2.ZERO, Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
 		if map.can_walk(place + way * 0.1):
 			return true

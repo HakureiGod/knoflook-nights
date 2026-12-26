@@ -45,7 +45,7 @@ var power_left: float = 0.0  ## seconds
 var is_patient: bool = false
 var near: Array[Spot] = []  ## those in the cells round the hero
 
-var _map: EndlessMap
+var _map: WorldMap
 var _luck := RandomNumberGenerator.new()
 var _apart: float
 var _share: float
@@ -57,7 +57,7 @@ var _cell := Vector2i.MAX
 var _had_early: bool = false
 
 
-func _init(map: EndlessMap, luck_seed: int = 1) -> void:
+func _init(map: WorldMap, luck_seed: int = 1) -> void:
 	_map = map
 	_luck.seed = luck_seed
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FILE))
@@ -197,12 +197,16 @@ func _spot_in(cell: Vector2i) -> Spot:
 
 
 func _has_spot(cell: Vector2i) -> bool:
-	return _map.luck_for("spot", cell).randf() < _share
+	return _is_inside(cell) and _map.luck_for("spot", cell).randf() < _share
+
+
+func _is_inside(cell: Vector2i) -> bool:
+	return _map.edge.has_inside((Vector2(cell) + Vector2(0.5, 0.5)) * _apart)
 
 
 func _make_spot(cell: Vector2i) -> Spot:
 	var luck := _map.luck_for("spot", cell)
-	if luck.randf() >= _share:
+	if not _is_inside(cell) or luck.randf() >= _share:
 		return null
 	var total := 0.0
 	for share: float in _kinds.values():

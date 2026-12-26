@@ -14,6 +14,8 @@ global uniform sampler2D beam_ends : filter_linear, repeat_enable;  // per direc
 
 global uniform vec4 mist;  // fog banks: how far they drifted (x, z), whether there are any (above 1: it is everywhere), and how many metres stay clear round the hero
 
+global uniform vec4 mist_edge;  // the end of the world: its middle (x, z), half its size, and how round its corners are
+
 const vec3 MIST_COLOR = vec3(0.70, 0.80, 0.74);
 const vec3 MIST_LIGHT = vec3(0.42, 0.47, 0.52);  // at least: it's never quite dark in there
 const float MIST_MOST = 0.94;
@@ -72,6 +74,9 @@ float mist_noise(vec2 at) {
 float mist_at(vec2 at) {
 	vec2 from = at - mist.xy;
 	float bank = mist_noise(from / vec2(17.0, 11.0)) * 0.72 + mist_noise((from + mist.xy * 0.45) / vec2(5.5, 3.6)) * 0.28;
+	vec2 out_there = abs(at - mist_edge.xy) - (mist_edge.z - mist_edge.w);
+	float beyond = length(max(out_there, 0.0)) + min(0.0, max(out_there.x, out_there.y)) - mist_edge.w;
+	bank += smoothstep(2.0, 11.0, beyond) * 0.7;
 	return smoothstep(0.5, 0.63, bank + (mist.z - 1.0) * 0.6) * smoothstep(mist.w, mist.w + 3.0, distance(at, hero_position.xz)) * MIST_MOST;
 }
 

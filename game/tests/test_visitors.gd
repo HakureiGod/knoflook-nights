@@ -2,8 +2,8 @@ extends TestCase
 ## The friendly ones who come by.
 
 
-func _greenwood(world: int) -> EndlessMap:
-	var map := GroundMap.from_file("res://data/places/greenwood.json") as EndlessMap
+func _greenwood(world: int) -> WorldMap:
+	var map := GroundMap.from_file("res://data/places/greenwood.json") as WorldMap
 	map.begin(world)
 	return map
 
@@ -32,7 +32,7 @@ func test_you_can_walk_there() -> void:
 
 
 ## Every square you can walk to from here, at most this far to each side.
-func _within_reach(map: EndlessMap, from: Vector2i, most: int) -> Dictionary:
+func _within_reach(map: WorldMap, from: Vector2i, most: int) -> Dictionary:
 	var found: Dictionary = {from: true}
 	var edge: Array[Vector2i] = [from]
 	while not edge.is_empty():

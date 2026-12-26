@@ -56,15 +56,15 @@ func test_the_forest_grows_back() -> void:
 	check(dungeon.look_for_place(Vector2(map.start), Vector2(30.0, 60.0), 2000), "there is room")
 	var yard := Dungeon.yard_of(dungeon.area)
 	check(map.is_cleared(yard.position.x, yard.position.y), "nothing grows there")
-	var block := Rect2i(EndlessMap.block_of(Vector2(dungeon.area.position)) * EndlessMap.BLOCK, Vector2i.ONE * EndlessMap.BLOCK)
+	var block := Rect2i(WorldMap.block_of(Vector2(dungeon.area.position)) * WorldMap.BLOCK, Vector2i.ONE * WorldMap.BLOCK)
 	for item: Dictionary in Scenery.items_in(map, block):
 		check(not Rect2(yard).grow(-0.5).has_point(Vector2(item.foot.x, item.foot.z)), "no tree in the yard")
 	map.begin(6)
 	check(not map.is_cleared(yard.position.x, yard.position.y), "gone in another night")
 
 
-func _greenwood(world: int) -> EndlessMap:
-	var map := GroundMap.from_file("res://data/places/greenwood.json") as EndlessMap
+func _greenwood(world: int) -> WorldMap:
+	var map := GroundMap.from_file("res://data/places/greenwood.json") as WorldMap
 	map.begin(world)
 	return map
 

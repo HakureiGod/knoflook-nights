@@ -1,7 +1,7 @@
 class_name GroundMap
 extends RefCounted
 ## A place as squares: what the ground is, what stands on it, and where you can walk.
-## This one is drawn square by square; EndlessMap makes them up as you go. One square is one metre in the 3D world, 16 pixels in the art.
+## This one is drawn square by square; WorldMap makes them up as you go. One square is one metre in the 3D world, 16 pixels in the art.
 
 const GRASS := "."
 const DIRT := ":"
@@ -9,6 +9,7 @@ const WATER := "~"
 const SHALLOW := ","  # water you can wade through
 const PLANKS := "="
 const ROCK := "#"
+const FOREST := "^"  # too thick to walk through: the edge of the world
 const LONGEST_BRIDGE := 40  # squares
 
 ## What each letter in "things" stands for: the pictures it can use (assets/art/greenwood, mine or marsh).
@@ -35,7 +36,7 @@ var _things: PackedStringArray = []
 
 static func from_file(path: String) -> GroundMap:
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-	var map := EndlessMap.new() if data is Dictionary and (data.has("paths") or data.has("caves")) else GroundMap.new()
+	var map := WorldMap.new() if data is Dictionary and (data.has("paths") or data.has("caves")) else GroundMap.new()
 	if data is Dictionary:
 		map._read(data)
 	else:
@@ -123,6 +124,11 @@ func light_end(from: Vector2, way: Vector2, most: float) -> float:
 		if is_rock(square.x, square.y):
 			return gone
 	return most
+
+
+## Too thick a forest to walk through.
+func is_forest(_column: int, _row: int) -> bool:
+	return false
 
 
 ## Whether this place lies inside a mountain.

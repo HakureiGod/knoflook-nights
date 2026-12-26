@@ -25,13 +25,13 @@ var is_digging: bool = false
 var count: int = 0  ## how many were dug up tonight
 var holes := PackedVector2Array()  ## where they were, the newest last
 
-var _map: EndlessMap
+var _map: WorldMap
 var _luck := RandomNumberGenerator.new()
 var _spot := Vector2.INF
 var _wait: float = 0.0
 
 
-func _init(map: EndlessMap, luck_seed: int = 1) -> void:
+func _init(map: WorldMap, luck_seed: int = 1) -> void:
 	_map = map
 	_luck.seed = luck_seed
 
@@ -88,7 +88,7 @@ func _settle(hero: Vector2) -> void:
 		if _map.is_underground():
 			_spot = _map.further_on(mini(count + 1, MOST_CAVES), _luck, _map.cave_at(hero))
 		else:
-			_spot = hero + Vector2.from_angle(_luck.randf() * TAU) * away(count)
+			_spot = _map.edge.spot_inside(hero, away(count), ROOM, _luck)
 	if _map.prepare(Rect2(_spot, Vector2.ZERO).grow(ROOM + 8.0)):
 		return
 	place = _map.open_place(_spot, 0.0, ROOM, _luck)

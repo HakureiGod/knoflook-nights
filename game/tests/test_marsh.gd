@@ -4,14 +4,14 @@ extends TestCase
 var _kinds := EnemyKind.load_all()
 
 
-func _marsh(world: int) -> EndlessMap:
-	var map := GroundMap.from_file("res://data/places/marsh.json") as EndlessMap
+func _marsh(world: int) -> WorldMap:
+	var map := GroundMap.from_file("res://data/places/marsh.json") as WorldMap
 	map.begin(world)
 	return map
 
 
 ## The first square near the start with this ground, and the same ground on all sides.
-func _find(map: EndlessMap, ground: String) -> Vector2i:
+func _find(map: WorldMap, ground: String) -> Vector2i:
 	for away: int in range(6, 90):
 		for part: int in away * 6:
 			var square := map.start + Vector2i(Vector2.from_angle(TAU * part / (away * 6.0)) * away)
@@ -126,7 +126,7 @@ func test_only_after_dawn_in_the_mine() -> void:
 
 func test_the_fog_drifts_and_stays_away_from_the_fire() -> void:
 	var mist := Mist.new()
-	mist.start_over(3)
+	mist.start_over(3, Edge.new(240.0, Vector2.ZERO, 3))
 	var before := mist._drift
 	mist.blow(1.0, true, true)
 	check_near(mist._clear, Mist.CLEAR_AT_CAMP, 0.01, "you see the whole camp")

@@ -92,7 +92,7 @@ func _init(luck_seed: int = 1) -> void:
 
 ## Call it every horde tick. may_come: not during a boss fight, for example; then they come right after it.
 ## may_talk: not during a level-up, for example.
-func tick(seconds: float, hero: Vector2, map: EndlessMap, may_come: bool, may_talk: bool = true) -> void:
+func tick(seconds: float, hero: Vector2, map: WorldMap, may_come: bool, may_talk: bool = true) -> void:
 	if guest == null:
 		if may_come and expects_friend and seconds >= FRIEND_AT:
 			expects_friend = false
@@ -123,7 +123,7 @@ func tick(seconds: float, hero: Vector2, map: EndlessMap, may_come: bool, may_ta
 		send_away()
 
 
-func _take_along(hero: Vector2, map: EndlessMap) -> void:
+func _take_along(hero: Vector2, map: WorldMap) -> void:
 	if not guest.is_met:
 		guest.goal = map.open_place(guest.place, _journey.x, _journey.y, _luck)
 		guest.left = _journey_time
@@ -157,7 +157,7 @@ func _follow(hero: Vector2, may_talk: bool) -> void:
 		guest._crumbs.remove_at(0)
 
 
-func _go_to(place: Vector2, map: EndlessMap) -> void:
+func _go_to(place: Vector2, map: WorldMap) -> void:
 	_step_to(map.walk(guest.place, (place - guest.place).limit_length(FOLLOW_SPEED * Horde.TICK)))
 
 
@@ -176,7 +176,7 @@ func say_goodbye() -> void:
 
 
 ## Someone comes now. wanted: who; otherwise it's up to luck.
-func invite(hero: Vector2, map: EndlessMap, wanted: StringName = &"") -> void:
+func invite(hero: Vector2, map: WorldMap, wanted: StringName = &"") -> void:
 	send_away()
 	if _still_to_come.is_empty():
 		_still_to_come = kinds.duplicate()

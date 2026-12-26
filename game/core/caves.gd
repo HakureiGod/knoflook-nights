@@ -1,7 +1,8 @@
 class_name Caves
 extends RefCounted
-## The inside of a mountain: one cave in every cell of a wide grid, with tunnels to the caves beside and below it.
-## EndlessMap asks for it block by block; the same seed always gives the same mine.
+## The inside of a mountain: one cave in every cell of a wide grid, with tunnels to the caves beside and below it. The grid
+## ends some caves away from the fire; there is a way from every cave to every other.
+## WorldMap asks for it block by block; the same seed always gives the same mine.
 
 const WAY_OUT := Rect2i(-3, -49, 9, 36)  # squares without rock: here the camera flies low, to the tunnel outside
 const FLOOR := 46  # the letters of GroundMap as numbers
@@ -11,6 +12,7 @@ const RAGGED := 1.1  # squares; how uneven the walls are
 const START_ROOM := 10.0  # squares; the hero's fire stands in the middle of it
 const HIGH := 2.0  # metres
 const LOW := 0.5  # where rock would hide the ground behind it
+const FROM_EDGE := 23.0  # metres that a cave can reach from the middle of its cell
 const LIGHT_CELL := 8  # squares; at most one lamp and one crystal in each. A block is a whole number of these
 const LAMP := "L"
 const CRYSTALS := "CP"
@@ -21,7 +23,8 @@ var _edge := FastNoiseLite.new()
 var _halls: Dictionary[Vector2i, PackedVector3Array] = {}  # circles of one cell: x, y and radius
 
 
-var _exits: Dictionary[Vector2i, Array] = {}  # per cave: the ways to the next ones it dug itself
+var _exits: Dictionary[Vector2i, Array] = {}  # per cave: the ways to the next ones it digs itself, right or down
+var _last: int  # caves to every side of the fire
 
 
 func _init(recipe: Dictionary, new_seed: int) -> void:
@@ -31,6 +34,43 @@ func _init(recipe: Dictionary, new_seed: int) -> void:
 	_edge.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
 	_edge.fractal_type = FastNoiseLite.FRACTAL_NONE
 	_edge.frequency = 0.17
+	_last = floori((float(recipe.size) / 2.0 - FROM_EDGE) / apart())
+	_plan_tunnels()
+
+
+func has_cave(cell: Vector2i) -> bool:
+	return maxi(absi(cell.x), absi(cell.y)) <= _last
+
+
+## Which caves have a tunnel between them: by luck, and then as many more as it takes to join them all.
+func _plan_tunnels() -> void:
+	var group: Dictionary[Vector2i, int] = {}  # caves with the same number are joined
+	var left_out: Array[Array] = []
+	for y: int in range(-_last, _last + 1):
+		for x: int in range(-_last, _last + 1):
+			group[Vector2i(x, y)] = group.size()
+			_exits[Vector2i(x, y)] = []
+	for cell: Vector2i in _exits:
+		var luck := luck_for("tunnels", cell)
+		for way: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN]:
+			var is_dug := luck.randf() < float(_recipe.tunnels.right if way == Vector2i.RIGHT else _recipe.tunnels.down)
+			if not has_cave(cell + way):
+				continue
+			if is_dug:
+				_join(group, cell, way)
+			else:
+				left_out.append([cell, way])
+	for tunnel: Array in left_out:
+		if group[tunnel[0]] != group[tunnel[0] + tunnel[1]]:
+			_join(group, tunnel[0], tunnel[1])
+
+
+func _join(group: Dictionary[Vector2i, int], cell: Vector2i, way: Vector2i) -> void:
+	_exits[cell].append(way)
+	var from := group[cell + way]
+	for other: Vector2i in group:
+		if group[other] == from:
+			group[other] = group[cell]
 
 
 func luck_for(what: String, cell: Vector2i) -> RandomNumberGenerator:
@@ -104,8 +144,10 @@ func _hall(cell: Vector2i) -> PackedVector3Array:
 
 
 func _make_hall(cell: Vector2i) -> PackedVector3Array:
-	var luck := luck_for("hall", cell)
 	var circles := PackedVector3Array()
+	if not has_cave(cell):
+		return circles
+	var luck := luck_for("hall", cell)
 	var here := middle(cell)
 	if cell == Vector2i.ZERO:
 		for side: float in [-3.0, 0.0, 3.0]:
@@ -117,13 +159,8 @@ func _make_hall(cell: Vector2i) -> PackedVector3Array:
 			var radius := size * (1.0 if number == 1 else luck.randf_range(0.5, 0.8))
 			var spot := here + way * (number - 1) * size * luck.randf_range(0.5, 0.8)
 			circles.append(Vector3(spot.x, spot.y, radius))
-	var goes_right := luck.randf() < float(_recipe.tunnels.right)
-	var goes_down := luck.randf() < float(_recipe.tunnels.down) or not goes_right  # every cave leads on
-	_exits[cell] = ([Vector2i.RIGHT] if goes_right else []) + ([Vector2i.DOWN] if goes_down else [])
-	if goes_right:
-		_dig(circles, here, middle(cell + Vector2i.RIGHT), luck)
-	if goes_down:
-		_dig(circles, here, middle(cell + Vector2i.DOWN), luck)
+	for way: Vector2i in _exits[cell]:
+		_dig(circles, here, middle(cell + way), luck)
 	return circles
 
 
@@ -144,11 +181,9 @@ func _dig(circles: PackedVector3Array, from: Vector2, to: Vector2, luck: RandomN
 func leads_to(cell: Vector2i) -> Array[Vector2i]:
 	var found: Array[Vector2i] = []
 	for way: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN]:
-		_hall(cell)
-		if way in _exits[cell]:
+		if way in _exits.get(cell, []):
 			found.append(cell + way)
-		_hall(cell - way)
-		if way in _exits[cell - way]:
+		if way in _exits.get(cell - way, []):
 			found.append(cell - way)
 	return found
 
@@ -162,7 +197,6 @@ func forget_far(from: Vector2, metres: float) -> void:
 	for cell: Vector2i in _halls.keys():
 		if (Vector2(cell) * float(_recipe.caves.apart)).distance_to(from) > metres:
 			_halls.erase(cell)
-			_exits.erase(cell)
 
 
 ## What stands on the floor of a block, as letters. is_rock(column, row) may ask about the squares round it too.

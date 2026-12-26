@@ -97,7 +97,7 @@ func test_a_campfire() -> void:
 	check(spots.felt(place, Spots.CAMPFIRE).is_empty(), "no arrow any more")
 
 
-func _greenwood(world: int) -> EndlessMap:
-	var map := GroundMap.from_file("res://data/places/greenwood.json") as EndlessMap
+func _greenwood(world: int) -> WorldMap:
+	var map := GroundMap.from_file("res://data/places/greenwood.json") as WorldMap
 	map.begin(world)
 	return map

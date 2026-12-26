@@ -43,7 +43,7 @@ func line_in(cell: Vector2i) -> Line:
 
 
 func _find_line(cell: Vector2i) -> Line:
-	if cell == Vector2i.ZERO:  # the hero's fire
+	if cell == Vector2i.ZERO or not _caves.has_cave(cell):  # the hero's fire
 		return null
 	var luck := _caves.luck_for("rails", cell)
 	if luck.randf() >= _share:

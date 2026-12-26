@@ -70,7 +70,7 @@ func test_it_sinks_and_comes_up_where_the_spot_is() -> void:
 
 
 func test_walls_stop_souls() -> void:
-	var map := GroundMap.from_file("res://data/places/greenwood.json") as EndlessMap
+	var map := GroundMap.from_file("res://data/places/greenwood.json") as WorldMap
 	map.begin(3)
 	var room := DungeonRoom.new(Vector2i.ZERO, [Vector2i(9, 5)] as Array[Vector2i])
 	map.indoors = room

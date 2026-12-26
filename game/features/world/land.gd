@@ -11,7 +11,7 @@ const KEPT := 10.0  # metres beyond that before a block goes, so walking to and 
 ## Metres further up than you can see from the hero, for when the camera is up there.
 var extra_above: float = 0.0
 
-var _map: EndlessMap
+var _map: WorldMap
 var _camera: FieldCamera
 var _sheet := SpriteSheet.new(Scenery.pictures())
 var _blocks: Dictionary[Vector2i, GroundBlock] = {}
@@ -21,7 +21,7 @@ var _glow := GlowMap.new()
 var _wade := WadeMap.new()
 
 
-func _init(map: EndlessMap, camera: FieldCamera) -> void:
+func _init(map: WorldMap, camera: FieldCamera) -> void:
 	_map = map
 	_camera = camera
 
@@ -88,14 +88,14 @@ func _light_up(hero: Vector2) -> void:
 	var shallows: Dictionary[Vector2i, Image] = {}
 	for at: Vector2i in _blocks:
 		if _blocks[at].shallows != null:
-			shallows[at * EndlessMap.BLOCK] = _blocks[at].shallows
+			shallows[at * WorldMap.BLOCK] = _blocks[at].shallows
 	_wade.draw(shallows, hero)
 
 
 ## Something was taken away here.
 func renew(area: Rect2i) -> void:
 	for block: Vector2i in _blocks:
-		if area.intersects(Rect2i(block * EndlessMap.BLOCK, Vector2i.ONE * EndlessMap.BLOCK)):
+		if area.intersects(Rect2i(block * WorldMap.BLOCK, Vector2i.ONE * WorldMap.BLOCK)):
 			_blocks[block].renew_things(_sheet)
 
 
@@ -114,15 +114,15 @@ func _wanted(hero: Vector2) -> Rect2:
 ## The missing block nearest to the hero as a square of 1 by 1, or an empty one when all are there.
 func _nearest_missing(hero: Vector2) -> Rect2i:
 	var wanted := _wanted(hero)
-	var first := EndlessMap.block_of(wanted.position)
-	var last := EndlessMap.block_of(wanted.end)
+	var first := WorldMap.block_of(wanted.position)
+	var last := WorldMap.block_of(wanted.end)
 	var found := Rect2i()
 	var least := INF
 	for y: int in range(first.y, last.y + 1):
 		for x: int in range(first.x, last.x + 1):
 			if _blocks.has(Vector2i(x, y)):
 				continue
-			var away := ((Vector2(x, y) + Vector2(0.5, 0.5)) * EndlessMap.BLOCK).distance_squared_to(hero)
+			var away := ((Vector2(x, y) + Vector2(0.5, 0.5)) * WorldMap.BLOCK).distance_squared_to(hero)
 			if away < least:
 				least = away
 				found = Rect2i(x, y, 1, 1)
@@ -132,7 +132,7 @@ func _nearest_missing(hero: Vector2) -> Rect2i:
 func _remove_far(hero: Vector2) -> void:
 	var kept := _wanted(hero).grow(KEPT)
 	for block: Vector2i in _blocks.keys():
-		if not kept.intersects(Rect2(block * EndlessMap.BLOCK, Vector2.ONE * EndlessMap.BLOCK)):
+		if not kept.intersects(Rect2(block * WorldMap.BLOCK, Vector2.ONE * WorldMap.BLOCK)):
 			_blocks[block].queue_free()
 			_blocks.erase(block)
 			_map.forget_far(hero)

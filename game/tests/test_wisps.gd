@@ -2,8 +2,8 @@ extends TestCase
 ## The will-o'-the-wisps of the marsh.
 
 
-func _marsh(world: int) -> EndlessMap:
-	var map := GroundMap.from_file("res://data/places/marsh.json") as EndlessMap
+func _marsh(world: int) -> WorldMap:
+	var map := GroundMap.from_file("res://data/places/marsh.json") as WorldMap
 	map.begin(world)
 	return map
 

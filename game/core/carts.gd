@@ -42,14 +42,14 @@ class Cart:
 var all: Array[Cart] = []
 var lines: Array[Rails.Line] = []  ## the rails near the hero
 
-var _map: EndlessMap
+var _map: WorldMap
 var _luck := RandomNumberGenerator.new()
 var _due: Dictionary[Rails.Line, float] = {}  # seconds until the next
 var _looked: int = 0
 var _found: Array[Rails.Line] = []
 
 
-func _init(map: EndlessMap, luck_seed: int = 1) -> void:
+func _init(map: WorldMap, luck_seed: int = 1) -> void:
 	_map = map
 	_luck.seed = luck_seed
 

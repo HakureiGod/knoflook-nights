@@ -178,7 +178,7 @@ func test_other_cards() -> void:
 
 
 func test_the_merchant_comes_early() -> void:
-	var map := GroundMap.from_file("res://data/places/greenwood.json") as EndlessMap
+	var map := GroundMap.from_file("res://data/places/greenwood.json") as WorldMap
 	var hero := Vector2(map.start)
 	var visitors := Visitors.new(3)
 	visitors.tick(Visitors.FRIEND_AT + 1.0, hero, map, true)

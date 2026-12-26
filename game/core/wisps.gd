@@ -35,7 +35,7 @@ var old_place := Vector2.ZERO  ## a tick ago
 var age: float = 0.0  ## seconds in this state
 var path := PackedVector2Array()
 
-var _map: EndlessMap
+var _map: WorldMap
 var _luck := RandomNumberGenerator.new()
 var _wait: float = FIRST
 var _alone: float = 0.0
@@ -52,7 +52,7 @@ var _area: Rect2i
 var _rests: bool = false
 
 
-func _init(map: EndlessMap, luck_seed: int = 1) -> void:
+func _init(map: WorldMap, luck_seed: int = 1) -> void:
 	_map = map
 	_luck.seed = luck_seed
 

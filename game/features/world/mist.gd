@@ -14,8 +14,9 @@ var _clear: float = CLEAR_AT_CAMP
 var _veil: float = 0.0  # 1: fog everywhere, not only in banks
 
 
-## Another night: other banks, that begin somewhere else.
-func start_over(night: int) -> void:
+## Another night: other banks, that begin somewhere else. Beyond the edge of the world it's always thick.
+func start_over(night: int, edge: Edge) -> void:
+	RenderingServer.global_shader_parameter_set("mist_edge", Vector4(edge.middle.x, edge.middle.y, edge.half, edge.half * Edge.ROUND))
 	var luck := RandomNumberGenerator.new()
 	luck.seed = night
 	_drift = Vector2(luck.randf_range(0.0, 900.0), luck.randf_range(0.0, 900.0))

@@ -88,7 +88,7 @@ const OUTSIDE_SAFE := 1.5  # seconds, coming out of the dungeon
 @onready var _close_button: Button = %CloseButton
 
 var _place := Places.FIRST  # where the night is
-var _map: EndlessMap
+var _map: WorldMap
 var _land: Land
 var _camera := FieldCamera.new()
 var _hero: Hero
@@ -244,7 +244,7 @@ var _measure := HordeMeasure.new()
 
 
 func _ready() -> void:
-	_map = GroundMap.from_file(PLACE % _place) as EndlessMap
+	_map = GroundMap.from_file(PLACE % _place) as WorldMap
 	_map.begin(randi())
 	for problem: String in _map.errors:
 		push_error("%s: %s" % [_place, problem])
@@ -2176,7 +2176,7 @@ func _start_over(in_parts: bool = false) -> void:
 	_hidden = null
 	_level_healed = 1
 	_map.begin(randi())  # every night another world
-	_mist.start_over(randi())
+	_mist.start_over(randi(), _map.edge)
 	_use_spots()
 	_use_dungeon()
 	_use_carts()

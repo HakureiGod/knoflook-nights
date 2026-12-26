@@ -50,7 +50,7 @@ func test_no_level_for_a_complete_weapon() -> void:
 
 
 func test_the_merchant_stays_and_opens_again() -> void:
-	var map := GroundMap.from_file("res://data/places/greenwood.json") as EndlessMap
+	var map := GroundMap.from_file("res://data/places/greenwood.json") as WorldMap
 	map.begin(3)
 	var visitors := Visitors.new(4)
 	var talks: Array[int] = [0]

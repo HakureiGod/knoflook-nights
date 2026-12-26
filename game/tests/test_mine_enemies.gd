@@ -18,13 +18,13 @@ func _put(horde: Horde, id: StringName, place: Vector2, health: int = 1000) -> i
 	return horde.count - 1
 
 
-func _mine(world: int) -> EndlessMap:
-	var map := GroundMap.from_file(MINE) as EndlessMap
+func _mine(world: int) -> WorldMap:
+	var map := GroundMap.from_file(MINE) as WorldMap
 	map.begin(world)
 	return map
 
 
-func _some_line(map: EndlessMap) -> Rails.Line:
+func _some_line(map: WorldMap) -> Rails.Line:
 	for y: int in range(-3, 4):
 		for x: int in range(-3, 4):
 			if map.rails_in(Vector2i(x, y)) != null:

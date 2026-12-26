@@ -8,13 +8,13 @@ const CLOVES := 4  # that fall out of one
 const COINS := 3  # or these
 const SPREAD := 0.7  # metres
 
-var _map: EndlessMap
+var _map: WorldMap
 var _kinds: Array[EnemyKind]
 var _broken: Dictionary[Vector2i, bool] = {}
 var _wait: int = 0
 
 
-func _init(map: EndlessMap, kinds: Array[EnemyKind]) -> void:
+func _init(map: WorldMap, kinds: Array[EnemyKind]) -> void:
 	_map = map
 	_kinds = kinds
 

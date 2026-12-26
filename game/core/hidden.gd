@@ -11,12 +11,12 @@ const LIGHT := 3.4  # metres round it
 var weapon: WeaponKind  ## null when there is nothing left to find here
 var place := Vector2.INF  ## where it lies; INF until it's there
 
-var _map: EndlessMap
+var _map: WorldMap
 var _luck := RandomNumberGenerator.new()
 var _spot := Vector2.INF
 
 
-func _init(map: EndlessMap, where: StringName, luck_seed: int = 1) -> void:
+func _init(map: WorldMap, where: StringName, luck_seed: int = 1) -> void:
 	_map = map
 	_luck.seed = luck_seed
 	weapon = wanted(where)
