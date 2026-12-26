@@ -18,11 +18,12 @@ const CAVE_ATTEMPTS := 16
 const GROUND_PART := 0.35  # the part of a hop spent on the ground
 
 const PARKED: Array[StringName] = [&"count", &"standing", &"x", &"z", &"old_x", &"old_z", &"kind", &"phase", &"health",
-	&"flash", &"aim_x", &"aim_z", &"mood", &"timer", &"bored_again", &"burnt_again", &"bitten_again", &"swooped_again", &"run_over_again", &"_lit_again", &"_hurt_again",
+	&"flash", &"aim_x", &"aim_z", &"mood", &"timer", &"bored_again", &"burnt_again", &"bitten_again", &"swooped_again", &"run_over_again", &"_lit_again", &"_hurt_again", &"_slow_until", &"_slow_part",
 	&"_burns_until", &"_burns_next", &"_burns_for", &"_burns_by",
 	&"_push_x", &"_push_z", &"rising"]
 
 const HERO_RADIUS := 0.45
+const SLOW_TICKS := 18  # so it lasts until the next hurt
 const TOUCH := 0.2  # metres; enemies stop just short of the hero
 ## How much of an overlap is solved at once. Each pair is looked at every second tick, to spread the work.
 const PUSH := 0.5
@@ -93,6 +94,8 @@ var _burns_for := PackedInt32Array()  # the damage each time
 var _last_burning: int = 0  # the tick from which nobody burns
 var _burns_by := PackedInt32Array()  # whose fire it is: a number in _burners
 var _burners: Array[StringName] = []
+var _slow_until := PackedInt32Array()  # the tick until which it walks slower
+var _slow_part := PackedFloat32Array()  # times its speed
 var _lit_again := PackedInt32Array()
 var _hero_direction := Vector2.ZERO
 var _flight: Flight
@@ -182,9 +185,9 @@ func add(new_kind: int, new_health: int, hero: Vector2, hero_direction: Vector2)
 
 
 func _make_room(room: int) -> void:
-	for list: PackedFloat32Array in [x, z, old_x, old_z, phase, flash, aim_x, aim_z, timer, _push_x, _push_z, rising]:
+	for list: PackedFloat32Array in [x, z, old_x, old_z, phase, flash, aim_x, aim_z, timer, _push_x, _push_z, rising, _slow_part]:
 		list.resize(room)
-	for list: PackedInt32Array in [kind, health, mood, _hurt_again, bored_again, burnt_again, bitten_again, swooped_again, run_over_again, _lit_again,
+	for list: PackedInt32Array in [kind, health, mood, _hurt_again, bored_again, burnt_again, bitten_again, swooped_again, run_over_again, _lit_again, _slow_until,
 			_burns_until, _burns_next, _burns_for, _burns_by, _next, _square]:
 		list.resize(room)
 
@@ -279,9 +282,9 @@ func take_away(i: int) -> void:
 func _remove(i: int) -> void:
 	count -= 1
 	standing -= int(_kinds[kind[i]].stands())
-	for list: PackedFloat32Array in [x, z, old_x, old_z, phase, flash, aim_x, aim_z, timer, _push_x, _push_z, rising]:
+	for list: PackedFloat32Array in [x, z, old_x, old_z, phase, flash, aim_x, aim_z, timer, _push_x, _push_z, rising, _slow_part]:
 		list[i] = list[count]
-	for list: PackedInt32Array in [kind, health, mood, _hurt_again, bored_again, burnt_again, bitten_again, swooped_again, run_over_again, _lit_again,
+	for list: PackedInt32Array in [kind, health, mood, _hurt_again, bored_again, burnt_again, bitten_again, swooped_again, run_over_again, _lit_again, _slow_until,
 			_burns_until, _burns_next, _burns_for, _burns_by]:
 		list[i] = list[count]
 
@@ -333,6 +336,28 @@ func hurt_round(hero: Vector2, weapon: WeaponKind) -> int:
 	return killed
 
 
+## Hurts everyone on this trail with weapon, and who is only close to the hero with near: each at its own moment, like
+## hurt_round. To spread the work, every enemy is looked at in one of two ticks. Returns how many died.
+func hurt_on(trail: GarlicTrail, hero: Vector2, weapon: WeaponKind, near: WeaponKind) -> int:
+	var killed := 0
+	for i: int in range(count - 1, -1, -1):
+		if _ticks < _hurt_again[i] or (i + _ticks) % 2 != 0:
+			continue
+		var place := Vector2(x[i], z[i])
+		var radius := _kinds[kind[i]].radius
+		var by := weapon
+		if not trail.touches(place, radius):
+			if place.distance_squared_to(hero) > (near.reach + radius) * (near.reach + radius):
+				continue
+			by = near
+		elif weapon.slow_part > 0.0:
+			_slow_until[i] = _ticks + SLOW_TICKS
+			_slow_part[i] = 1.0 - weapon.slow_part
+		_hurt_again[i] = _ticks + roundi(weapon.seconds * TICKS_PER_SECOND) + _luck.randi_range(-2, 2)
+		killed += int(hurt_one(i, hero, by))
+	return killed
+
+
 ## Hurts everyone touched by things that keep moving through the horde, each enemy again only after this
 ## many ticks. from_tick is this attack's own list, such as bored_again. Call it every tick.
 func hurt_along(places: PackedVector2Array, hero: Vector2, weapon: WeaponKind, from_tick: PackedInt32Array,
@@ -366,11 +391,15 @@ func hurt_in(fires: Array[Fire], hero: Vector2, weapon: WeaponKind, again: int) 
 
 
 ## Hurts everyone round this place at once, for things that land or explode there.
-func hurt_at(place: Vector2, weapon: WeaponKind, hero: Vector2) -> void:
+## Returns how many that were.
+func hurt_at(place: Vector2, weapon: WeaponKind, hero: Vector2) -> int:
+	var hit := 0
 	for i: int in range(count - 1, -1, -1):
 		var away := Vector2(x[i], z[i]) - place
 		if away.length() < weapon.splash + _kinds[kind[i]].radius:
+			hit += 1
 			hurt_one(i, hero, weapon)
+	return hit
 
 
 ## Sets everyone round this place on fire.
@@ -549,6 +578,8 @@ func _begin(i: int, new_kind: int, new_health: int, hero: Vector2, hero_directio
 	swooped_again[i] = 0
 	run_over_again[i] = 0
 	_lit_again[i] = 0
+	_slow_until[i] = 0
+	_slow_part[i] = 1.0
 	_burns_until[i] = 0
 	_push_x[i] = 0.0
 	_push_z[i] = 0.0
@@ -670,7 +701,7 @@ func _move(hero: Vector2, hero_direction: Vector2) -> void:
 			if timer[i] <= 0.0 and not is_indoors:
 				rising[i] = -SINKING
 				continue
-		var speed := my_kind.speed * speed_part
+		var speed := my_kind.speed * speed_part * (_slow_part[i] if _ticks < _slow_until[i] else 1.0)
 		if my_kind.hops:
 			speed = 0.0 if now < GROUND_PART else speed / (1.0 - GROUND_PART)
 		elif mood[i] == Flight.READY:  # it stands still while it attacks

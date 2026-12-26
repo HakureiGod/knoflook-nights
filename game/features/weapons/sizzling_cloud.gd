@@ -1,9 +1,10 @@
 class_name SizzlingCloud
 extends GarlicCloud
-## A hot cloud that also spits burning garlic at enemies outside it.
+## A hot trail. Its puffs spit burning garlic at enemies near them; without a trail the hero does.
 ## The garlic is an ordinary thrown weapon inside this one, with its own numbers.
 
 const HOT := Vector3(1.0, 0.55, 0.2)
+const SPIT_SPLASH := 1.1  # metres
 const FLAME_SECONDS := 0.35  # where garlic has landed
 const MOST_FLAMES := 60
 const FLAMES := 3  # for each
@@ -33,6 +34,7 @@ func use(new_kind: WeaponKind) -> void:
 	_colour(HOT, 0.4)
 	var hot := kind.at_level(1)
 	hot.damage = roundi(kind.damage * kind.spit_part)
+	hot.splash = SPIT_SPLASH
 	hot.seconds = kind.spit_seconds
 	hot.reach = kind.spit_reach
 	_spit.use(hot)
@@ -43,6 +45,9 @@ func tick(horde: Horde, hero: Vector2) -> void:
 	for one: Dictionary in _landed:
 		one.age += Horde.TICK
 	_landed = _landed.filter(func(one: Dictionary) -> bool: return one.age < FLAME_SECONDS)
+	_spit.hands.clear()
+	for puff: GarlicTrail.Puff in trail.puffs:
+		_spit.hands.append(puff.place)
 	_spit.tick(horde, hero)
 
 

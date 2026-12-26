@@ -3,23 +3,23 @@
   "weapons": [
     {
       "id": "garlic_cloud",
-      "name": "Garlic Cloud",
-      "text": "Hurts everything close to you",
+      "name": "Garlic Trail",
+      "text": "Walk, and leave a trail that hurts",
       "attack": "cloud",
       "helped_by": ["damage", "reach", "pace"],
-      "damage": 6,
+      "damage": 8,
       "damage_spread": 1,
       "seconds": 0.55,
-      "reach": 2.1,
+      "reach": 1.9, "splash": 1.25, "stay_seconds": 2.0, "cloud_part": 0.5,
       "knockback": 0.35,
       "levels": [
         { "text": "2 more damage", "damage": 2 },
-        { "text": "A wider cloud", "reach": 0.4 },
+        { "text": "The trail stays longer", "stay_seconds": 1.0 },
         { "text": "3 more damage", "damage": 3 },
-        { "text": "Hits faster", "seconds": -0.12 },
-        { "text": "Wider, and 5 more damage", "reach": 0.5, "damage": 5 },
-        { "text": "6 more damage", "damage": 6 },
-        { "text": "Wider, and 8 more damage", "reach": 0.4, "damage": 8 }
+        { "text": "A wider trail", "splash": 0.35, "reach": 0.35 },
+        { "text": "Puffs burst, and 5 more damage", "burst_part": 2.0, "damage": 5 },
+        { "text": "7 more damage", "damage": 7 },
+        { "text": "Longer and wider, and 9 more damage", "stay_seconds": 0.6, "splash": 0.25, "reach": 0.35, "damage": 9 }
       ]
     },
     {
@@ -152,21 +152,21 @@
       "from": "garlic_cloud",
       "needs": "olive_oil",
       "name": "Golden Aioli",
-      "text": "Kills inside it heal you",
+      "text": "Golden puddles: they slow, and kills heal you",
       "riddle": "It needs something smooth and golden, pressed from a small fruit",
       "attack": "cloud",
       "helped_by": ["damage", "reach", "pace"],
-      "damage": 21,
+      "damage": 32,
       "damage_spread": 3,
       "seconds": 0.4,
-      "reach": 3.6,
+      "reach": 2.6, "splash": 2.0, "stay_seconds": 3.0, "cloud_part": 0.6, "slow_part": 0.4,
       "knockback": 0.4,
       "kills_to_heal": 12,
       "levels": [
         { "text": "10 more damage", "damage": 10 },
-        { "text": "A wider cloud", "reach": 0.4 },
-        { "text": "Hits faster", "seconds": -0.07 },
-        { "text": "Wider, and 10 more damage", "reach": 0.4, "damage": 10 }
+        { "text": "Bigger puddles", "splash": 0.3 },
+        { "text": "The puddles stay longer", "stay_seconds": 0.8 },
+        { "text": "Bigger, and 10 more damage", "splash": 0.3, "damage": 10 }
       ]
     },
     {
@@ -298,15 +298,17 @@
       "id": "garlic_sizzler",
       "fuses": ["garlic_cloud", "frying_pan"],
       "name": "Garlic Sizzler",
-      "text": "Hot cloud, spits garlic",
+      "text": "A hot trail that spits garlic",
       "riddle": "It needs a second weapon, one that belongs in a kitchen",
       "attack": "sizzling",
       "helped_by": ["damage", "reach", "pace"],
-      "damage": 33,
+      "damage": 38,
       "damage_spread": 3,
       "seconds": 0.38,
-      "reach": 3.9,
-      "splash": 1.1,
+      "reach": 2.8,
+      "splash": 1.9,
+      "stay_seconds": 2.6,
+      "cloud_part": 0.6,
       "count": 5,
       "knockback": 0.5,
       "spit_seconds": 0.8,
@@ -314,8 +316,8 @@
       "spit_part": 1.6,
       "levels": [
         { "text": "8 more damage", "damage": 8 },
-        { "text": "A wider cloud", "reach": 0.4 },
-        { "text": "Hits faster", "seconds": -0.06 },
+        { "text": "A wider trail", "splash": 0.3 },
+        { "text": "The trail stays longer", "stay_seconds": 0.8 },
         { "text": "12 more damage", "damage": 12 }
       ]
     }

@@ -83,7 +83,7 @@ func test_small_boosts_are_not_lost_in_rounding() -> void:
 		build.earn(1)
 	check_equal(build.gold, 110, "10% more of single coins")
 	var cloud := build.weapon(Build.START_WEAPON)
-	check_near(cloud.damage + cloud.damage_rest, 6.3, 0.001, "5% more of 6")
+	check_near(cloud.damage + cloud.damage_rest, 8.4, 0.001, "5% more of 8")
 	check_near(Build.new(1).weapon(Build.START_WEAPON).damage_rest, 0.0, 0.001, "nothing extra without")
 
 

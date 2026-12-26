@@ -82,7 +82,7 @@ func test_garlic_cloud_hits_on_time() -> void:
 		cloud.tick(horde, HERO)
 	check(hits.size() >= 4 and hits.size() <= 6, "right away, then about two hits a second (%d)" % hits.size())
 	for damage: int in hits:
-		check(absi(damage - cloud.kind.damage) <= cloud.kind.damage_spread, "about as much as the file says")
+		check(absi(damage - roundi(cloud.kind.damage * cloud.kind.cloud_part)) <= cloud.kind.damage_spread, "half as much round who stands still")
 	cloud.free()
 
 

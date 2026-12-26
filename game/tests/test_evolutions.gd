@@ -76,7 +76,7 @@ func test_an_evolution_is_stronger() -> void:
 func test_golden_aioli_heals_for_kills_inside() -> void:
 	var places: Array[Vector2] = []
 	for i: int in 25:
-		places.append(Vector2.from_angle(i) * 2.5)
+		places.append(Vector2.from_angle(i) * 1.9)
 	places.append(Vector2(9.0, 0.0))
 	var horde := _slimes(places, 1)
 	var cloud := GarlicCloud.new()
@@ -84,9 +84,11 @@ func test_golden_aioli_heals_for_kills_inside() -> void:
 	cloud.use(build.evolution_of(&"garlic_cloud"))
 	var healed: Array[int] = [0]
 	cloud.healed.connect(func(health: int) -> void: healed[0] += health)
-	for tick: int in 3:
+	for step: int in 7:
+		cloud.trail.follow(HERO + Vector2(step - 3.0, 0.0), cloud.kind)
+	for tick: int in 10:
 		horde._ticks += 1
-		cloud.tick(horde, HERO)
+		cloud.tick(horde, HERO + Vector2(3.0, 0.0))
 	check_equal(horde.count, 1, "all inside are gone")
 	check_equal(healed[0], 2, "one health for every twelve")
 	cloud.free()

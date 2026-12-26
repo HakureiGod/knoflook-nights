@@ -18,6 +18,8 @@ const GLOW := 0.5  # so you see it at night
 ## It came down here.
 signal landed(place: Vector2)
 
+var hands := PackedVector2Array()  ## places it is thrown from, evenly shared; none: the hero
+
 var _wait: float = 0.0  # seconds until the next round
 var _to_throw: int = 0
 var _ticks_to_throw: int = 0
@@ -48,7 +50,11 @@ func tick(horde: Horde, hero: Vector2) -> void:
 		if _ticks_to_throw < 0:
 			_ticks_to_throw = THROW_WAIT - 1
 			_to_throw -= 1
-			_throw(horde, hero, kind.count - _to_throw - 1)
+			var number := kind.count - _to_throw - 1
+			if hands.is_empty():
+				_throw(horde, hero, number)
+			else:
+				_throw(horde, hands[(number * 2 + 1) * hands.size() / (kind.count * 2)], number % 2)
 	_fly(horde, hero)
 
 
