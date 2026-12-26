@@ -23,7 +23,7 @@ const PARKED: Array[StringName] = [&"count", &"standing", &"x", &"z", &"old_x", 
 	&"_push_x", &"_push_z", &"rising"]
 
 const HERO_RADIUS := 0.45
-const WADES := 0.6  # times the speed of who walks, in shallow water
+const SWIM_FASTER := 0.4  # they are fast already, so only this part of the night's extra speed counts in the water
 const SLOW_TICKS := 18  # so it lasts until the next hurt
 const TOUCH := 0.2  # metres; enemies stop just short of the hero
 ## How much of an overlap is solved at once. Each pair is looked at every second tick, to spread the work.
@@ -51,6 +51,7 @@ var speed_part: float = 1.0  ## 1 is the normal speed for everyone
 var health_part: float = 1.0  ## how much more health than usual new ones have now
 var burrows: Burrows  ## those under the ground
 var webs := Webs.new()
+var spores := Spores.new()
 var x := PackedFloat32Array()
 var z := PackedFloat32Array()
 var old_x := PackedFloat32Array()
@@ -99,6 +100,7 @@ var _slow_part := PackedFloat32Array()  # times its speed
 var _lit_again := PackedInt32Array()
 var _hero_direction := Vector2.ZERO
 var _flight: Flight
+var leaps: Leaps  ## of the frogs
 var _way_finder: WayFinder
 
 
@@ -110,6 +112,7 @@ func _init(kinds: Array[EnemyKind], map: GroundMap, luck_seed: int) -> void:
 	_luck.seed = luck_seed
 	burrows = Burrows.new(luck_seed)
 	_flight = Flight.new(_sight, _luck)
+	leaps = Leaps.new(_luck)
 	_way_finder = WayFinder.new(map)
 	_first.resize(GRID * GRID)
 
@@ -160,6 +163,7 @@ func park() -> void:
 func _forget_the_rest() -> void:
 	burrows.clear()
 	webs.clear()
+	spores.clear()
 	_born.clear()
 
 
@@ -295,6 +299,7 @@ func tick(hero: Vector2, hero_direction: Vector2) -> void:
 	_split()
 	burrows.tick(self, hero, hero_direction)
 	webs.tick(hero)
+	spores.tick()
 	_sort_into_squares(hero)
 	_keep_apart()
 	_way_finder.tick(hero)
@@ -508,6 +513,8 @@ func kill(i: int, hero: Vector2) -> void:
 		var picked := _pick_kind()
 		_begin(i, picked, _kinds[picked].health, hero, _hero_direction)
 	else:
+		if _kinds[kind[i]].leaves_spores:
+			spores.leave(Vector2(x[i], z[i]))
 		var half := EnemyKind.find(_kinds, _kinds[kind[i]].splits_into) if _kinds[kind[i]].splits_into != &"" else -1
 		if half >= 0:
 			var beside := (Vector2(x[i], z[i]) - hero).normalized().orthogonal()
@@ -539,10 +546,10 @@ func run_over(at: Vector2, way: Vector2, size: Vector2, damage: int, boss_part: 
 	return hit
 
 
-## The damage of the strongest enemy that touches the hero, or 0. Only the strongest counts: a big crowd
+## The damage of the strongest enemy that touches the hero, or of the poison they stand in, or 0. Only the strongest counts: a big crowd
 ## is dangerous enough because it keeps you from getting away.
 func touch_damage(hero: Vector2) -> int:
-	var most := 0
+	var most := spores.damage_at(hero)
 	var furthest := HERO_RADIUS + _widest + TOUCH
 	for i: int in count:
 		var away_x := x[i] - hero.x
@@ -550,6 +557,8 @@ func touch_damage(hero: Vector2) -> int:
 		if absf(away_x) > furthest or absf(away_z) > furthest or rising[i] != 0.0:
 			continue
 		var my_kind := _kinds[kind[i]]
+		if my_kind.moves == &"leap" and mood[i] == Flight.DIVE and Leaps.passes_over(phase[i]):
+			continue
 		var near := HERO_RADIUS + my_kind.radius + TOUCH
 		if away_x * away_x + away_z * away_z < near * near:
 			most = maxi(most, my_kind.damage)
@@ -599,7 +608,7 @@ func _sort_into_squares(hero: Vector2) -> void:
 		var column := int((x[i] - left) / SQUARE)
 		var row := int((z[i] - back) / SQUARE)
 		# Those that fly keep out of the way of nobody. The outer squares stay empty, so looking at neighbours never leaves the grid.
-		if (_kinds[kind[i]].flies() and _kinds[kind[i]].moves != &"ghost") or _kinds[kind[i]].stands() or column < 1 or row < 1 or column >= GRID - 1 or row >= GRID - 1:
+		if (_kinds[kind[i]].flies() and _kinds[kind[i]].moves != &"ghost") or _kinds[kind[i]].stands() or (mood[i] == Flight.DIVE and _kinds[kind[i]].moves == &"leap") or column < 1 or row < 1 or column >= GRID - 1 or row >= GRID - 1:
 			_square[i] = -1
 			continue
 		var square := row * GRID + column
@@ -684,6 +693,7 @@ func _move(hero: Vector2, hero_direction: Vector2) -> void:
 			continue
 		if not is_indoors and _sight.is_left_behind(to_x, to_z, _sight.far_above):
 			_appear(i, hero, hero_direction)
+			mood[i] = Flight.CIRCLE  # a frog has forgotten its leap
 			continue
 		var now := phase[i] + TICK / my_kind.step_seconds
 		if now >= 1.0:
@@ -697,14 +707,30 @@ func _move(hero: Vector2, hero_direction: Vector2) -> void:
 			_push_z[i] *= PUSH_KEPT
 			continue
 
+		var slowed := _slow_part[i] if _ticks < _slow_until[i] else 1.0
+		if my_kind.moves == &"leap":
+			var leapt := leaps.step(self, i, hero, slowed)
+			if mood[i] == Flight.DIVE or leapt != Vector2.ZERO:
+				x[i] = from_x + leapt.x
+				z[i] = from_z + leapt.y
+			elif not _wet_at(from_x + _push_x[i], from_z + _push_z[i]):
+				x[i] = from_x + _push_x[i]
+				z[i] = from_z + _push_z[i]
+			_push_x[i] *= PUSH_KEPT
+			_push_z[i] *= PUSH_KEPT
+			continue
 		if my_kind.moves == &"dig":
 			timer[i] -= TICK
 			if timer[i] <= 0.0 and not is_indoors:
 				rising[i] = -SINKING
 				continue
-		var speed := my_kind.speed * speed_part * (_slow_part[i] if _ticks < _slow_until[i] else 1.0)
-		if has_shallows and _map.is_shallow(floori(from_x), floori(from_z)):
-			speed *= WADES
+		var speed := my_kind.speed * speed_part * slowed
+		if has_shallows and my_kind.swims:
+			mood[i] = Flight.SWIM if _map.is_water(floori(from_x), floori(from_z)) else Flight.CIRCLE
+			if mood[i] == Flight.SWIM:
+				speed = my_kind.speed * my_kind.wades * (1.0 + (speed_part - 1.0) * SWIM_FASTER) * slowed
+		elif has_shallows and _map.is_shallow(floori(from_x), floori(from_z)):
+			speed *= my_kind.wades
 		if my_kind.hops:
 			speed = 0.0 if now < GROUND_PART else speed / (1.0 - GROUND_PART)
 		elif mood[i] == Flight.READY:  # it stands still while it attacks
@@ -718,13 +744,13 @@ func _move(hero: Vector2, hero_direction: Vector2) -> void:
 		var is_blocked := step_x * to_x + step_z * to_z < -BLOCKED_PUSH * distance
 		if distance > HERO_RADIUS + my_kind.radius and not is_blocked:
 			var way := _way_finder.way(Vector2(from_x, from_z))
-			if way == Vector2.ZERO:
+			if way == Vector2.ZERO or (my_kind.swims and has_shallows):  # who swims goes straight on
 				way = Vector2(to_x / distance, to_z / distance)
 			if my_kind.lays_webs:
 				way = _spider_way(i, way, distance)
 			step_x += way.x * speed * TICK
 			step_z += way.y * speed * TICK
-		if _wet_at(from_x + step_x, from_z + step_z):
+		if _wet_at(from_x + step_x, from_z + step_z) and not _swims_at(my_kind, from_x + step_x, from_z + step_z):
 			# Round the water: slide along the shore, always to its own side when it's straight ahead.
 			var along := speed * TICK * (1.0 if i & 1 else -1.0)
 			if not _wet_at(from_x + step_x, from_z):
@@ -738,7 +764,7 @@ func _move(hero: Vector2, hero_direction: Vector2) -> void:
 				step_z = 0.0
 		x[i] = from_x + step_x
 		z[i] = from_z + step_z
-		if _wet_at(x[i], z[i]):  # asked of the stored numbers: they are rounded a little
+		if _wet_at(x[i], z[i]) and not _swims_at(my_kind, x[i], z[i]):  # asked of the stored numbers: they are rounded a little
 			x[i] = from_x
 			z[i] = from_z
 	_remove_gone(gone)
@@ -792,6 +818,10 @@ func make_way(area: Rect2) -> void:
 	for i: int in count:
 		if area.has_point(Vector2(x[i], z[i])):
 			z[i] = area.end.y + 0.3
+
+
+func _swims_at(my_kind: EnemyKind, at_x: float, at_z: float) -> bool:
+	return my_kind.swims and not is_indoors and _map.is_water(floori(at_x), floori(at_z))
 
 
 func _wet_at(at_x: float, at_z: float) -> bool:

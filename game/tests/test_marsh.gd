@@ -94,7 +94,7 @@ func test_wading_slows_who_walks_but_not_who_flies() -> void:
 		if id == &"bat":
 			check_near(went.wet, went.dry, 0.05, "a bat doesn't care")
 		else:
-			check_near(went.wet / went.dry, Horde.WADES, 0.05, "a ghoul wades")
+			check_near(went.wet / went.dry, 0.6, 0.05, "a ghoul wades")
 
 
 func test_what_the_night_needs_finds_room() -> void:

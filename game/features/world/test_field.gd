@@ -19,6 +19,8 @@ const HOP_SECONDS := 0.4  # off the stump
 const HOP_HEIGHT := 1.1  # metres
 const SET_OUT_SECONDS := 1.5  # the garlic walks by itself; steering takes over at once
 const SET_OUT := Vector2(-0.35, 0.94)  # which way
+const CROAKS_WITHIN := 9.0  # metres
+const CROAK_AGAIN := 0.5  # seconds; many frogs are one sound
 const WADES := 0.65  # times the speed of the hero, in shallow water
 const CAMP_DARK := 85.0  # as dark as this many seconds into a night, so the fire glows
 const CAMERA_AT_CAMP := Vector3(0.85, 0.0, 0.3)  # from the hero: the fire is in the picture too
@@ -177,6 +179,7 @@ var _boss: Boss  # null while there is none
 var _anger: float = 0.0  # how red the Nightmare is; follows its health smoothly
 var _boss_due: int = -1  # its kind; its show begins as soon as nothing else is going on
 var _wages := Wages.new()
+var _since_croak: float = 1.0
 var _since_dug: float = 1.0  # seconds since the sound of moving soil
 var _sunrise: Sunrise  # null while no light sweeps over the field
 var _sun_view := SunView.new(_camera)
@@ -191,6 +194,7 @@ var _lantern_view: LanternView
 var _boss_bar := BossBar.new()
 var _soil_view := SoilView.new()
 var _mine_view := MineView.new()
+var _marsh_view := MarshView.new()
 var _carts: Carts = null  # only in a mine
 var _cart_damage: int = 0
 var _kinds: Array[EnemyKind] = EnemyKind.load_all()
@@ -820,6 +824,7 @@ func _build_world() -> void:
 	_bomb_ring.warm_up(_hero.foot())
 	world.add_child(_root_view)
 	world.add_child(_mine_view)
+	world.add_child(_marsh_view)
 	world.add_child(_soil_view)
 	world.add_child(_soul_view)
 	world.add_child(_bat_view)
@@ -853,6 +858,13 @@ func _build_world() -> void:
 	world.add_child(_flock_warning)
 	world.add_child(_pointers)
 	_horde.hurt.connect(_numbers.add)
+	_horde.leaps.leapt.connect(func(at: Vector2) -> void:
+		if at.distance_to(_hero.place) < CROAKS_WITHIN and _since_croak > CROAK_AGAIN:
+			_since_croak = 0.0
+			_sounds.play(&"croak", randf_range(0.85, 1.15)))
+	_horde.spores.burst.connect(func(at: Vector2) -> void:
+		if at.distance_to(_hero.place) < CROAKS_WITHIN:
+			_sounds.play(&"spores", randf_range(0.9, 1.1)))
 	_horde.hit_by.connect(func(weapon: StringName, damage: int) -> void: _tally.add(weapon, damage))
 	_horde.died.connect(func(place: Vector2, kind: int) -> void:
 		if kinds[kind].stands():
@@ -872,6 +884,8 @@ func _build_world() -> void:
 		if _waves != null and not kinds[kind].is_boss and _level_up.build.level_of(Finds.GRAVE_CANDLE) > 0:
 			_hunt.has_died(place, _waves.health_of(kind))
 		if kinds[kind].cloves > 0:
+			if kinds[kind].swims and not _is_inside:  # never out of reach in deep water
+				place = _map.nearest_walkable(place)
 			_cloves.drop(place, kinds[kind].cloves, _hero.place)
 		if kinds[kind].has_chest:
 			_chests.drop(_map.nearest_walkable(place))
@@ -888,6 +902,7 @@ func _fit(pixels: Vector2i) -> void:
 
 func _move_horde(delta: float) -> void:
 	_since_dug += delta
+	_since_croak += delta
 	var started := Time.get_ticks_usec()
 	_tick_time = minf(_tick_time + delta, Horde.TICK * MOST_TICKS * _pace())
 	while _tick_time >= Horde.TICK:
@@ -951,6 +966,7 @@ func _move_horde(delta: float) -> void:
 	if _carts != null:
 		_carts.look_at_next(_hero.place)
 	_mine_view.show_mine(_carts, _horde, _kinds, _hero.place, _tick_time / Horde.TICK)
+	_marsh_view.show_marsh(_horde, _kinds, _hero.place)
 	_show_gravekeeper(delta)
 	_show_giant_bat()
 	_hunt_view.show_souls(_hunt.souls, _tick_time / Horde.TICK)
@@ -1955,6 +1971,22 @@ func _call_in_mine(turn: int) -> bool:
 	return true
 
 
+## The same in the marsh. A bog ghoul needs water near the hero to come up from.
+func _call_in_marsh(turn: int) -> bool:
+	const LIVE_HERE: Array[StringName] = [&"frog", &"leech", &"mushroom", &"bog_ghoul"]
+	if turn < LIVE_HERE.size():
+		var foe := EnemyKind.find(_kinds, LIVE_HERE[turn])
+		for number: int in 3:
+			_waves.send(foe, _horde, _hero.place, _hero.heading)
+	elif turn == 4:
+		_waves.flocks.call_flock(true)
+	elif turn == 5 and _boss == null and _boss_due < 0:
+		_waves.call_boss(0)
+	else:
+		return false
+	return true
+
+
 func _call_foe() -> void:
 	if _waves == null:
 		return
@@ -1963,7 +1995,7 @@ func _call_foe() -> void:
 			_horde.clear()
 			_dungeon.fight.skip_to_boss()
 		return
-	if _carts != null and _call_in_mine(_foes_called % 9):
+	if _carts != null and _call_in_mine(_foes_called % 9) or _place == Places.MARSH and _call_in_marsh(_foes_called % 9):
 		_foes_called += 1
 		return
 	var turn := _foes_called % 9
@@ -2042,9 +2074,9 @@ func _send_waves() -> void:
 		_is_test_night = true
 	_make_grove()
 	_waves.boss_due.connect(func(kind: int) -> void: _boss_due = kind)
-	_waves.flocks.coming.connect(func(way: Vector2) -> void:
+	_waves.flocks.coming.connect(func(way: Vector2, kind: StringName) -> void:
 		_flock_warning.warn(way)
-		_sounds.play(&"squeak", randf_range(0.95, 1.05)))
+		_sounds.play(&"buzz" if kind == &"mosquitoes" else &"squeak", randf_range(0.95, 1.05)))
 	_waves.ring_came.connect(func() -> void:
 		_sounds.play(&"rumble", 0.8)
 		_sounds.buzz(60)
@@ -2053,9 +2085,10 @@ func _send_waves() -> void:
 		_flock_warning.warn(way)
 		_sounds.play(&"rumble", 1.2))
 	_waves.diggers.dug.connect(func(place: Vector2) -> void:
-		if place.y < _hero.place.y and _since_dug > 0.4:  # one sound for a whole group
+		var is_wet := _map.is_shallow(floori(place.x), floori(place.y))
+		if (is_wet or place.y < _hero.place.y) and _since_dug > 0.4:  # one sound for a whole group
 			_since_dug = 0.0
-			_sounds.play(&"rumble", 1.5))
+			_sounds.play(&"bubbles" if is_wet else &"rumble", randf_range(0.9, 1.1) if is_wet else 1.5))
 
 
 func _start_over(in_parts: bool = false) -> void:

@@ -20,6 +20,9 @@ const NORTH_AGAIN := 4.5
 const NORTH_AHEAD := 9.5  # metres
 const NORTH_WIDE := 4.0
 
+const RISE_AWAY := Vector2(3.0, 7.5)  # metres from the hero, for those that come out of the water
+const RISE_TRIES := 14
+
 ## It's time for a boss of this kind. Answer with send_boss(), after its show.
 signal boss_due(kind: int)
 ## A ring closes round the hero.
@@ -169,6 +172,8 @@ func tick(horde: Horde, hero: Vector2, hero_direction: Vector2) -> void:
 			continue
 		var kind := _pick(wave.enemies)
 		var health := _kinds[kind].health * health_part()
+		if _kinds[kind].from_water and _rise(horde, hero, kind):
+			continue
 		if waiting > 0:
 			waiting -= 1
 			health *= 2.0
@@ -252,7 +257,25 @@ func _watch_north(horde: Horde, hero: Vector2, hero_direction: Vector2) -> void:
 
 func _dig(horde: Horde, place: Vector2, kind: int) -> void:
 	if horde.has_room(place) and horde.crowd() + diggers.waiting() < ceiling:
-		diggers.dig(place, kind, roundi(health_of(kind)))
+		diggers.dig(place, kind, roundi(health_of(kind)), horde.map().is_shallow(floori(place.x), floori(place.y)))
+
+
+## One more of this kind now, for testing.
+func send(kind: int, horde: Horde, hero: Vector2, hero_direction: Vector2) -> void:
+	if not (_kinds[kind].from_water and _rise(horde, hero, kind)):
+		horde.add(kind, roundi(health_of(kind)), hero, hero_direction)
+
+
+## Out of the shallow water near the hero. Returns whether there was a place.
+func _rise(horde: Horde, hero: Vector2, kind: int) -> bool:
+	if not horde.map().has_shallows() or horde.is_indoors:
+		return false
+	for turn: int in RISE_TRIES:
+		var place := hero + Vector2.from_angle(_luck.randf() * TAU) * _luck.randf_range(RISE_AWAY.x, RISE_AWAY.y)
+		if horde.map().is_shallow(floori(place.x), floori(place.y)) and horde.has_room(place):
+			_dig(horde, place, kind)
+			return true
+	return false
 
 
 ## Who comes most when the night begins: everyone in a ring or a wall is the same.

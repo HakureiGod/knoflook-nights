@@ -14,6 +14,7 @@ One JSON file per place: which enemies come in which minute. Change a number, an
   - `every`: seconds between two flocks, more or less.
   - `bats`: how many fly over in one flock. A flock that stays to circle and dive is half as large.
   - `staying`: the part of the flocks that stay. 0 is none, 1 is all.
+  - `kind`: who stays, only read from the first line. Left out: the diving bat.
 - `peaks`: the moments it gets busy. `at` and `seconds` say when and how long, `more` is times the usual crowd.
   `moment` is what it begins with: a `ring` that comes out of the ground round the hero, or a `wall` from one side,
   of `count` enemies.

@@ -26,6 +26,7 @@ func _init(hero_z: float, wait: float = 0.0) -> void:
 func tick(horde: Horde) -> bool:
 	_age += Horde.TICK
 	horde.burrows.clear()  # they stay down
+	horde.spores.clear()
 	var part := clampf(_age / SECONDS, 0.0, 1.0)
 	front = _hero_z + lerpf(FROM, TO, part)
 	for i: int in range(horde.count - 1, -1, -1):

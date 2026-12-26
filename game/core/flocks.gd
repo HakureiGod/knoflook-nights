@@ -3,7 +3,7 @@ extends RefCounted
 ## Sends the bats of a night, a flock at a time, with a warning before each. Part of the waves' file.
 
 ## A flock will come from this direction, seen from the hero.
-signal coming(way: Vector2)
+signal coming(way: Vector2, kind: StringName)
 
 const WARNING_SECONDS := 1.4
 const CROSSING := &"bat"
@@ -53,7 +53,7 @@ func _call(bats: int, is_staying: bool) -> void:
 	var way := Vector2.from_angle(_luck.randf() * TAU)
 	_called.append({"way": way, "seconds": WARNING_SECONDS, "is_staying": is_staying,
 		"bats": ceili(bats / 2.0) if is_staying else bats})
-	coming.emit(way)
+	coming.emit(way, _staying if is_staying else CROSSING)
 
 
 func _send(flock: Dictionary, horde: Horde, hero: Vector2, waves: Waves) -> void:

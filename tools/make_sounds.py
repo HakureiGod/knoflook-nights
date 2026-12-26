@@ -299,5 +299,27 @@ def main():
         tone(dawn, 0.0, 2.5, note(steps), 0.35, attack=0.3)
     save("dawn", dawn, 0.5)
 
+    croak = silence(0.3)  # a frog that jumps
+    for number in range(7):
+        tone(croak, number * 0.028, 0.05, note(-15 + number), 1.0, to_pitch=note(-9 + number), attack=0.002, shape="retro")
+    save("croak", croak, 0.3)
+
+    bubbles = silence(0.8)  # someone comes up out of the water
+    for number, steps in enumerate((-7, 0, -4, 5, 1, 8)):
+        tone(bubbles, number * 0.11, 0.12, note(steps), 0.9, to_pitch=note(steps + 9), attack=0.004)
+    hiss(bubbles, 0, 0.8, 0.5, 0.9, 0.96, swell=True)
+    save("bubbles", bubbles, 0.4)
+
+    spores = silence(0.6)  # a mushroom bursts
+    tone(spores, 0, 0.12, note(-10), 1.2, to_pitch=note(-22), attack=0.001)
+    hiss(spores, 0, 0.6, 1.8, 0.6, 0.93)
+    save("spores", spores, 0.4)
+
+    buzz = silence(1.1)  # mosquitoes come
+    for steps in (14, 14.4, 15.1):
+        tone(buzz, 0, 0.6, note(steps), 0.4, to_pitch=note(steps + 1.5), attack=0.3, shape="retro")
+        tone(buzz, 0.45, 0.65, note(steps + 1.5), 0.5, to_pitch=note(steps - 1), attack=0.1, shape="retro")
+    save("buzz", buzz, 0.2)
+
 
 main()

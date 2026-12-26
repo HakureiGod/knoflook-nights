@@ -1,6 +1,7 @@
 class_name Diggers
 extends RefCounted
-## Enemies that come up out of the ground. First the soil moves there for a moment, as a warning.
+## Enemies that come up out of the ground, or out of shallow water. First the soil moves there for a moment, or there
+## are bubbles, as a warning.
 
 const WARNING := 1.1  # seconds
 const RISING := 0.4  # from the first bit of its head to its feet
@@ -15,15 +16,17 @@ class Digger:
 	var health: int
 	var age: float = 0.0  ## seconds since the soil began to move
 	var is_up: bool = false
+	var is_wet: bool = false
 
 var all: Array[Digger] = []
 
 
-func dig(place: Vector2, kind: int, health: int) -> void:
+func dig(place: Vector2, kind: int, health: int, is_wet: bool = false) -> void:
 	var one := Digger.new()
 	one.place = place
 	one.kind = kind
 	one.health = health
+	one.is_wet = is_wet
 	all.append(one)
 	dug.emit(place)
 

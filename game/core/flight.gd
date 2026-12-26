@@ -1,9 +1,10 @@
 class_name Flight
 extends RefCounted
-## How the flying ones move. Some fly straight over. Others circle round the hero, hang still for a moment,
+## How the flying ones move. A swarm never flies away: it whirls round the hero, nearer and further, and darts in.
+## Some fly straight over. Others circle round the hero, hang still for a moment,
 ## and dive right through the place where the hero was.
 
-enum {CIRCLE, READY, DIVE, DAZED}
+enum {CIRCLE, READY, DIVE, DAZED, SWIM}  # SWIM is for those in the water
 
 const CIRCLE_METRES := 4.8
 const CIRCLE_PART := 0.75  # of its speed
@@ -11,6 +12,11 @@ const CIRCLE_SECONDS := Vector2(2.0, 4.5)
 const DIVE_PART := 1.4
 const DIVE_ON := 3.5  # metres past the hero
 const FASTER := 0.4  # they are fast already, so only this part of the night's extra speed counts
+
+const SWARM_METRES := 3.1
+const SWARM_WEAVES := 0.8  # metres nearer and further
+const SWARM_AHEAD := 0.8  # radians
+const SWARM_SECONDS := Vector2(2.2, 5.0)
 
 var _sight: Sight
 var _luck: RandomNumberGenerator
@@ -50,10 +56,14 @@ func step(horde: Horde, i: int, kind: EnemyKind, hero: Vector2) -> Vector2:
 		DIVE:
 			if is_time:
 				horde.mood[i] = CIRCLE
-				horde.timer[i] = _luck.randf_range(CIRCLE_SECONDS.x, CIRCLE_SECONDS.y)
+				var seconds := SWARM_SECONDS if kind.moves == &"swarm" else CIRCLE_SECONDS
+				horde.timer[i] = _luck.randf_range(seconds.x, seconds.y)
 			return way * metres * DIVE_PART
 	if is_time and from_hero.length() < CIRCLE_METRES * 1.3:
 		horde.mood[i] = READY
 		horde.timer[i] = kind.ready_seconds
+	if kind.moves == &"swarm":  # all of them the same way round
+		var away := SWARM_METRES + SWARM_WEAVES * sin(horde.timer[i] * 2.4 + i)
+		return (Vector2.from_angle(from_hero.angle() + SWARM_AHEAD) * away - from_hero).limit_length(metres)
 	var ahead := from_hero.angle() + (0.5 if i & 1 else -0.5)
 	return (Vector2.from_angle(ahead) * CIRCLE_METRES - from_hero).limit_length(metres * CIRCLE_PART)

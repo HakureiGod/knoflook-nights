@@ -8,6 +8,7 @@ const HOP_HEIGHT := 0.9
 const FLY_HEIGHT := 0.2
 const FLAP_HEIGHT := 0.15
 const FLOAT_HEIGHT := 0.12
+const SWIM_HEIGHT := 0.2  # those pictures have the water in them already
 const PIXEL := 1.0 / 16.0  # metres
 const HURT_SECONDS := 0.2  # how long a hurt face stays
 const IN_ROCK := 1024.0  # added to y: drawn in front of the rock it is in
@@ -36,13 +37,14 @@ var _ready: Array[Color] = []  # per kind: its picture just before a dive
 var _dazed: Array[Color] = []
 var _first_picture := PackedInt32Array()  # per kind: its first picture in _pictures
 var _picture_count := PackedInt32Array()
+var _others := PackedInt32Array()  # per kind: how many pictures come after those, for when it swims or leaps
 var _pictures: Array[Color] = []
 
 
 func _init(horde: Horde, kinds: Array[EnemyKind], room: int) -> void:
 	var textures: Dictionary = {}
 	for kind: EnemyKind in kinds:
-		for picture: StringName in kind.pictures:
+		for picture: StringName in kind.pictures + kind.other_pictures:
 			textures[picture] = load(ART + picture + ".png")
 		if kind.ready_picture != &"":
 			textures[kind.ready_picture] = load(ART + kind.ready_picture + ".png")
@@ -74,7 +76,8 @@ func _init(horde: Horde, kinds: Array[EnemyKind], room: int) -> void:
 		_dazed.append(dazed)
 		_first_picture.append(_pictures.size())
 		_picture_count.append(kind.pictures.size())
-		for picture: StringName in kind.pictures:
+		_others.append(kind.other_pictures.size())
+		for picture: StringName in kind.pictures + kind.other_pictures:
 			var place := _sheet.shader_place(picture)
 			if kind.flies() or kind.is_boss or (kind.stands() and not kind.shakes):  # a sleeping tree stays as dark as the others
 				place.r += SpriteSheet.FLASH * float(kind.has_fog)
@@ -131,6 +134,9 @@ func show_horde(between: float) -> void:
 			var air := (phase - Horde.GROUND_PART) / (1.0 - Horde.GROUND_PART)
 			height = 4.0 * air * (1.0 - air) * HOP_HEIGHT
 			picture = 1 if air < 0.55 else 2
+		if _others[kind] > 0 and (moods[i] == Flight.SWIM or moods[i] == Flight.DIVE):
+			picture = _picture_count[kind] + int(phase * _others[kind]) % _others[kind]
+			height = SWIM_HEIGHT if moods[i] == Flight.SWIM else Leaps.height(phase)
 		var place := _pictures[_first_picture[kind] + picture]
 		if moods[i] == Flight.DAZED:
 			place = _dazed[kind]

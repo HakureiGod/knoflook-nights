@@ -1,8 +1,11 @@
 class_name SoilView
 extends SpriteBatch
-## The soil that moves where someone is about to come up, and stays there for a moment after it.
+## The soil that moves where someone is about to come up, and stays there for a moment after it. In shallow water
+## there are bubbles instead.
 
 const ART := "res://assets/art/effects/soil_%d.png"
+const BUBBLES := "res://assets/art/marsh/bubbles_%d.png"
+const DRY := 0.2  # metres; so they are on the water and not in it
 const MOST := 140
 const MOVES_PER_SECOND := 9.0
 const GLOW := 0.6
@@ -12,6 +15,7 @@ func _init() -> void:
 	var pictures: Dictionary = {}
 	for number: int in 4:
 		pictures[StringName(str(number))] = load(ART % number)
+		pictures[StringName("wet_%d" % number)] = load(BUBBLES % number)
 	super(SpriteSheet.new(pictures), MOST)
 	never_hide()
 	let_glow(GLOW)
@@ -26,7 +30,10 @@ func show_soil(diggers: Diggers, burrows: Burrows, between: float) -> void:
 	for one: Diggers.Digger in diggers.all:
 		if multimesh.visible_instance_count == MOST:
 			return
-		add(StringName(str(picture_at(one.age))), Vector3(one.place.x, 0.0, one.place.y))
+		if one.is_wet:
+			add(StringName("wet_%d" % picture_at(one.age)), Vector3(one.place.x, DRY, one.place.y))
+		else:
+			add(StringName(str(picture_at(one.age))), Vector3(one.place.x, 0.0, one.place.y))
 	for bit: Dictionary in burrows.trail:
 		_heap(1 if bit.age < Diggers.SOIL_STAYS * 0.4 else 0, bit.place)
 	for mole: Burrows.Mole in burrows.all:
