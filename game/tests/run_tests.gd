@@ -9,6 +9,7 @@ extends SceneTree
 
 func _initialize() -> void:
 	await process_frame  # let the project finish loading
+	Settings.use_defaults()  # what somebody chose in the game doesn't matter here
 	var total := 0
 	var failed := 0
 	var files := Array(DirAccess.get_files_at("res://tests"))

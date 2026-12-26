@@ -66,9 +66,9 @@ func _init(horde: Horde, kinds: Array[EnemyKind], room: int) -> void:
 		var hurt := Color() if kind.hurt_picture == &"" else _sheet.shader_place(kind.hurt_picture)
 		hurt.a += SpriteSheet.FLASH
 		_hurt.append(hurt)
-		var ready := Color() if kind.ready_picture == &"" else _sheet.shader_place(kind.ready_picture)
-		ready.r += SpriteSheet.FLASH * float(kind.has_fog)
-		_ready.append(ready)
+		var winds_up := Color() if kind.ready_picture == &"" else _sheet.shader_place(kind.ready_picture)
+		winds_up.r += SpriteSheet.FLASH * float(kind.has_fog)
+		_ready.append(winds_up)
 		var dazed := Color() if kind.dazed_picture == &"" else _sheet.shader_place(kind.dazed_picture)
 		dazed.a += SpriteSheet.FLASH
 		_dazed.append(dazed)

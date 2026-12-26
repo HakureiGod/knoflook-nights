@@ -3,6 +3,7 @@ extends SpriteBatch
 ## What belongs to the giant bat: its shadow, the red lane before it swoops, its rings of sound, and the stones that
 ## fall. The flat things are drawn on on_ground.
 
+const NEAREST := 4.0  # metres before the camera
 const STONE := preload("res://assets/art/boss/stone.png")
 const MOST := 30
 const FALL_SECONDS := 0.4
@@ -59,6 +60,24 @@ func _draw_ground() -> void:
 		_draw_ring(ring)
 
 
+## The part of a line on the ground that lies in front of the camera: from and to, or nothing. What is behind it has no
+## place on the screen.
+static func in_front(camera: Camera3D, from: Vector2, to: Vector2) -> PackedVector2Array:
+	var from_deep := _deep(camera, from) - NEAREST
+	var to_deep := _deep(camera, to) - NEAREST
+	if from_deep < 0.0 and to_deep < 0.0:
+		return PackedVector2Array()
+	if from_deep < 0.0:
+		from = from.lerp(to, from_deep / (from_deep - to_deep))
+	elif to_deep < 0.0:
+		to = to.lerp(from, to_deep / (to_deep - from_deep))
+	return PackedVector2Array([from, to])
+
+
+static func _deep(camera: Camera3D, place: Vector2) -> float:
+	return (Vector3(place.x, 0.0, place.y) - camera.global_position).dot(-camera.global_basis.z)
+
+
 ## It fades in and fills up from the bat's side.
 func _draw_lane(part: float) -> void:
 	var way := (_bat.lane_to - _bat.lane_from).normalized()
@@ -66,8 +85,11 @@ func _draw_lane(part: float) -> void:
 	var strength := smoothstep(0.0, 0.3, part)
 	for length: float in [1.0, part]:
 		var end := _bat.lane_from.lerp(_bat.lane_to, length)
-		var corners := PackedVector2Array([_on_screen(_bat.lane_from + side), _on_screen(end + side),
-			_on_screen(end - side), _on_screen(_bat.lane_from - side)])
+		var one := in_front(_camera, _bat.lane_from + side, end + side)
+		var other := in_front(_camera, _bat.lane_from - side, end - side)
+		if one.is_empty() or other.is_empty():
+			continue
+		var corners := PackedVector2Array([_on_screen(one[0]), _on_screen(one[1]), _on_screen(other[1]), _on_screen(other[0])])
 		if corners[0].distance_to(corners[1]) < 1.0:
 			continue
 		on_ground.draw_colored_polygon(corners, Color(RED, 0.26 * strength))

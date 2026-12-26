@@ -32,6 +32,17 @@ static func load_all() -> void:
 	use_volumes()
 
 
+## As in a new game. Not kept.
+static func use_defaults() -> void:
+	music = 7
+	sounds = MOST
+	vibration = true
+	shake = true
+	flashes = true
+	tests = false
+	use_volumes()
+
+
 static func save_all() -> void:
 	var saved := ConfigFile.new()
 	saved.set_value("sound", "music", music)

@@ -58,10 +58,10 @@ func _process(delta: float) -> void:
 	_age += delta
 	match stage:
 		LEAVES:
-			var part := minf(1.0, _age / LEAVE_SECONDS)
+			var done := minf(1.0, _age / LEAVE_SECONDS)
 			if not _has_door():  # there the door itself fills the screen
-				_clouds.part = maxf(_begins, smoothstep(0.25, 0.95, part))
-			if part >= 1.0:
+				_clouds.part = maxf(_begins, smoothstep(0.25, 0.95, done))
+			if done >= 1.0:
 				_clouds.part = 1.0
 				if _from.is_underground and _has_door():
 					_tunnel = Tunnel.new(Vector2i(_pixels), _bright(_to)[0])
@@ -104,11 +104,11 @@ func _process(delta: float) -> void:
 ## How far the camera is from its usual place.
 func flight() -> Vector3:
 	if stage == LEAVES:
-		var part := minf(1.0, _age / LEAVE_SECONDS)
-		var speeds_up := pow(part, 2.4)
+		var done := minf(1.0, _age / LEAVE_SECONDS)
+		var speeds_up := pow(done, 2.4)
 		if _has_door():
-			return MineGate.INSIDE * Vector3(smoothstep(0.0, 0.8, part), smoothstep(0.1, 0.95, part), speeds_up)
-		return Vector3(0.0, -LOW_FLIGHT * smoothstep(0.0, 1.0, part), -FAR * speeds_up)
+			return MineGate.INSIDE * Vector3(smoothstep(0.0, 0.8, done), smoothstep(0.1, 0.95, done), speeds_up)
+		return Vector3(0.0, -LOW_FLIGHT * smoothstep(0.0, 1.0, done), -FAR * speeds_up)
 	if stage == WAITS:
 		return Vector3(0.0, 0.0, COMES_FROM)
 	return Vector3(0.0, 0.0, COMES_FROM * (1.0 - _come()))
@@ -116,8 +116,8 @@ func flight() -> Vector3:
 
 func looks_up() -> float:
 	if stage == LEAVES:
-		var part := _age / LEAVE_SECONDS
-		return LOOKS * smoothstep(0.0, 0.7, part) + (LOOKS_AHEAD * smoothstep(0.5, 1.0, part) if _has_door() else 0.0)
+		var done := _age / LEAVE_SECONDS
+		return LOOKS * smoothstep(0.0, 0.7, done) + (LOOKS_AHEAD * smoothstep(0.5, 1.0, done) if _has_door() else 0.0)
 	return LOOKS * (1.0 - _come())
 
 

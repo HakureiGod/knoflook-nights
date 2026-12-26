@@ -30,7 +30,6 @@ const TOUCH := 0.2  # metres; enemies stop just short of the hero
 const PUSH := 0.5
 const PUSH_KEPT := 0.5  # the part of a push that goes on in the next tick
 const SINKING := 0.3  # seconds a mole needs to go under
-const UP_SECONDS := Vector2(3.0, 4.5)  # that a mole stays up
 const WEB_EVERY := Vector2(1.6, 2.4)  # seconds
 const WEBS := 3  # then the spider comes at you
 const RUNS_ROUND := 4.2  # metres from the hero

@@ -3,10 +3,8 @@
 Garlic folk against the monsters of the night. A survivors-style game for Android, upright and played
 with one thumb, made with Godot 4.8.
 
-Status: **Milestone 0 (crowd and look) is done**: 600 slimes at 60 fps on an Adreno 650 phone, and the
-camera with perspective was chosen. **Milestone 1 (the core) is done** too, and
-Milestones 0 to 2b and 3a (the dungeon) are done. Now: Milestone 3 (feel), steps 4 (music) and 6 (a friend plays) are
-open. Now: Milestone 4 (reasons to return), step 8 of 8.
+Status: Milestones 0 to 4 are done, and so is the Old Mine of Milestone 5. Now: Misty Marsh, the third place. Still
+open from Milestone 3: music, and a friend who plays. The full plan is in Claude Docs.
 
 ## Testing on a phone
 
@@ -28,7 +26,8 @@ The start screen shows the version and build number. The number is the same on t
 
 1. Open Godot 4.8 (standard version, not .NET).
 2. Click **Import**, choose `game/project.godot`, then **Import & Edit**.
-3. Press **F5**. Tap **Test field**, then drag (or use the arrow keys) to walk.
+3. Press **F5**. Tap **Play**, then drag (or use the arrow keys) to walk. Tap the version number a few times to turn
+   on the test buttons.
 
 ## Running the tests
 

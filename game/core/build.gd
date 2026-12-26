@@ -249,7 +249,7 @@ func make_deal(deal: Deal) -> void:
 func improve(times: int) -> Array[Card]:
 	var improved: Array[Card] = []
 	for turn: int in times:
-		var cards := _possible().filter(func(card: Card) -> bool: return card.level > 1)
+		var cards := _possible().filter(func(one: Card) -> bool: return one.level > 1)
 		if cards.is_empty():
 			break
 		var card: Card = cards[_luck.randi() % cards.size()]

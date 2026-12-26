@@ -19,16 +19,16 @@ var _standing: SpriteBatch
 
 func _init() -> void:
 	var flat: Dictionary = {}
-	for name: String in ["rail", "rail_hot", "web", "glow", "danger"]:
-		flat[StringName(name)] = load(ART + name + ".png")
+	for file: String in ["rail", "rail_hot", "web", "glow", "danger"]:
+		flat[StringName(file)] = load(ART + file + ".png")
 	var sheet := SpriteSheet.new(flat)
 	_floor = FloorBatch.new(sheet, MOST_RAILS + Webs.MOST)
 	_light = FloorBatch.new(sheet, MOST_RAILS + 40, 1)
 	add_child(_floor)
 	add_child(_light)
 	var pictures: Dictionary = {}
-	for name: String in ["cart_left", "cart_right", "cart_up", "cart_down", "rail_post"]:
-		pictures[StringName(name)] = load(ART + name + ".png")
+	for file: String in ["cart_left", "cart_right", "cart_up", "cart_down", "rail_post"]:
+		pictures[StringName(file)] = load(ART + file + ".png")
 	_standing = SpriteBatch.new(SpriteSheet.new(pictures), MOST_CARTS + MOST_POSTS)
 	_standing.never_hide()
 	add_child(_standing)

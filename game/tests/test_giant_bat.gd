@@ -125,3 +125,16 @@ func test_it_lands_where_you_can_walk() -> void:
 		var hero := map.nearest_walkable(Vector2.from_angle(number) * number * 0.8)
 		bat._aim_lane(hero + Vector2.from_angle(number * 1.7) * 4.0, hero)
 		check(map.can_walk(bat.lane_to), "on the floor")
+
+
+func test_the_warning_never_reaches_behind_the_camera() -> void:
+	var camera := FieldCamera.new()
+	(Engine.get_main_loop() as SceneTree).root.add_child(camera)
+	camera.follow(Vector3.ZERO)
+	var whole := GiantBatView.in_front(camera, Vector2(-5.0, 0.0), Vector2(5.0, -6.0))
+	check_equal(whole, PackedVector2Array([Vector2(-5.0, 0.0), Vector2(5.0, -6.0)]), "all of it is in sight")
+	var cut := GiantBatView.in_front(camera, Vector2(0.0, 80.0), Vector2(0.0, -10.0))
+	check(cut[0].y < 60.0 and cut[0].y > 10.0 and cut[1].y == -10.0, "cut off at the camera: %.1f" % cut[0].y)
+	check(not camera.is_position_behind(Vector3(cut[0].x, 0.0, cut[0].y)), "so it has a place on the screen")
+	check(GiantBatView.in_front(camera, Vector2(0.0, 80.0), Vector2(4.0, 90.0)).is_empty(), "or nothing at all")
+	camera.free()

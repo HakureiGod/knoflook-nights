@@ -122,11 +122,13 @@ func _draw_monster(camera: Camera3D, leap: Leap, ticks: float) -> void:
 	var out := minf(size.x, gone + way)
 	if way < 1.0 or out - gone < 1.0:
 		return
-	var shadow := PackedVector2Array()
-	for number: int in 9:
-		var part := lerpf(way, way - (out - gone), number / 8.0) / way
-		shadow.append(ground.sample_baked(part * ground.get_baked_length()))
-	_monsters.draw_polyline(shadow, SHADOW, 12.0)
+	var ground_way := ground.get_baked_length()
+	if ground_way > 1.0:  # not when it leaps straight up
+		var shadow := PackedVector2Array()
+		for number: int in 9:
+			var part := lerpf(way, way - (out - gone), number / 8.0) / way
+			shadow.append(ground.sample_baked(part * ground_way))
+		_monsters.draw_polyline(shadow, SHADOW, 12.0)
 	# The picture looks left. To the right it is mirrored, so it never swims on its back.
 	var above := 1.0 if path.get_point_position(path.point_count - 1).x < path.get_point_position(0).x else -1.0
 	var cuts := PackedFloat32Array([gone])

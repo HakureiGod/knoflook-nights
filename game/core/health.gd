@@ -52,8 +52,8 @@ func change_most(more: int) -> void:
 
 
 ## Gives back this part of what was lost.
-func recover(part: float) -> void:
-	heal(ceili((most - left) * part))
+func recover(share: float) -> void:
+	heal(ceili((most - left) * share))
 
 
 func keep_safe(seconds: float) -> void:

@@ -1180,11 +1180,11 @@ func _look_for_anvil() -> void:
 		return
 	if not _is_free():
 		return
-	var ready := _level_up.build.ready_to_fuse()
-	if ready.is_empty():
+	var fusions := _level_up.build.ready_to_fuse()
+	if fusions.is_empty():
 		return
 	_level_up.stand_still()
-	_fusion_offer.begin(ready[0])
+	_fusion_offer.begin(fusions[0])
 
 
 func _send_boss() -> void:
@@ -1546,7 +1546,7 @@ func _look_for_treasure() -> void:
 func _use_treasure() -> void:
 	_treasure = TreasureMap.new(_map, randi())
 	_treasure_view.use(_treasure)
-	_treasure.scooped.connect(func(_place: Vector2) -> void:
+	_treasure.scooped.connect(func(_at: Vector2) -> void:
 		_sounds.play(&"land", randf_range(0.6, 0.75))
 		_sounds.buzz(15))
 
@@ -1829,8 +1829,8 @@ func _use_build() -> void:
 	_count_goal(&"weapons", _level_up.build.weapons().size())
 	_hero.speed = Hero.SPEED * _level_up.build.boost(&"walking")
 	_kept = _kept_for_anvil()
-	var ready := _level_up.build.ready_to_evolve()
-	if _evolve_hint.show_ready(ready.filter(func(id: StringName) -> bool: return id not in _kept)):
+	var evolving := _level_up.build.ready_to_evolve()
+	if _evolve_hint.show_ready(evolving.filter(func(id: StringName) -> bool: return id not in _kept)):
 		_sounds.play(&"item", 1.5)
 
 
@@ -1898,9 +1898,12 @@ func _set_up_horde_buttons() -> void:
 		if not _dungeon.look_for_place(_hero.place, Vector2(12.0, 20.0), 200):
 			_dungeon.look_for_place(_hero.place, Vector2(20.0, 40.0), 400))
 	_find_button.pressed.connect(func() -> void:
-		var hidden := Hidden.wanted(_place)
-		var weapon := hidden.id if hidden != null else Hidden.in_place(_place)[-1].id
-		_finds.drop([weapon, Finds.FOOD, Finds.MAGNET, Finds.BOMB][_finds_tried % 4], _map.nearest_walkable(_hero.place + Vector2(2.5, 0.0)))
+		var kinds: Array[StringName] = [Finds.FOOD, Finds.MAGNET, Finds.BOMB]
+		var weapons := Hidden.in_place(_place)  # some places hide none
+		if not weapons.is_empty():
+			var wanted := Hidden.wanted(_place)
+			kinds.push_front(wanted.id if wanted != null else weapons[-1].id)
+		_finds.drop(kinds[_finds_tried % kinds.size()], _map.nearest_walkable(_hero.place + Vector2(2.5, 0.0)))
 		_finds_tried += 1)
 	_sound_button.pressed.connect(func() -> void:
 		_sounds.is_on = not _sounds.is_on

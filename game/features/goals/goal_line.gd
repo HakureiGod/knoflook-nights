@@ -6,7 +6,7 @@ const BAR_HEIGHT := 14.0
 const EMPTY := Color("0c1218")
 
 var _part: float
-var _bar := Control.new()
+var _bar: Control  # null when there is nothing to count
 
 
 func _init(goal: Goals.Goal, font_size: int = 30, words: Color = Color.WHITE) -> void:
@@ -21,6 +21,7 @@ func _init(goal: Goals.Goal, font_size: int = 30, words: Color = Color.WHITE) ->
 	var below := HBoxContainer.new()
 	below.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	below.add_theme_constant_override("separation", 16)
+	_bar = Control.new()
 	_bar.custom_minimum_size.y = BAR_HEIGHT
 	_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER

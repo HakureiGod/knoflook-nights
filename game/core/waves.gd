@@ -364,10 +364,10 @@ func _pick(shares: PackedInt32Array) -> int:
 	var total := 0
 	for share: int in shares:
 		total += share
-	var pick := _luck.randi() % maxi(1, total)
+	var ticket := _luck.randi() % maxi(1, total)
 	for kind: int in shares.size():
-		pick -= shares[kind]
-		if pick < 0:
+		ticket -= shares[kind]
+		if ticket < 0:
 			return kind
 	return 0
 

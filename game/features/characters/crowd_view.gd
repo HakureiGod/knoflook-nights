@@ -79,7 +79,7 @@ func _look_who_is_there() -> void:
 		if not _is_there(strollers[number].who):
 			strollers.remove_at(number)
 	for who: Characters.Character in Characters.all:
-		if not _is_there(who) or strollers.any(func(one: Stroller) -> bool: return one.who == who):
+		if not _is_there(who) or strollers.any(func(other: Stroller) -> bool: return other.who == who):
 			continue
 		var one := Stroller.new()
 		one.who = who

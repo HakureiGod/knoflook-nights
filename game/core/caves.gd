@@ -44,9 +44,9 @@ func carve(area: Rect2i) -> PackedByteArray:
 	var ground := PackedByteArray()
 	ground.resize(area.size.x * area.size.y)
 	ground.fill(ROCK)
-	var apart := float(_recipe.caves.apart)
-	var first := Vector2i((Vector2(area.position) / apart).floor()) - Vector2i.ONE
-	var last := Vector2i((Vector2(area.end) / apart).floor()) + Vector2i.ONE
+	var between := apart()
+	var first := Vector2i((Vector2(area.position) / between).floor()) - Vector2i.ONE
+	var last := Vector2i((Vector2(area.end) / between).floor()) + Vector2i.ONE
 	for y: int in range(first.y, last.y + 1):
 		for x: int in range(first.x, last.x + 1):
 			for circle: Vector3 in _hall(Vector2i(x, y)):
