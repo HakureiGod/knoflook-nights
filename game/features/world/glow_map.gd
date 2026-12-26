@@ -1,6 +1,6 @@
 class_name GlowMap
 extends RefCounted
-## The light of the lamps and crystals in a mine, as a small picture of the ground round the hero: one pixel is one
+## The light of the lamps and crystals in a mine and the mushrooms of a marsh, as a small picture of the ground round the hero: one pixel is one
 ## metre. Everything that is drawn looks up its own light in it (night.gdshaderinc).
 
 const SIZE := 112  # metres, on each side
@@ -10,8 +10,11 @@ const COLOURS: Dictionary[StringName, Color] = {
 	&"mine_lamp": LAMP,
 	&"mine_crystal_blue": Color(0.3, 0.62, 0.95),
 	&"mine_crystal_pink": Color(0.78, 0.42, 0.86),
+	&"marsh_mushroom_green": Color(0.45, 0.85, 0.4),
+	&"marsh_mushroom_purple": Color(0.72, 0.42, 0.9),
 }
-const STRENGTH: Dictionary[StringName, float] = {&"mine_lamp": 0.95, &"mine_crystal_blue": 0.75, &"mine_crystal_pink": 0.7}
+const STRENGTH: Dictionary[StringName, float] = {&"mine_lamp": 0.95, &"mine_crystal_blue": 0.75, &"mine_crystal_pink": 0.7,
+	&"marsh_mushroom_green": 0.75, &"marsh_mushroom_purple": 0.75}
 
 static var _spots: Dictionary[StringName, Image] = {}
 

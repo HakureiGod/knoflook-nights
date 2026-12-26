@@ -5,6 +5,7 @@ extends RefCounted
 
 const FIRST := &"greenwood"
 const MINE := &"mine"
+const MARSH := &"marsh"
 
 class Place:
 	var id: StringName
@@ -16,6 +17,7 @@ class Place:
 static var all: Array[Place] = [
 	_make(FIRST, "Greenwood", "", false, 1.0),
 	_make(MINE, "The Old Mine", "Locked\nFirst reach dawn\nin Greenwood", true, 1.25),
+	_make(MARSH, "Misty Marsh", "Locked\nFirst reach dawn\nin the Old Mine", false, 1.5),
 ]
 
 
@@ -39,7 +41,9 @@ static func beside(id: StringName, step: int) -> Place:
 
 ## Whether you may play there. With the test buttons on, you may play everywhere.
 static func is_open(id: StringName) -> bool:
-	return id == FIRST or Settings.tests or Memory.can_be_hard()
+	if id == FIRST or Settings.tests:
+		return true
+	return Memory.counted.get(&"dawn_mine", 0) > 0 if id == MARSH else Memory.can_be_hard()
 
 
 ## Whether it's open and you have never looked.

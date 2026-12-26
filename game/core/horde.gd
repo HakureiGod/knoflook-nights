@@ -23,6 +23,7 @@ const PARKED: Array[StringName] = [&"count", &"standing", &"x", &"z", &"old_x", 
 	&"_push_x", &"_push_z", &"rising"]
 
 const HERO_RADIUS := 0.45
+const WADES := 0.6  # times the speed of who walks, in shallow water
 const SLOW_TICKS := 18  # so it lasts until the next hurt
 const TOUCH := 0.2  # metres; enemies stop just short of the hero
 ## How much of an overlap is solved at once. Each pair is looked at every second tick, to spread the work.
@@ -649,6 +650,7 @@ func _keep_apart() -> void:
 
 func _move(hero: Vector2, hero_direction: Vector2) -> void:
 	var gone := PackedInt32Array()
+	var has_shallows := _map.has_shallows() and not is_indoors
 	for i: int in count:
 		var my_kind := _kinds[kind[i]]
 		var from_x := x[i]
@@ -702,6 +704,8 @@ func _move(hero: Vector2, hero_direction: Vector2) -> void:
 				rising[i] = -SINKING
 				continue
 		var speed := my_kind.speed * speed_part * (_slow_part[i] if _ticks < _slow_until[i] else 1.0)
+		if has_shallows and _map.is_shallow(floori(from_x), floori(from_z)):
+			speed *= WADES
 		if my_kind.hops:
 			speed = 0.0 if now < GROUND_PART else speed / (1.0 - GROUND_PART)
 		elif mood[i] == Flight.READY:  # it stands still while it attacks

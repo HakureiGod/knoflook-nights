@@ -6,23 +6,28 @@ extends RefCounted
 const GRASS := "."
 const DIRT := ":"
 const WATER := "~"
+const SHALLOW := ","  # water you can wade through
 const PLANKS := "="
 const ROCK := "#"
 const LONGEST_BRIDGE := 40  # squares
 
-## What each letter in "things" stands for: the pictures it can use (assets/art/greenwood, or assets/art/mine).
+## What each letter in "things" stands for: the pictures it can use (assets/art/greenwood, mine or marsh).
 const THINGS: Dictionary = {
 	"o": ["tree_oak"], "w": ["tree_willow"], "m": ["tree_maple"], "y": ["tree_yew"], "e": ["tree_elder"],
 	"u": ["bush"], "g": ["tuft"], "a": ["grass_a"], "b": ["grass_b"], "r": ["rock"], "s": ["stump"],
 	"f": ["flower_blue", "flower_red"],
 	"L": ["mine_lamp"], "C": ["mine_crystal_blue"], "P": ["mine_crystal_pink"],
 	"h": ["mine_boulder"], "i": ["mine_pebbles"], "j": ["mine_mushroom"], "k": ["mine_planks"],
+	"d": ["marsh_tree_a", "marsh_tree_b", "marsh_tree_c"], "q": ["marsh_log"],
+	"G": ["marsh_mushroom_green"], "V": ["marsh_mushroom_purple"], "R": ["marsh_reeds_a", "marsh_reeds_b"],
+	"l": ["marsh_lily_a", "marsh_lily_b"], "t": ["marsh_tuft_a", "marsh_tuft_b"], "n": ["marsh_blades_a", "marsh_blades_b"],
 }
 
 var columns: int = 0
 var rows: int = 0
 var start: Vector2i
 var errors: PackedStringArray = []
+var look: StringName = &""  ## the folder in assets/art with its own ground, or none
 
 var _ground: PackedStringArray = []
 var _things: PackedStringArray = []
@@ -88,9 +93,9 @@ func walk(from: Vector2, step: Vector2) -> Vector2:
 	return from
 
 
-## Water or a building.
+## Deep water or a building.
 func is_blocked(column: int, row: int) -> bool:
-	return is_water(column, row)
+	return is_inside(column, row) and ground_at(column, row) == WATER
 
 
 func is_rock(column: int, row: int) -> bool:
@@ -130,8 +135,28 @@ func is_cleared(_column: int, _row: int) -> bool:
 	return false
 
 
+## Water, deep or shallow.
 func is_water(column: int, row: int) -> bool:
-	return is_inside(column, row) and ground_at(column, row) == WATER
+	return is_inside(column, row) and ground_at(column, row) in [WATER, SHALLOW]
+
+
+func is_shallow(column: int, row: int) -> bool:
+	return is_inside(column, row) and ground_at(column, row) == SHALLOW
+
+
+## Water you can't wade through, or that same water under a bridge.
+func is_deep(column: int, row: int) -> bool:
+	return is_wet(column, row) and not is_shallow(column, row)
+
+
+## Whether there is water here that you can wade through.
+func has_shallows() -> bool:
+	return false
+
+
+## Whether things that stand here give light.
+func has_lamps() -> bool:
+	return is_underground()
 
 
 ## How many squares a wet square is from the shore: 0 on land, never more than most.
@@ -162,7 +187,7 @@ func is_path(column: int, row: int) -> bool:
 
 ## Water, or water under a bridge.
 func is_wet(column: int, row: int) -> bool:
-	return ground_at(column, row) in [WATER, PLANKS]
+	return ground_at(column, row) in [WATER, SHALLOW, PLANKS]
 
 
 func _read(data: Dictionary) -> void:

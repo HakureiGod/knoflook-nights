@@ -6,6 +6,8 @@ extends GroundMap
 ## Paths run between crossings, one in every cell of a wide grid. Every pond stays inside its own cell of
 ## another grid, so ponds never touch: there is always a way around.
 ##
+## A recipe with shallows is a marsh: water you can wade through round every pond, and in pools between them.
+##
 ## A recipe with caves is the inside of a mountain (Caves): rock everywhere, except where you can walk.
 
 const BLOCK := 16  # squares on each side
@@ -19,6 +21,9 @@ const RAGGED := 0.7  # squares; how uneven the shore is
 const OBJECT_ATTEMPTS := 40
 const OPEN_ATTEMPTS := 60
 const OBJECT_ROOM := 2.5  # metres
+const MOST_KEPT := 4000  # squares
+const POOL_EDGE := 0.1  # how fast pools end near a crossing
+const CAMP_DRY := 9.5  # squares round the start without water, in a marsh
 const FREE_START := 4.0  # squares round the start without trees
 const FREE_CAMP := Rect2i(-5, -3, 11, 7)  # nor here, from the start: they would hide the plant or the notice board
 const FREE_ROAD := Rect2i(-5, -52, 13, 36)  # nor here: the camera flies this way to the gate of the mine
@@ -37,6 +42,10 @@ var _objects: Dictionary[Vector2i, Dictionary] = {}
 var _groves := FastNoiseLite.new()
 var _flowers := FastNoiseLite.new()
 var _shore := FastNoiseLite.new()
+var _pools := FastNoiseLite.new()
+var _crossings: Dictionary[Vector2i, Vector2i] = {}
+var _is_wet_there: Dictionary[Vector2i, bool] = {}  # where the paths of the last block go
+var _shallow: float = 0.0  # metres round every pond where you can wade; 0: not a marsh
 var _building := Rect2i()
 var _yard := Rect2i()  # round the building; nothing grows there
 var _last_block := Vector2i(1 << 30, 0)  # asking about the same block again is the usual case
@@ -64,6 +73,10 @@ func begin(new_seed: int) -> void:
 	_covers.clear()
 	_ponds.clear()
 	_objects.clear()
+	_crossings.clear()
+	_is_wet_there.clear()
+	look = StringName(_recipe.get("look", ""))
+	_shallow = float(_recipe.shallows.wide) if _recipe.has("shallows") else 0.0
 	_last_block = Vector2i(1 << 30, 0)
 	if _caves != null:
 		return
@@ -76,6 +89,11 @@ func begin(new_seed: int) -> void:
 	_flowers.frequency = 0.09
 	_shore.seed = hash([_seed, "shore"])
 	_shore.frequency = 0.22
+	if _shallow > 0.0:
+		_pools.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+		_pools.fractal_octaves = 2
+		_pools.seed = hash([_seed, "pools"])
+		_pools.frequency = 1.0 / float(_recipe.shallows.size)
 
 
 static func block_of(place: Vector2) -> Vector2i:
@@ -128,7 +146,24 @@ func ground_at(column: int, row: int) -> String:
 
 
 func is_water(column: int, row: int) -> bool:
-	return _ground_code(column, row) == WATER_CODE
+	var code := _ground_code(column, row)
+	return code == WATER_CODE or code == SHALLOW_CODE
+
+
+func is_shallow(column: int, row: int) -> bool:
+	return _shallow > 0.0 and indoors == null and _ground_code(column, row) == SHALLOW_CODE
+
+
+func is_deep(column: int, row: int) -> bool:
+	return _is_pond(column, row, _shallow) if _caves == null else false
+
+
+func has_shallows() -> bool:
+	return _shallow > 0.0
+
+
+func has_lamps() -> bool:
+	return is_underground() or _shallow > 0.0
 
 
 func is_blocked(column: int, row: int) -> bool:
@@ -197,7 +232,7 @@ func is_free_land(area: Rect2i) -> bool:
 
 func is_wet(column: int, row: int) -> bool:
 	var code := _ground_code(column, row)
-	return code == WATER_CODE or code == PLANKS_CODE
+	return code == WATER_CODE or code == PLANKS_CODE or code == SHALLOW_CODE
 
 
 func is_path(column: int, row: int) -> bool:
@@ -214,6 +249,7 @@ func thing_at(column: int, row: int) -> String:
 
 
 const WATER_CODE := 126  # the letters of GroundMap as numbers, for speed
+const SHALLOW_CODE := 44
 const ROCK_CODE := 35
 const PLANKS_CODE := 61
 const DIRT_CODE := 58
@@ -240,8 +276,9 @@ func _read(data: Dictionary) -> void:
 	if not errors.is_empty():
 		return
 	_recipe = data
-	for part: String in ["trees", "small"]:
-		for letter: String in _recipe.get(part, {}):
+	for part: String in ["trees", "small", "in_shallows", "on_deep"]:
+		var letters: Dictionary = _recipe.get(part, {})
+		for letter: String in letters.get("kinds", letters):
 			if not THINGS.has(letter):
 				errors.append("\"%s\" has an unknown letter: %s" % [part, letter])
 	if _recipe.has("ponds") and _pond_room() < float(_recipe.ponds.largest) + 1.0:
@@ -266,6 +303,8 @@ func _make_ground(block: Vector2i) -> PackedByteArray:
 	var corner := block * BLOCK
 	var area := Rect2i(corner, Vector2i(BLOCK, BLOCK))
 	_fill_ponds(ground, area)
+	if _shallow > 0.0:
+		_fill_pools(ground, area)
 	var apart := int(_recipe.paths.apart)
 	var first := Vector2i((Vector2(corner) / apart).floor()) - Vector2i.ONE
 	var last := Vector2i((Vector2(corner + area.size) / apart).floor()) + Vector2i.ONE
@@ -277,6 +316,8 @@ func _make_ground(block: Vector2i) -> PackedByteArray:
 				_lay_path(ground, area, _crossing(cell), _crossing(cell + Vector2i.RIGHT), false)
 			if luck.randf() < float(_recipe.paths.down):
 				_lay_path(ground, area, _crossing(cell), _crossing(cell + Vector2i.DOWN), true)
+	if _is_wet_there.size() > MOST_KEPT:
+		_is_wet_there.clear()
 	return ground
 
 
@@ -290,16 +331,42 @@ func _fill_ponds(ground: PackedByteArray, area: Rect2i) -> void:
 				for row: int in range(near.position.y, near.end.y):
 					for column: int in range(near.position.x, near.end.x):
 						if _is_pond(column, row):
-							ground[(row - area.position.y) * BLOCK + column - area.position.x] = WATER_CODE
+							ground[(row - area.position.y) * BLOCK + column - area.position.x] = (
+								WATER_CODE if _shallow == 0.0 or _is_pond(column, row, _shallow) else SHALLOW_CODE)
+
+
+func _fill_pools(ground: PackedByteArray, area: Rect2i) -> void:
+	for number: int in BLOCK * BLOCK:
+		if ground[number] == GRASS_CODE and _is_pool(area.position.x + number % BLOCK, area.position.y + number / BLOCK):
+			ground[number] = SHALLOW_CODE
+
+
+## Shallow water that has nothing to do with a pond. Never where paths meet, nor at the fire.
+func _is_pool(column: int, row: int) -> bool:
+	var wet := _pools.get_noise_2d(column, row) - float(_recipe.shallows.from)
+	if wet <= 0.0:
+		return false
+	var square := Vector2i(column, row)
+	if Vector2(square - start).length() < CAMP_DRY:
+		return false
+	var near := Vector2i((Vector2(square) / float(_recipe.paths.apart)).round())
+	for y: int in range(near.y - 1, near.y + 2):
+		for x: int in range(near.x - 1, near.x + 2):
+			if wet < (CROSSING_FREE + 2.5 - Vector2(square - _crossing(Vector2i(x, y))).length()) * POOL_EDGE:
+				return false
+	return true
 
 
 ## Where the paths of this cell meet. The hero starts on the one in the middle.
 func _crossing(cell: Vector2i) -> Vector2i:
 	if cell == Vector2i.ZERO:
 		return start
-	var luck := luck_for("crossing", cell)
-	var apart := float(_recipe.paths.apart)
-	return cell * int(apart) + Vector2i(roundi(luck.randf_range(-0.28, 0.28) * apart), roundi(luck.randf_range(-0.28, 0.28) * apart))
+	if not _crossings.has(cell):
+		var luck := luck_for("crossing", cell)
+		var apart := float(_recipe.paths.apart)
+		_crossings[cell] = cell * int(apart) + Vector2i(
+			roundi(luck.randf_range(-0.28, 0.28) * apart), roundi(luck.randf_range(-0.28, 0.28) * apart))
+	return _crossings[cell]
 
 
 ## A winding path from one crossing to the next. It goes straight over water, so a bridge is never crooked.
@@ -330,7 +397,16 @@ func _lay_path(ground: PackedByteArray, area: Rect2i, from: Vector2i, to: Vector
 
 func _crosses_water(along: int, across: int, wide: int, goes_down: bool) -> bool:
 	for side: int in wide:
-		if _is_pond(across + side, along) if goes_down else _is_pond(along, across + side):
+		var column := across + side if goes_down else along
+		var row := along if goes_down else across + side
+		if _shallow == 0.0:
+			if _is_pond(column, row):
+				return true
+			continue
+		var square := Vector2i(column, row)  # a path asks about each of them a few times
+		if not _is_wet_there.has(square):
+			_is_wet_there[square] = _is_pond(column, row) or _is_pool(column, row)
+		if _is_wet_there[square]:
 			return true
 	return false
 
@@ -363,11 +439,13 @@ func _pond_at(column: int, row: int) -> PackedVector3Array:
 	return _ponds[cell]
 
 
-func _is_pond(column: int, row: int) -> bool:
+## within: only what lies at least this many metres from its shore.
+func _is_pond(column: int, row: int, within: float = 0.0) -> bool:
 	for circle: Vector3 in _pond_at(column, row):
 		var away := Vector2(column + 0.5 - circle.x, row + 0.5 - circle.y).length()
-		if away < circle.z - RAGGED or (away < circle.z + RAGGED
-				and away < circle.z + _shore.get_noise_2d(column, row) * RAGGED):
+		var reach := circle.z - within
+		if away < reach - RAGGED or (away < reach + RAGGED
+				and away < reach + _shore.get_noise_2d(column, row) * RAGGED):
 			return true
 	return false
 
@@ -407,7 +485,8 @@ func _is_on_crossing(circles: PackedVector3Array) -> bool:
 		for x: int in range(near.x - 1, near.x + 2):
 			var crossing := Vector2(_crossing(Vector2i(x, y)))
 			for circle: Vector3 in circles:
-				if crossing.distance_to(Vector2(circle.x, circle.y)) < circle.z + CROSSING_FREE:
+				var free := CAMP_DRY if _shallow > 0.0 and x == 0 and y == 0 else CROSSING_FREE
+				if crossing.distance_to(Vector2(circle.x, circle.y)) < circle.z + free:
 					return true
 	return false
 
@@ -517,6 +596,11 @@ func _make_cover(block: Vector2i) -> PackedByteArray:
 	var ground := _grounds[block]
 	for number: int in BLOCK * BLOCK:
 		var ticket := luck.randf()  # low: a tree, high: something small
+		if ground[number] == SHALLOW_CODE or (ground[number] == WATER_CODE and _shallow > 0.0):
+			var plants: Dictionary = _recipe.in_shallows if ground[number] == SHALLOW_CODE else _recipe.on_deep
+			if ticket < float(plants.share):
+				cover[number] = _pick(plants.kinds, luck.randf())
+			continue
 		if (ticket >= most_trees and ticket < small_from) or ground[number] != GRASS_CODE:
 			continue
 		var column := block.x * BLOCK + number % BLOCK

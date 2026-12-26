@@ -3,8 +3,7 @@ extends RefCounted
 ## Decides which pictures stand where: the things of the map, each a little beside the middle of its square.
 
 const ART := "res://assets/art/greenwood/"
-const MINE := "mine_"  # pictures that begin with this are in a folder of their own
-const MINE_ART := "res://assets/art/mine/"
+const OWN_ART: Array[String] = ["mine", "marsh"]  # pictures that begin with one of these are in a folder of their own
 const LAMP := "mine_lamp"
 const LOOSE := 0.3  # metres
 const MIRRORED := "_mirrored"  # half of the trees, so they don't all look the same
@@ -45,11 +44,14 @@ static func pictures() -> Dictionary:
 
 
 static func _file(picture: String) -> String:
-	return (MINE_ART + picture.trim_prefix(MINE) if picture.begins_with(MINE) else ART + picture) + ".png"
+	for folder: String in OWN_ART:
+		if picture.begins_with(folder + "_"):
+			return "res://assets/art/%s/%s.png" % [folder, picture.trim_prefix(folder + "_")]
+	return ART + picture + ".png"
 
 
 static func _is_tree(picture: String) -> bool:
-	return picture.begins_with("tree_")
+	return picture.trim_prefix("marsh_").begins_with("tree_")
 
 
 static func _mirrored(picture: Texture2D) -> ImageTexture:

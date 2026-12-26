@@ -5,7 +5,6 @@ extends Node3D
 const GROUND_SHADER := preload("res://assets/shaders/ground.gdshader")
 const WATER_SHADER := preload("res://assets/shaders/water.gdshader")
 const METRE := 1.0 / GroundPicture.TILE
-const WATER_DEPTH := GroundPicture.BANK_HEIGHT * METRE
 const EDGE_DEPTH := GroundPicture.EDGE_HEIGHT * METRE
 ## At this many squares from the shore the water is at its darkest.
 const DEEPEST := 5
@@ -17,15 +16,18 @@ var _picture: GroundPicture
 var _rock: RockMesh
 var _tool := SurfaceTool.new()
 var _things: SpriteBatch
+var _level: float  # metres that the water lies below the ground
 
-## The lamps and crystals that stand in it: {picture, foot}.
+## What gives light in it: {picture, foot}.
 var lights: Array[Dictionary] = []
+var shallows: Image  ## where you can wade, or null
 
 
 ## block: its number, counted in blocks.
 func _init(map: GroundMap, block: Vector2i) -> void:
 	_map = map
 	_area = Rect2i(block * EndlessMap.BLOCK, Vector2i.ONE * EndlessMap.BLOCK)
+	_level = GroundPicture.level(map) * METRE
 
 
 ## Made in small parts, one per frame, so walking never stutters. Returns whether there is more to do.
@@ -46,6 +48,8 @@ func build(step: int, sheet: SpriteSheet) -> bool:
 			_add_water()
 		5:
 			_add_things(sheet)
+			if _map.has_shallows():
+				shallows = WadeMap.of_block(_map, _area)
 	return step < 5
 
 
@@ -114,11 +118,11 @@ func _add_banks(column: int, row: int) -> void:
 	var left := float(column)
 	var back := float(row)
 	if not _map.is_wet(column, row - 1):
-		_wall(Vector2(left, back), Vector2(left + 1.0, back), WATER_DEPTH, _picture.bank())
+		_wall(Vector2(left, back), Vector2(left + 1.0, back), _level, _picture.bank())
 	if not _map.is_wet(column - 1, row):
-		_wall(Vector2(left, back + 1.0), Vector2(left, back), WATER_DEPTH, _picture.bank())
+		_wall(Vector2(left, back + 1.0), Vector2(left, back), _level, _picture.bank())
 	if not _map.is_wet(column + 1, row):
-		_wall(Vector2(left + 1.0, back), Vector2(left + 1.0, back + 1.0), WATER_DEPTH, _picture.bank())
+		_wall(Vector2(left + 1.0, back), Vector2(left + 1.0, back + 1.0), _level, _picture.bank())
 
 
 ## Its maps are one square larger on every side, so the colours run on into the next block.
@@ -132,13 +136,14 @@ func _add_water() -> void:
 	if not wet.has_area():
 		return
 	var around := wet.grow(1)
-	var depth := Image.create_empty(around.size.x, around.size.y, false, Image.FORMAT_R8)
+	var depth := Image.create_empty(around.size.x, around.size.y, false, Image.FORMAT_RGB8)
 	var bridges := Image.create_empty(around.size.x, around.size.y, false, Image.FORMAT_R8)
 	for row: int in around.size.y:
 		for column: int in around.size.x:
 			var square := around.position + Vector2i(column, row)
 			var deep := maxi(0, _map.depth_at(square.x, square.y, DEEPEST + 1) - 1) / float(DEEPEST)
-			depth.set_pixel(column, row, Color(deep, 0.0, 0.0))
+			depth.set_pixel(column, row, Color(deep, 1.0 if _map.is_deep(square.x, square.y) else 0.0,
+				1.0 if _map.is_wet(square.x, square.y) else 0.0))
 			if _map.ground_at(square.x, square.y) == GroundMap.PLANKS:
 				bridges.set_pixel(column, row, Color.RED)
 	_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -149,7 +154,8 @@ func _add_water() -> void:
 	look.set_shader_parameter("bridge_map", ImageTexture.create_from_image(bridges))
 	look.set_shader_parameter("map_corner", Vector2(around.position))
 	look.set_shader_parameter("map_size", Vector2(around.size))
-	_show(_tool.commit(), look, -WATER_DEPTH)
+	look.set_shader_parameter("is_marsh", _map.has_shallows())
+	_show(_tool.commit(), look, -_level)
 
 
 func _show(mesh: Mesh, look: ShaderMaterial, height: float) -> void:

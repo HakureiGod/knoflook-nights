@@ -12,6 +12,13 @@ global uniform vec4 beam;  // the light of the Lantern: its angle, half its widt
 global uniform vec2 beam_flash;  // a flash all round the hero: how far, how strong
 global uniform sampler2D beam_ends : filter_linear, repeat_enable;  // per direction, where rock stops it, in parts of 16 metres
 
+global uniform vec4 mist;  // fog banks: how far they drifted (x, z), whether there are any, and how many metres stay clear round the hero
+
+const vec3 MIST_COLOR = vec3(0.70, 0.80, 0.74);
+const vec3 MIST_LIGHT = vec3(0.42, 0.47, 0.52);  // at least: it's never quite dark in there
+const float MIST_MOST = 0.94;
+const float MIST_STEPS = 5.0;
+
 const vec3 BEAM_COLOR = vec3(1.55, 1.28, 0.86);
 const vec3 BEAM_HAZE = vec3(0.13, 0.095, 0.035);  // it also makes dark things a little lighter
 const float BEAM_EDGE = 0.14;  // metres
@@ -47,14 +54,61 @@ float beam_at(vec3 place) {
 	return amount;
 }
 
-vec3 lit(vec3 color, vec3 place) {
+float mist_hash(vec2 at) {
+	vec3 p = fract(vec3(at.xyx) * 0.1031);
+	p += dot(p, p.yzx + 33.33);
+	return fract((p.x + p.y) * p.z);
+}
+
+float mist_noise(vec2 at) {
+	vec2 cell = floor(at);
+	vec2 part = at - cell;
+	part = part * part * (3.0 - 2.0 * part);
+	return mix(mix(mist_hash(cell), mist_hash(cell + vec2(1.0, 0.0)), part.x),
+		mix(mist_hash(cell + vec2(0.0, 1.0)), mist_hash(cell + vec2(1.0, 1.0)), part.x), part.y);
+}
+
+// How thick the fog is here, 0 to 1.
+float mist_at(vec2 at) {
+	vec2 from = at - mist.xy;
+	float bank = mist_noise(from / vec2(17.0, 11.0)) * 0.72 + mist_noise((from + mist.xy * 0.45) / vec2(5.5, 3.6)) * 0.28;
+	return smoothstep(0.5, 0.63, bank) * smoothstep(mist.w, mist.w + 3.0, distance(at, hero_position.xz)) * MIST_MOST;
+}
+
+vec3 in_mist(vec3 color, float thick, vec3 light) {
+	return mix(color, MIST_COLOR * max(light, MIST_LIGHT), thick);
+}
+
+vec3 light_at(vec3 place) {
 	float near = 1.0 - smoothstep(0.8, LANTERN_REACH, distance(place.xz, hero_position.xz));
 	vec3 light = mix(world_light, LANTERN_COLOR, near * lantern);
 	float by_fire = 1.0 - smoothstep(0.1, 1.0, distance(place.xz, fire_light.xy) / max(fire_light.z, 0.01));
 	if (glow_area.w > 0.0) {
 		light = max(light, texture(glow_map, (place.xz - glow_area.xy) / glow_area.z).rgb);
 	}
+	return max(light, min(FIRE_COLOR * by_fire * fire_light.w, FIRE_MOST));  // by day you hardly see it
+}
+
+vec3 clearly_lit(vec3 color, vec3 place) {
 	float beamed = beam_at(place);
-	light = max(light, BEAM_COLOR * beamed);
-	return BEAM_HAZE * beamed + color * max(light, min(FIRE_COLOR * by_fire * fire_light.w, FIRE_MOST));  // by day you hardly see it
+	return BEAM_HAZE * beamed + color * max(light_at(place), BEAM_COLOR * beamed);
+}
+
+// For something that stands here: all of it is as deep in the fog as its foot.
+vec3 lit_whole(vec3 color, vec3 place) {
+	vec3 seen = clearly_lit(color, place);
+	return mist.z > 0.5 ? in_mist(seen, mist_at(place.xz), light_at(place)) : seen;
+}
+
+// For the ground: the fog has edges of pixels.
+vec3 lit(vec3 color, vec3 place) {
+	vec3 seen = clearly_lit(color, place);
+	if (mist.z < 0.5) {
+		return seen;
+	}
+	vec2 cell = floor(place.xz * 8.0);
+	vec2 a = mod(cell, 2.0);
+	float order = mod(3.0 * a.y + 2.0 * a.x - 4.0 * a.x * a.y + 4.0, 4.0) * 0.25;
+	float thick = mist_at((cell + 0.5) / 8.0);
+	return in_mist(seen, floor(thick * MIST_STEPS + order * 0.7) / MIST_STEPS, light_at(place));
 }

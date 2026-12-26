@@ -14,6 +14,8 @@ const RED_FROM := 630.0
 const RED_AT := 720.0
 const MINE := Color8(86, 80, 122)  # the same all night, down there
 
+const MARSH := Color(1.0, 1.12, 0.9)
+
 
 ## darkness: 0 by day, 1 at night.
 static func color(darkness: float) -> Color:
@@ -32,6 +34,12 @@ static func sky(seconds: float) -> Color:
 ## The same for a place inside a mountain: only the end of the night turns red there too.
 static func mine(seconds: float) -> Color:
 	return Color(MINE.lerp(RED_DAWN.darkened(0.45), smoothstep(RED_FROM, RED_AT, seconds)), 1.0)
+
+
+## The same for the marsh: a little greener.
+static func marsh(seconds: float) -> Color:
+	var light := sky(seconds)
+	return Color(light.r * MARSH.r, light.g * MARSH.g, light.b * MARSH.b, light.a)
 
 
 ## light: as from sky().

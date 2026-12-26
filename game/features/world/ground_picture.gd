@@ -1,6 +1,6 @@
 class_name GroundPicture
 extends RefCounted
-## Paints one block of ground into one picture from the tiles of Knoflook Idle: grass, dirt paths with ragged
+## Paints one block of ground into one picture from the tiles of Knoflook Idle, or those of its own place: grass, dirt paths with ragged
 ## edges, and bridges. Under the ground are two strips for the sides: a bank and a bridge's edge.
 
 const TILE := 16
@@ -9,7 +9,9 @@ const BANK_HEIGHT := 8  # how far the water lies below the ground, in pixels
 const EDGE_HEIGHT := 3
 const SIDES := EndlessMap.BLOCK * TILE  # where the pictures of the sides begin
 
-const ART := "res://assets/art/ground/"
+const ART := "res://assets/art/%s/"
+const USUAL := "ground"
+const MARSH_LEVEL := 3  # pixels; in a marsh the water comes nearly to the top
 ## How far the grass hangs over a bank, across its 16 pixels.
 const GRASS_OVER_BANK: Array[int] = [2, 2, 1, 2, 2, 2, 1, 1, 2, 2, 2, 2, 1, 2, 2, 1]
 const UNDER_GRASS: Array[Color] = [Color("23674e"), Color("24523b"), Color("24523b")]
@@ -19,13 +21,12 @@ const PLANK_LIGHT := Color("aa7a44")
 const PLANK_GAP := Color("5a3a1a")
 const PLANK_EDGE := Color("4a3016")
 
-static var _dirt := _art("dirt")
-static var _corners := _art("dirt_corners")
-static var _grass := _art("grass")
-static var _meadow := _make_meadow()  # a whole block of grass with the sides under it, to begin with
+static var _tiles: Dictionary[String, Dictionary] = {}  # per folder: dirt, corners, and a meadow to begin with
 
 var image: Image
 
+var _dirt: Image
+var _corners: Image
 var _map: GroundMap
 var _area: Rect2i
 var _size: Vector2
@@ -35,7 +36,12 @@ var _size: Vector2
 func _init(map: GroundMap, area: Rect2i) -> void:
 	_map = map
 	_area = area
-	image = _meadow.duplicate()
+	var folder := USUAL if map.look.is_empty() else String(map.look)
+	if not _tiles.has(folder):
+		_tiles[folder] = {"dirt": _art(folder, "dirt"), "corners": _art(folder, "dirt_corners"), "meadow": _make_meadow(folder)}
+	_dirt = _tiles[folder].dirt
+	_corners = _tiles[folder].corners
+	image = _tiles[folder].meadow.duplicate()
 	_size = Vector2(image.get_size())
 	for row: int in range(area.position.y, area.end.y):
 		for column: int in range(area.position.x, area.end.x):
@@ -47,6 +53,11 @@ func _init(map: GroundMap, area: Rect2i) -> void:
 				_paint_dirt(column, row)
 
 
+## How far the water lies below the ground, in pixels.
+static func level(map: GroundMap) -> int:
+	return MARSH_LEVEL if map.has_shallows() else BANK_HEIGHT
+
+
 ## The part of the picture (0 to 1) for some squares beside each other. A hair smaller, so the next square
 ## never shines through at the edge.
 func squares(column: int, row: int, many: int) -> Rect2:
@@ -55,7 +66,7 @@ func squares(column: int, row: int, many: int) -> Rect2:
 
 
 func bank() -> Rect2:
-	return Rect2(0.0, SIDES / _size.y, TILE / _size.x, BANK_HEIGHT / _size.y)
+	return Rect2(0.0, SIDES / _size.y, TILE / _size.x, level(_map) / _size.y)
 
 
 func bridge_edge() -> Rect2:
@@ -91,21 +102,22 @@ func _paint_planks(at: Vector2i, runs_down: bool) -> void:
 		image.fill_rect(Rect2i(at.x, at.y + along, TILE, 1) if runs_down else Rect2i(at.x + along, at.y, 1, TILE), color)
 
 
-static func _make_meadow() -> Image:
+static func _make_meadow(folder: String) -> Image:
+	var grass := _art(folder, "grass")
 	var meadow := Image.create_empty(SIDES, SIDES + BANK_HEIGHT + EDGE_HEIGHT, false, Image.FORMAT_RGBA8)
 	for row: int in SIDES / TILE:
 		for column: int in SIDES / TILE:
-			meadow.blit_rect(_grass, Rect2i(0, 0, TILE, TILE), Vector2i(column, row) * TILE)
-	meadow.blit_rect(_art("bank"), Rect2i(0, 0, TILE, BANK_HEIGHT), Vector2i(0, SIDES))
+			meadow.blit_rect(grass, Rect2i((Vector2i(column, row) * TILE) % grass.get_size(), Vector2i(TILE, TILE)), Vector2i(column, row) * TILE)
+	meadow.blit_rect(_art(folder, "bank"), Rect2i(0, 0, TILE, BANK_HEIGHT), Vector2i(0, SIDES))
 	for x: int in TILE:
 		var hanging := GRASS_OVER_BANK[x]
-		meadow.blit_rect(_grass, Rect2i(x, 0, 1, hanging), Vector2i(x, SIDES))
-		meadow.set_pixel(x, SIDES + hanging, UNDER_GRASS[x % 3])
+		meadow.blit_rect(grass, Rect2i(x, 0, 1, hanging), Vector2i(x, SIDES))
+		meadow.set_pixel(x, SIDES + hanging, UNDER_GRASS[x % 3] if folder == USUAL else grass.get_pixel(x, 0).darkened(0.4))
 	meadow.fill_rect(Rect2i(0, SIDES + BANK_HEIGHT, TILE, EDGE_HEIGHT), PLANK_EDGE)
 	return meadow
 
 
-static func _art(file: String) -> Image:
-	var art := (load(ART + file + ".png") as Texture2D).get_image()
+static func _art(folder: String, file: String) -> Image:
+	var art := (load(ART % folder + file + ".png") as Texture2D).get_image()
 	art.convert(Image.FORMAT_RGBA8)
 	return art

@@ -43,7 +43,7 @@ func _has_way(map: EndlessMap, from: Vector2, to: Vector2) -> bool:
 
 
 func test_the_first_is_near_and_you_can_get_there() -> void:
-	for name: String in ["greenwood", "mine"]:
+	for name: String in ["greenwood", "mine", "marsh"]:
 		for world: int in 4:
 			var map := _place(name, world)
 			var hero := map.nearest_walkable(Vector2(map.start) + Vector2(0.5, 0.5))

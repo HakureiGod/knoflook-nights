@@ -18,6 +18,7 @@ var _blocks: Dictionary[Vector2i, GroundBlock] = {}
 var _making: GroundBlock = null  # not finished yet
 var _step: int = 0
 var _glow := GlowMap.new()
+var _wade := WadeMap.new()
 
 
 func _init(map: EndlessMap, camera: FieldCamera) -> void:
@@ -38,8 +39,10 @@ func forget() -> void:
 		_blocks[block].queue_free()
 	_blocks.clear()
 	_making = null
-	if not _map.is_underground():
+	if not _map.has_lamps():
 		GlowMap.put_out()
+	if not _map.has_shallows():
+		WadeMap.put_away()
 
 
 ## Works on it for about this long. Returns whether all you can see is there.
@@ -47,7 +50,7 @@ func finish(hero: Vector2, microseconds: int) -> bool:
 	var until := Time.get_ticks_usec() + microseconds
 	while Time.get_ticks_usec() < until:
 		if not follow(hero):
-			if _map.is_underground():
+			if _map.has_lamps():
 				_light_up(hero)
 			return true
 	return false
@@ -59,7 +62,7 @@ func follow(hero: Vector2) -> bool:
 		if _making.build(_step, _sheet):
 			_step += 1
 		else:
-			var has_light := not _making.lights.is_empty()
+			var has_light := not _making.lights.is_empty() or _making.shallows != null
 			_making = null
 			if has_light and is_inside_tree():
 				_light_up(hero)
@@ -80,6 +83,13 @@ func _light_up(hero: Vector2) -> void:
 	for block: GroundBlock in _blocks.values():
 		lights.append_array(block.lights)
 	_glow.draw(lights, hero)
+	if not _map.has_shallows():
+		return
+	var shallows: Dictionary[Vector2i, Image] = {}
+	for at: Vector2i in _blocks:
+		if _blocks[at].shallows != null:
+			shallows[at * EndlessMap.BLOCK] = _blocks[at].shallows
+	_wade.draw(shallows, hero)
 
 
 ## Something was taken away here.

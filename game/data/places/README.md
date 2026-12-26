@@ -30,4 +30,19 @@ A recipe with `caves` is the inside of a mountain (`core/caves.gd`): `mine.json`
 | --- | --- | --- | --- |
 | `h` `i` | boulder, pebbles | `j` `k` | mushrooms, old planks |
 
+## A marsh
+
+A recipe with `shallows` has water you can wade through, walkways over it, and fog banks: `marsh.json`.
+
+| Part | What it does |
+| --- | --- |
+| `look` | the folder in `assets/art` with its own ground |
+| `shallows` | `wide`: metres of shallow water round every pond; `from`: higher means fewer pools; `size`: metres |
+| `in_shallows`, `on_deep` | what grows there: `share` of the squares, and `kinds` as in `small` |
+
+| Letter | | Letter | |
+| --- | --- | --- | --- |
+| `d` `q` | dead tree, log | `G` `V` | green and purple glowing mushroom |
+| `R` `l` | reeds, lily pad | `t` `n` | tuft, blades |
+
 The waves of a place have the same name, in `data/waves`.

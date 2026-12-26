@@ -39,7 +39,15 @@ const float TALL = 24.0;  // only pictures this high can hide the hero
 const float HERO_MIDDLE = 10.0;  // pixels above the hero's feet
 const float SEE_THROUGH = 21.0;  // round hole in front of the hero, in pixels
 
+global uniform sampler2D wade_map : filter_nearest, repeat_disable;  // red: shallow water
+global uniform vec4 wade_area;  // its corner (x, z), its size in metres, and 0 where there is none
+
+const float WADES = 4.0;  // pixels that are under water there
+const float WADES_BELOW = 0.2;  // metres; who is higher up stays dry
+const vec3 FOAM = vec3(0.60, 0.74, 0.62);
+
 varying flat vec3 foot;
+varying flat float under;  // pixels under water
 varying flat float hides_hero;
 varying flat float is_white;
 varying flat float is_clear;
@@ -68,6 +76,12 @@ void vertex() {
 
 	vec2 middle = clip.xy / clip.w * 0.5 * VIEWPORT_SIZE;
 	float below = size.x > GIANT ? round(GIANT_BELOW * abs(metre) / PIXELS_PER_METRE) : 0.0;
+	under = 0.0;
+	if (wade_area.w > 0.0 && foot.y < WADES_BELOW) {
+		float shallow = textureLod(wade_map, (foot.xz - wade_area.xy) / wade_area.z, 0.0).r;
+		under = shallow > 0.5 ? min(WADES, floor(size.y * 0.25)) : 0.0;
+		below += round(under * abs(metre) / PIXELS_PER_METRE);
+	}
 	vec2 corner = vec2(round(middle.x - pixels.x * 0.5), round(middle.y) - below * up.y);
 	vec2 at = corner + vec2(UV.x, 1.0 - UV.y) * pixels * up;
 	from_hero = at - hero_clip.xy / hero_clip.w * 0.5 * VIEWPORT_SIZE - vec2(0.0, HERO_MIDDLE) * up;
@@ -87,6 +101,9 @@ void vertex() {
 
 void fragment() {
 	vec4 color = texture(sheet, UV);
+	if (in_picture.y > picture_size.y - under) {
+		discard;
+	}
 	if (has_fog > 0.5 && !is_face(color)) {
 		color = fog(in_picture, picture_size, picture_size.x > GIANT ? 2.0 : 1.0, fog_seconds, fog_anger);
 	}
@@ -103,7 +120,10 @@ void fragment() {
 	float is_outline = 1.0 - step(0.3, max(color.r, max(color.g, color.b)));
 	// Pixels that are a little see-through in the picture shine by themselves, like the eyes in the dark.
 	float shines = max(max(glow, is_clear * CLEAR), 1.0 - step(0.9, color.a));
-	ALBEDO = mix(mix(lit(color.rgb, foot), color.rgb, shines), vec3(1.0), is_white * (1.0 - is_outline));
+	ALBEDO = mix(mix(lit_whole(color.rgb, foot), color.rgb, shines), vec3(1.0), is_white * (1.0 - is_outline));
+	if (under > 0.0 && in_picture.y > picture_size.y - under - 1.0) {
+		ALBEDO = lit_whole(FOAM, foot);
+	}
 	if (heal_wave >= 0.0) {
 		float tall = picture_size.y;
 		float behind = floor(heal_wave * (tall + WAVE_WIDE)) - floor(tall - in_picture.y);

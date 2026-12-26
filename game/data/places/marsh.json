@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "name": "Misty Marsh",
+  "look": "marsh",
+  "paths": {"apart": 30, "right": 0.9, "down": 0.75, "wide": 2, "bend": 4},
+  "ponds": {"apart": 32, "share": 1, "smallest": 3.2, "largest": 9.5},
+  "shallows": {"wide": 1.7, "from": 0.22, "size": 26},
+  "groves": {"size": 30, "from": 0.25, "inside": 0.11, "outside": 0.04},
+  "trees": {"d": 1},
+  "objects": {"apart": 24, "share": 0.95, "kinds": {"pumpkin": 3, "crate": 5, "lantern": 2}},
+  "small_share": 0.2,
+  "small": {"n": 200, "t": 90, "G": 6, "V": 6, "q": 5},
+  "in_shallows": {"share": 0.07, "kinds": {"R": 5, "l": 1}},
+  "on_deep": {"share": 0.06, "kinds": {"l": 1}}
+}

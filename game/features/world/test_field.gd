@@ -19,6 +19,7 @@ const HOP_SECONDS := 0.4  # off the stump
 const HOP_HEIGHT := 1.1  # metres
 const SET_OUT_SECONDS := 1.5  # the garlic walks by itself; steering takes over at once
 const SET_OUT := Vector2(-0.35, 0.94)  # which way
+const WADES := 0.65  # times the speed of the hero, in shallow water
 const CAMP_DARK := 85.0  # as dark as this many seconds into a night, so the fire glows
 const CAMERA_AT_CAMP := Vector3(0.85, 0.0, 0.3)  # from the hero: the fire is in the picture too
 const SKY_CATCHES_UP := 1.6  # per second: how fast the light follows the hour
@@ -197,6 +198,7 @@ var _root_view := RootView.new(_camera)
 var _soul_view := SoulView.new()
 var _bat_view := GiantBatView.new(_camera)
 var _grove: Grove
+var _mist := Mist.new()
 var _grove_damage: int = 0
 var _hunt := SoulHunt.new()  # the souls of the Grave Candle
 var _hunt_view := HuntView.new()
@@ -340,6 +342,7 @@ func _process(delta: float) -> void:
 	if not _is_inside:
 		_light = _light.lerp(_wanted_light(), 1.0 - exp(-delta * SKY_CATCHES_UP))
 	NightLight.apply(_light)
+	_mist.blow(delta, _map.has_shallows() and not _is_inside, _is_in_camp)
 	_spots.prepare(_place_outside(), CAMP_WORK if _is_in_camp and _hop_left <= 0.0 else NIGHT_WORK)
 	_camera.shift(_shake.tick(delta) * Settings.shake_part())
 	_hurt_edge.show_edge(_health.part(), _screen.world_size(), delta)
@@ -394,9 +397,8 @@ func _wanted_light() -> Color:
 		return NightLight.sky(NightLight.RED_AT)
 	if _map.is_underground():
 		return NightLight.mine(_waves.seconds if _waves != null else 0.0)
-	if _is_in_camp:
-		return NightLight.sky(CAMP_DARK)
-	return NightLight.sky(_waves.seconds if _waves != null else NightLight.DARK_FROM)
+	var seconds := CAMP_DARK if _is_in_camp else _waves.seconds if _waves != null else NightLight.DARK_FROM
+	return NightLight.marsh(seconds) if _map.has_shallows() else NightLight.sky(seconds)
 
 
 ## Twice as fast only while you walk around: a level-up, a chest or the dawn is as slow as it should be.
@@ -898,7 +900,7 @@ func _move_horde(delta: float) -> void:
 				if _carts != null:
 					_cart_damage = _carts.tick(_horde, _hero.place)
 		_horde.tick(_hero.place, _hero.heading)
-		_hero.slowed = _horde.webs.hero_part()
+		_hero.slowed = _horde.webs.hero_part() * (WADES if _map.is_shallow(floori(_hero.place.x), floori(_hero.place.y)) else 1.0)
 		if _health.left > 0:
 			_arsenal.tick(_horde, _hero.place)
 			if _hunt.tick(_horde, _hero.place) > 0:
@@ -2088,6 +2090,7 @@ func _start_over(in_parts: bool = false) -> void:
 	_hidden = null
 	_level_healed = 1
 	_map.begin(randi())  # every night another world
+	_mist.start_over(randi())
 	_use_spots()
 	_use_dungeon()
 	_use_carts()
