@@ -114,6 +114,7 @@ var _flock_warning := FlockWarning.new(_camera)
 var _chests := Chests.new()
 var _breakables: Breakables
 var _finds := Finds.new()
+var _layout: Layout  # where everything of this night lies
 var _hidden: Hidden  # null in the camp
 var _find_view := FindView.new()
 var _treasure: TreasureMap  # null in the camp
@@ -130,7 +131,7 @@ var _chest_view := ChestView.new()
 var _visitors := Visitors.new()
 var _visitor_view := VisitorView.new()
 var _shop_screen := ShopScreen.new(_sounds)
-var _spots := Spots.new(_map)
+var _spots := Spots.new()
 var _spot_view := SpotView.new(_camera)
 var _dungeon: Dungeon
 var _dungeon_view := DungeonView.new()
@@ -355,7 +356,7 @@ func _process(delta: float) -> void:
 	if _journey != null and _journey.is_hidden() and _map.has_shallows():
 		_mist.arrive()
 	_mist.blow(delta, _map.has_shallows() and not _is_inside, _is_in_camp)
-	_spots.prepare(_place_outside(), CAMP_WORK if _is_in_camp and _hop_left <= 0.0 else NIGHT_WORK)
+	_layout.work(CAMP_WORK if _is_in_camp and _hop_left <= 0.0 else NIGHT_WORK)
 	_camera.shift(_shake.tick(delta) * Settings.shake_part())
 	_hurt_edge.show_edge(_health.part(), _screen.world_size(), delta)
 	if _freeze_left > 0.0:
@@ -393,8 +394,8 @@ func _show_hints(delta: float) -> void:
 	var is_out := not _is_in_camp and _waves != null and _health.left > 0 and not _night_end.is_on()
 	if is_out and not _hints.is_over():
 		var walked := _hero.heading.length() * _hero.speed * delta if _set_out_left <= 0.0 else 0.0
-		var learned := _hints.tick(delta, walked, _cloves.count > 0, not _chests.lying.is_empty(),
-			_has_treasure() and _treasure.place.distance_to(_hero.place) < TREASURE_SEEN)
+		var learned := _hints.tick(delta, walked, _cloves.count > 0, _chests.lying.any(func(chest: Chests.Chest) -> bool: return chest.is_found),
+			_treasure != null and _treasure.place().distance_to(_hero.place) < TREASURE_SEEN)
 		if learned != &"":
 			Memory.remember_hint(learned)
 	_hint_view.show_hint(_hints.showing if is_out else &"", delta)
@@ -694,10 +695,10 @@ func _warm_up() -> void:
 		await get_tree().process_frame
 	_level_up.end_warm_up()
 	_wave_text.stop()
-	if _dungeon.is_there():  # a night has begun meanwhile, and has its own
-		return
-	_dungeon_view.use(null)
-	_room_view.hide()
+	_dungeon_view.use(_dungeon if _dungeon.is_there() else null)
+	if _dungeon.is_there():  # the sample was in its place
+		_room_view.use(_dungeon)
+	_room_view.visible = _is_inside
 	if _is_in_camp and _hop_left <= 0.0:
 		_arsenal.hide()
 		_pointers.hide()
@@ -1338,6 +1339,9 @@ func _forget_boss() -> void:
 
 ## Arrows to what is out of sight.
 func _point() -> void:
+	if _is_in_camp:
+		_pointers.hide()
+		return
 	if _boss is Gravekeeper:
 		_boss_bar.show_health(_boss.health_part(_horde))
 	if _is_inside:  # only the way out
@@ -1361,7 +1365,7 @@ func _point() -> void:
 	var friend := _visitors.pointed_at()
 	_pointers.follow_friends(PackedVector2Array([friend] if friend != Vector2.INF else []), _visitors.is_in_a_hurry())
 	_pointers.follow_dungeons(PackedVector2Array([_dungeon.door()] if _dungeon.is_felt(_hero.place) else []))
-	_pointers.follow_treasure(PackedVector2Array([_treasure.place] if _has_treasure() else []))
+	_pointers.follow_treasure(PackedVector2Array([_treasure.place()] if _treasure.nearest != null else []))
 	var is_hurt := _health.left < _health.most
 	_pointers.follow_spots(_spots.felt(_hero.place, Spots.SHRINE),
 		_spots.felt(_hero.place, Spots.CAMPFIRE) if is_hurt else PackedVector2Array())
@@ -1371,7 +1375,8 @@ func _point() -> void:
 func _rewards_here() -> PackedVector2Array:
 	var places := PackedVector2Array()
 	for chest: Chests.Chest in _chests.lying:
-		places.append(chest.place)
+		if chest.is_found:
+			places.append(chest.place)
 	for find: Finds.Find in _finds.lying:
 		if find.kind == Finds.GRAVE_CANDLE or (_is_hidden_weapon(find) and _hidden.is_felt(_hero.place)):
 			places.append(find.place)
@@ -1460,8 +1465,7 @@ func _look_for_visitors() -> void:
 
 
 func _use_spots() -> void:
-	_spots = Spots.new(_map, randi())
-	_spots.is_patient = true
+	_spots = Spots.new(randi())
 	_spot_view.use(_spots)
 	_spots.counted.connect(func(spot: Spots.Spot) -> void:
 		_sounds.play(&"item", 0.8 + 0.7 * spot.charge)
@@ -1509,49 +1513,17 @@ func _use_dungeon() -> void:
 		_dungeon_view.use(_dungeon)
 		_room_view.use(_dungeon)
 		_use_fight(_dungeon.fight)
-		_horde.take_away_all(_candle)  # of one that was here before
-		_sounds.play(&"thud", 0.7)
-		_sounds.buzz(25))
+		_horde.take_away_all(_candle))  # of one that was here before
 	_dungeon.gate_moved.connect(func(opens: bool) -> void:
 		_sounds.play(&"rattle", 0.6 if opens else 0.5)
 		_sounds.buzz(20))
 
 
-func _keep_dungeon_apart() -> void:
-	if _dungeon.is_there():
-		return
-	_dungeon.others.clear()
-	for spot: Spots.Spot in _spots.near:
-		_dungeon.others.append(spot.place)
-	if _visitors.guest != null:
-		_dungeon.others.append(_visitors.guest.place)
-	if _anvil.is_there():
-		_dungeon.others.append(_anvil.place)
-	if _has_treasure():
-		_dungeon.others.append(_treasure.place)
-	for chest: Chests.Chest in _chests.lying:
-		_dungeon.others.append(chest.place)
-
-
 func _look_for_spots() -> void:
 	if _waves == null or _health.left <= 0:
 		return
-	if not _is_inside and not _map.is_underground():  # no room for a building down there
-		_keep_dungeon_apart()
-		_dungeon.tick(_waves.seconds, _hero.place)
-	if _hidden != null and not _is_inside and _hidden.settle():
-		_finds.drop(_hidden.weapon.id, _hidden.place)
 	_dungeon.light_candles(_horde, _candle, _candle_health, _hero.place, _is_inside)
-	if not _is_inside and _boss == null:
-		var early := _spots.look_for_early(_waves.seconds, _hero.place)
-		if early != null:
-			_visitor_view.puff(early.place)
-			_sounds.play(&"visitor", 0.85)
 	_spots.tick(_place_outside(), _health.left < _health.most and not _is_inside)
-
-
-func _has_treasure() -> bool:
-	return _treasure != null and _treasure.is_there()
 
 
 ## Standing on the X digs it up.
@@ -1603,8 +1575,33 @@ func _look_for_wisps() -> void:
 	_wisps.tick(_hero.place, is_calm, _is_free())
 
 
+## Everything of this world finds its place, a bit every frame.
+func _lay_out() -> void:
+	var left_out: Array[StringName] = []
+	if _map.is_underground():
+		left_out.append(Layout.DUNGEON)  # no room for a building down there
+	if _hidden.weapon == null:
+		left_out.append(Layout.WEAPON)
+	_layout = Layout.new(_map, randi(), left_out)
+	_layout.dungeon = _dungeon
+	_layout.settled.connect(_put)
+
+
+func _put(kind: StringName, place: Vector2) -> void:
+	match kind:
+		Layout.TREASURE:
+			_treasure.add(place)
+		Layout.CHEST:
+			_chests.lay(place)
+		Layout.WEAPON:
+			_hidden.place = place
+			_finds.drop(_hidden.weapon.id, place)
+		Spots.SHRINE, Spots.CAMPFIRE:
+			_spots.put(kind, place)
+
+
 func _use_treasure() -> void:
-	_treasure = TreasureMap.new(_map, randi())
+	_treasure = TreasureMap.new()
 	_treasure_view.use(_treasure)
 	_treasure.scooped.connect(func(_at: Vector2) -> void:
 		_sounds.play(&"land", randf_range(0.6, 0.75))
@@ -1958,7 +1955,8 @@ func _set_up_horde_buttons() -> void:
 			_map.build(Rect2i(), Rect2i())
 		_dungeon.look = _dungeon.looks[_dungeons_called % _dungeon.looks.size()]
 		_dungeons_called += 1
-		_keep_dungeon_apart()
+		_layout.forget(Layout.DUNGEON)
+		_sounds.play(&"thud", 0.7)
 		if not _dungeon.look_for_place(_hero.place, Vector2(12.0, 20.0), 200):
 			_dungeon.look_for_place(_hero.place, Vector2(20.0, 40.0), 400))
 	_find_button.pressed.connect(func() -> void:
@@ -2181,8 +2179,9 @@ func _start_over(in_parts: bool = false) -> void:
 	_use_dungeon()
 	_use_carts()
 	_use_wisps()
-	_hidden = Hidden.new(_map, _place, randi())
+	_hidden = Hidden.new(_place)
 	_use_treasure()
+	_lay_out()
 	_breakables = Breakables.new(_map, EnemyKind.load_all())
 	_hero.start_over()
 	_camp.build_up(_hero.place)

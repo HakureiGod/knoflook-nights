@@ -102,7 +102,7 @@ func test_what_the_night_needs_finds_room() -> void:
 		var map := _marsh(world)
 		var hero := Vector2(map.start) + Vector2(0.5, 0.5)
 		var dungeon := Dungeon.new(map, world)
-		check(dungeon.look_for_place(hero, dungeon._away, 2000), "world %d: a dungeon" % world)
+		check(dungeon.look_for_place(hero, Vector2(38.0, 52.0), 2000), "world %d: a dungeon" % world)
 		var luck := RandomNumberGenerator.new()
 		luck.seed = world
 		var place := map.open_place(hero, 12.0, 20.0, luck)

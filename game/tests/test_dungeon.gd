@@ -1,32 +1,5 @@
 extends TestCase
-## The old building in the forest: how often, where, and that it's in the way.
-
-
-func test_how_often_and_where() -> void:
-	var nights := 60
-	var came := 0
-	for night: int in nights:
-		var map := _greenwood(night + 1)
-		var dungeon := Dungeon.new(map, night + 1)
-		var hero := Vector2(map.start) + Vector2(night, 0.0)
-		dungeon.tick(100.0, hero)
-		check(not dungeon.is_there(), "not right at the beginning")
-		if dungeon.comes_at == INF:
-			continue
-		came += 1
-		var ticks := 0
-		while not dungeon.is_there() and ticks < 900:
-			dungeon.tick(600.0, hero)
-			ticks += 1
-		check(dungeon.is_there(), "it finds a place, night %d" % night)
-		check(dungeon.door().distance_to(hero) > 30.0, "out of sight")
-		check(map.can_walk(dungeon.door()), "you can stand at the door")
-		for row: int in dungeon.area.size.y:
-			for column: int in dungeon.area.size.x:
-				var square := dungeon.area.position + Vector2i(column, row)
-				check(not map.is_wet(square.x, square.y) and not map.is_path(square.x, square.y), "on grass")
-				check(not map.can_walk(Vector2(square) + Vector2(0.5, 0.5)), "nobody walks through it")
-	check(came > nights * 0.5 and came < nights * 0.85, "about two in three nights: %d of %d" % [came, nights])
+## The old building in the forest: that it's in the way, and what is inside.
 
 
 func test_enemies_walk_round_it() -> void:
@@ -110,7 +83,8 @@ func test_in_and_out() -> void:
 	await tree.process_frame
 	field._health.keep_safe(1000.0)
 	field._level_up.build.level = 40  # so the cloves never give a level-up, which holds the door
-	check(field._dungeon.look_for_place(field._hero.place, Vector2(12.0, 60.0), 2000), "there is room")
+	while not field._layout.is_done():
+		field._layout.work(100000)
 	field._hero.place = field._dungeon.door()
 	for number: int in 12:
 		field._horde.add(0, 5000, field._hero.place, Vector2.ZERO)
@@ -161,7 +135,8 @@ func test_candles_break_for_good() -> void:
 	field._level_up.build.level = 40  # so the cloves from the candles never give a level-up, which holds the door
 	field._waves.is_quiet = true
 	var dungeon := field._dungeon
-	check(dungeon.look_for_place(field._hero.place, Vector2(12.0, 60.0), 2000), "there is room")
+	while not field._layout.is_done():
+		field._layout.work(100000)
 	field._hero.place = dungeon.door() + Vector2(0.0, 1.0)
 	_walk(field, Vector2.ZERO, 300)  # the garlic cloud reaches them
 	check(dungeon.light_at_door() == 0.0, "all four at the gate are broken")

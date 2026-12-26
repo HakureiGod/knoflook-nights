@@ -177,6 +177,14 @@ func _dig(circles: PackedVector3Array, from: Vector2, to: Vector2, luck: RandomN
 		circles.append(Vector3(spot.x, spot.y, radius))
 
 
+## One of them, but not the first.
+func any(luck: RandomNumberGenerator) -> Vector2i:
+	var cell := Vector2i.ZERO
+	while cell == Vector2i.ZERO:
+		cell = Vector2i(luck.randi_range(-_last, _last), luck.randi_range(-_last, _last))
+	return cell
+
+
 ## The caves you can walk to from this one.
 func leads_to(cell: Vector2i) -> Array[Vector2i]:
 	var found: Array[Vector2i] = []

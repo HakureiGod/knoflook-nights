@@ -110,6 +110,8 @@ func _draw_arrows(places: PackedVector2Array, colour: Color, has_cross: bool = f
 			continue
 		var way := (spot - _foot).normalized()
 		var beside := (_camera.unproject_position(_foot + way) - hero).normalized()
+		if beside == Vector2.ZERO:
+			continue  # right on it, and the camera is still on its way
 		var nudge := absf(sin(_seconds * PI * NUDGES_PER_SECOND)) * NUDGE
 		var tip := FlockWarning.edge_place(hero, beside, screen) - beside * nudge
 		_draw_arrow(tip, beside, colour)

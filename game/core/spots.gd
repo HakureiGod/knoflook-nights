@@ -1,7 +1,6 @@
 class_name Spots
 extends RefCounted
-## The special spots of the world: shrines and campfires. Every world has its own, far apart, and each works
-## once. A shrine gives a power to who stands in its circle long enough. A campfire heals who sits in its
+## The special spots of the world: shrines and campfires (Layout says where). Each works once. A shrine gives a power to who stands in its circle long enough. A campfire heals who sits in its
 ## light, and burns down from the first time it did.
 
 signal healed(spot: Spot, health: int)
@@ -18,8 +17,7 @@ const DRAINS := 0.5  # times as fast as it fills, when you step out
 const LIGHT := 3.2  # metres round a fire
 const HEALS := 3  # every second
 const BURNS := 20.0  # seconds
-const EARLY_AT := 30.0  # seconds into the night: a shrine near the hero, so there is something to go to
-const EARLY_AWAY := Vector2(17.0, 23.0)
+const NEAR := 60.0  # metres
 const FELT := 28.0  # metres; from here an arrow shows it
 
 class Spot:
@@ -41,29 +39,16 @@ class Power:
 
 var power: Power  ## the one that is running, or null
 var power_left: float = 0.0  ## seconds
-## Whether it leaves out what prepare() has not found yet, instead of working it out at once.
-var is_patient: bool = false
-var near: Array[Spot] = []  ## those in the cells round the hero
+var all: Array[Spot] = []
+var near: Array[Spot] = []  ## those round the hero
 
-var _map: WorldMap
 var _luck := RandomNumberGenerator.new()
-var _apart: float
-var _share: float
-var _kinds: Dictionary
 var _powers: Array[Power] = []
-var _cells: Dictionary[Vector2i, Spot] = {}  # null where there is none
-var _extra: Array[Spot] = []
-var _cell := Vector2i.MAX
-var _had_early: bool = false
 
 
-func _init(map: WorldMap, luck_seed: int = 1) -> void:
-	_map = map
+func _init(luck_seed: int = 1) -> void:
 	_luck.seed = luck_seed
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FILE))
-	_apart = data.apart
-	_share = data.share
-	_kinds = data.kinds
 	for entry: Dictionary in data.powers:
 		var one := Power.new()
 		one.id = StringName(entry.id)
@@ -73,34 +58,6 @@ func _init(map: WorldMap, luck_seed: int = 1) -> void:
 		one.part = entry.part
 		one.seconds = entry.seconds
 		_powers.append(one)
-
-
-## Call it every frame when is_patient. Works for about this many microseconds on the places the hero may come
-## near, the nearest first, so finding them never holds up the game.
-func prepare(hero: Vector2, budget: int) -> void:
-	var from := Time.get_ticks_usec()
-	var middle := Vector2i((hero / _apart).floor())
-	while Time.get_ticks_usec() - from < budget:
-		var cell := _nearest_unknown(middle)
-		if cell == Vector2i.MAX:
-			return
-		var reach := Vector2.ONE * (_apart * 0.4 + 8.0)
-		var place := (Vector2(cell) + Vector2(0.5, 0.5)) * _apart
-		if _has_spot(cell) and _map.prepare(Rect2(place - reach, reach * 2.0)):
-			continue
-		_cells[cell] = _make_spot(cell)
-		_cell = Vector2i.MAX  # look again
-
-
-func _nearest_unknown(middle: Vector2i) -> Vector2i:
-	var found := Vector2i.MAX
-	for row: int in range(-1, 2):
-		for column: int in range(-1, 2):
-			var cell := middle + Vector2i(column, row)
-			if not _cells.has(cell) and (found == Vector2i.MAX
-					or cell.distance_squared_to(middle) < found.distance_squared_to(middle)):
-				found = cell
-	return found
 
 
 ## Call it every horde tick.
@@ -120,14 +77,6 @@ func tick(hero: Vector2, is_hurt: bool) -> void:
 			_burn(spot, is_hurt and spot.place.distance_to(hero) < LIGHT)
 
 
-## The shrine that is there early in every night. Returns it when it appears, once.
-func look_for_early(seconds: float, hero: Vector2) -> Spot:
-	if _had_early or seconds < EARLY_AT:
-		return null
-	_had_early = true
-	return put(SHRINE, _map.open_place(hero, EARLY_AWAY.x, EARLY_AWAY.y, _luck))
-
-
 ## What an arrow may show: a fire only to who needs it.
 func felt(hero: Vector2, kind: StringName) -> PackedVector2Array:
 	var places := PackedVector2Array()
@@ -137,13 +86,12 @@ func felt(hero: Vector2, kind: StringName) -> PackedVector2Array:
 	return places
 
 
-## One more, for trying it out.
 func put(kind: StringName, place: Vector2) -> Spot:
 	var spot := Spot.new()
 	spot.kind = kind
 	spot.place = place
-	_extra.append(spot)
-	_cell = Vector2i.MAX  # look again
+	all.append(spot)
+	near.append(spot)  # until it knows where the hero is
 	return spot
 
 
@@ -176,47 +124,4 @@ func _burn(spot: Spot, heals: bool) -> void:
 
 
 func _look_round(hero: Vector2) -> void:
-	var cell := Vector2i((hero / _apart).floor())
-	if cell == _cell:
-		return
-	_cell = cell
-	near = _extra.duplicate()
-	for row: int in range(-1, 2):
-		for column: int in range(-1, 2):
-			if is_patient and not _cells.has(cell + Vector2i(column, row)):
-				continue
-			var spot := _spot_in(cell + Vector2i(column, row))
-			if spot != null:
-				near.append(spot)
-
-
-func _spot_in(cell: Vector2i) -> Spot:
-	if not _cells.has(cell):
-		_cells[cell] = _make_spot(cell)
-	return _cells[cell]
-
-
-func _has_spot(cell: Vector2i) -> bool:
-	return _is_inside(cell) and _map.luck_for("spot", cell).randf() < _share
-
-
-func _is_inside(cell: Vector2i) -> bool:
-	return _map.edge.has_inside((Vector2(cell) + Vector2(0.5, 0.5)) * _apart)
-
-
-func _make_spot(cell: Vector2i) -> Spot:
-	var luck := _map.luck_for("spot", cell)
-	if not _is_inside(cell) or luck.randf() >= _share:
-		return null
-	var total := 0.0
-	for share: float in _kinds.values():
-		total += share
-	var ticket := luck.randf() * total
-	var spot := Spot.new()
-	for name: String in _kinds:
-		spot.kind = StringName(name)
-		ticket -= float(_kinds[name])
-		if ticket < 0.0:
-			break
-	spot.place = _map.open_place((Vector2(cell) + Vector2(0.5, 0.5)) * _apart, 0.0, _apart * 0.4, luck)
-	return null if spot.place.distance_to(Vector2(_map.start)) < FELT * 0.5 else spot
+	near = all.filter(func(spot: Spot) -> bool: return spot.place.distance_to(hero) < NEAR)

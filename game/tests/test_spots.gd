@@ -2,50 +2,8 @@ extends TestCase
 ## Shrines and campfires.
 
 
-func test_every_world_has_its_own_far_apart() -> void:
-	var seen: Dictionary = {}
-	var places := PackedVector2Array()
-	for world: int in 4:
-		var map := _greenwood(world + 1)
-		var spots := Spots.new(map)
-		for turn: int in 6:
-			spots.tick(Vector2(map.start) + Vector2(turn * 120.0, 0.0), false)
-			for spot: Spots.Spot in spots.near:
-				seen[spot.kind] = true
-				check(map.can_walk(spot.place), "on dry land")
-				if world == 0 and spot.place not in places:
-					places.append(spot.place)
-		var again := Spots.new(_greenwood(world + 1))
-		spots.tick(Vector2(map.start), false)
-		again.tick(Vector2(map.start), false)
-		check_equal(again.near.map(func(spot: Spots.Spot) -> Vector2: return spot.place),
-			spots.near.map(func(spot: Spots.Spot) -> Vector2: return spot.place), "the same world, the same places")
-	check_equal(seen.size(), 2, "both kinds")
-	for one: Vector2 in places:
-		for other: Vector2 in places:
-			check(one == other or one.distance_to(other) > 15.0, "far apart")
-
-
-func test_found_bit_by_bit() -> void:
-	var patient := Spots.new(_greenwood(3))
-	patient.is_patient = true
-	var hero := Vector2(20.0, 20.0)
-	patient.tick(hero, false)
-	check(patient.near.is_empty(), "nothing yet, and nobody waits")
-	var turns := 0
-	while patient._nearest_unknown(Vector2i((hero / patient._apart).floor())) != Vector2i.MAX and turns < 5000:
-		patient.prepare(hero, 1)
-		turns += 1
-	check(turns > 50 and turns < 5000, "in %d small bites" % turns)
-	patient.tick(hero, false)
-	var hasty := Spots.new(_greenwood(3))
-	hasty.tick(hero, false)
-	check_equal(patient.near.map(func(spot: Spots.Spot) -> Vector2: return spot.place),
-		hasty.near.map(func(spot: Spots.Spot) -> Vector2: return spot.place), "the same places as at once")
-
-
 func test_a_shrine() -> void:
-	var spots := Spots.new(_greenwood(1), 3)
+	var spots := Spots.new(3)
 	var given: Array[int] = [0, 0]
 	spots.powered.connect(func(_spot: Spots.Spot) -> void: given[0] += 1)
 	spots.power_ended.connect(func() -> void: given[1] += 1)
@@ -79,7 +37,7 @@ func test_a_power_doubles() -> void:
 
 
 func test_a_campfire() -> void:
-	var spots := Spots.new(_greenwood(1), 3)
+	var spots := Spots.new(3)
 	var healed: Array[int] = [0]
 	spots.healed.connect(func(_spot: Spots.Spot, health: int) -> void: healed[0] += health)
 	var place := Vector2(5.0, 5.0)

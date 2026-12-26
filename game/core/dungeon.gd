@@ -1,7 +1,6 @@
 class_name Dungeon
 extends RefCounted
-## The old stone building that stands in the forest on some nights. It is put down out of sight, a while after
-## the night began, and stays there.
+## The old stone building that stands somewhere in the forest or the marsh (Layout says where).
 
 signal came
 signal gate_moved(opens: bool)
@@ -12,7 +11,6 @@ const SIZE := Vector2i(8, 8)  # squares that nobody can walk through
 const HIGH := 4  # metres
 const YARD := 6  # squares before the door without trees, so you can see it
 const SIDE := 1  # and beside and behind it
-const TRIES := 2  # places a tick, so looking never holds up the game
 const FELT := 60.0  # metres; from here an arrow shows it
 const FROM_CAMP := 24.0
 const GATE_NEAR := 5.0  # metres; then the gate goes up
@@ -44,7 +42,6 @@ var candles: Array[Candle] = []
 var gate: float = 0.0  ## 0 is closed, 1 is open
 var look: Look
 var looks: Array[Look] = []
-var comes_at: float = INF  ## seconds
 var others := PackedVector2Array()  ## places to stay away from
 
 var _map: WorldMap
@@ -52,7 +49,6 @@ var _fight_data: Dictionary
 var _reward: Dictionary
 var _is_opening: bool = false
 var _luck := RandomNumberGenerator.new()
-var _away: Vector2
 
 
 func _init(map: WorldMap, luck_seed: int = 1) -> void:
@@ -61,7 +57,6 @@ func _init(map: WorldMap, luck_seed: int = 1) -> void:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FILE))
 	_fight_data = data.fight
 	_reward = data.reward
-	_away = Vector2(data.away[0], data.away[1])
 	for entry: Dictionary in data.looks:
 		var one := Look.new()
 		one.id = StringName(entry.id)
@@ -72,8 +67,6 @@ func _init(map: WorldMap, luck_seed: int = 1) -> void:
 			one.pillars.append(Vector2i(int(pillar[0]), int(pillar[1])))
 		looks.append(one)
 	look = looks[_luck.randi() % looks.size()]
-	if _luck.randf() < float(data.share):
-		comes_at = _luck.randf_range(data.from, data.to)
 
 
 ## One right here that isn't part of the world, to draw it once in time.
@@ -83,12 +76,6 @@ static func sample(map: WorldMap, place: Vector2) -> Dungeon:
 	dungeon.room = DungeonRoom.new(dungeon.area.position - DungeonRoom.FAR_AWAY, dungeon.look.pillars)
 	dungeon._furnish()
 	return dungeon
-
-
-## Call it every horde tick.
-func tick(seconds: float, hero: Vector2) -> void:
-	if not is_there() and seconds >= comes_at:
-		look_for_place(hero, _away)
 
 
 ## The gate goes up when the hero comes near. Call it every horde tick.
@@ -120,10 +107,10 @@ func is_felt(hero: Vector2) -> bool:
 	return is_there() and door().distance_to(hero) < FELT
 
 
-## Tries a few places this far from the hero. Returns whether it stands.
-func look_for_place(hero: Vector2, away: Vector2, tries: int = TRIES) -> bool:
+## Tries some places this far from here. Returns whether it stands.
+func look_for_place(from: Vector2, away: Vector2, tries: int) -> bool:
 	for attempt: int in tries:
-		var spot := hero + Vector2.from_angle(_luck.randf() * TAU) * _luck.randf_range(away.x, away.y)
+		var spot := from + Vector2.from_angle(_luck.randf() * TAU) * _luck.randf_range(away.x, away.y)
 		var building := Rect2i(Vector2i(spot.floor()) - Vector2i(SIZE.x / 2, SIZE.y), SIZE)
 		if _fits(building):
 			area = building

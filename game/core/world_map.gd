@@ -148,6 +148,11 @@ func prepare(area: Rect2) -> bool:
 	return false
 
 
+## The same for all that open_place() wants to know: it also looks at what stands in the cells beside it.
+func prepare_open(spot: Vector2, room: float) -> bool:
+	return prepare(Rect2(spot, Vector2.ZERO).grow(room + float(_recipe.objects.apart) + 4.0))
+
+
 func is_inside(_column: int, _row: int) -> bool:
 	return true
 
@@ -218,17 +223,34 @@ func cave_at(place: Vector2) -> Vector2i:
 	return Vector2i((place / _caves.apart()).round()) if _caves != null else Vector2i.ZERO
 
 
-## A spot some caves away from this one, along the tunnels: so you can really get there.
-func further_on(caves: int, luck: RandomNumberGenerator, from := Vector2i.ZERO) -> Vector2:
-	var before := from
-	var cave := from
-	for turn: int in caves:
-		var ways := _caves.leads_to(cave).filter(func(one: Vector2i) -> bool: return one != before)
-		if ways.is_empty():
+## A place somewhere in this world, only roughly: open_place() finds the exact one. metres: at least so far from the edge.
+func somewhere(metres: float, luck: RandomNumberGenerator) -> Vector2:
+	if _caves != null:
+		return _caves.middle(_caves.any(luck))
+	var spot := edge.middle
+	for turn: int in OPEN_ATTEMPTS:
+		spot = edge.middle + Vector2(luck.randf_range(-1.0, 1.0), luck.randf_range(-1.0, 1.0)) * edge.half
+		if edge.has_inside(spot, metres):
 			break
-		before = cave
-		cave = ways[luck.randi() % ways.size()]
-	return _caves.middle(cave)
+	return edge.pull_in(spot, metres)
+
+
+## One this far from where the night begins, or in a cave beside it. not_at: somewhere else than here.
+func nearby(away: float, metres: float, luck: RandomNumberGenerator, not_at := Vector2.INF) -> Vector2:
+	if _caves == null:
+		var spot := edge.middle
+		for turn: int in OPEN_ATTEMPTS:
+			spot = edge.spot_inside(edge.middle, away, metres, luck)
+			if spot.distance_to(not_at) > away:
+				break
+		return spot
+	var caves: Array[Vector2i] = _caves.leads_to(Vector2i.ZERO)
+	for next: Vector2i in caves.duplicate():  # there may be only one way out of the first cave
+		caves.append_array(_caves.leads_to(next))
+	caves = caves.filter(func(cave: Vector2i) -> bool: return cave != Vector2i.ZERO and _caves.middle(cave) != not_at)
+	var here := _caves.leads_to(Vector2i.ZERO).filter(func(cave: Vector2i) -> bool: return cave in caves)
+	var choice := here if not here.is_empty() else caves
+	return _caves.middle(choice[luck.randi() % choice.size()])
 
 
 func is_cleared(column: int, row: int) -> bool:

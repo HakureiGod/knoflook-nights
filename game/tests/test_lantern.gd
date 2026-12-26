@@ -132,42 +132,6 @@ func test_what_lies_hidden_where() -> void:
 	_end()
 
 
-func test_you_can_walk_to_it() -> void:
-	_begin()
-	for where: StringName in [Places.FIRST, Places.MINE]:
-		for seed_number: int in [1, 2, 3, 4]:
-			var map := GroundMap.from_file("res://data/places/%s.json" % where) as WorldMap
-			map.begin(seed_number)
-			var hidden := Hidden.new(map, where, seed_number)
-			var calls := 0
-			while not hidden.settle() and calls < 500:
-				calls += 1
-			check(calls > 3 and calls < 500, "in small steps (%d)" % calls)
-			check(map.can_walk(hidden.place), "it lies on the ground")
-			var away := hidden.place.distance_to(Vector2(map.start))
-			check(away > 14.0 and away < 80.0, "a walk away (%.0f metres)" % away)
-			check(_can_get_there(map, hidden.place), "%s %d: you can get there" % [where, seed_number])
-	_end()
-
-
-func _can_get_there(map: WorldMap, place: Vector2) -> bool:
-	var goal := Vector2i(place.floor())
-	var seen: Dictionary[Vector2i, bool] = {map.start: true}
-	var rim: Array[Vector2i] = [map.start]
-	while not rim.is_empty() and seen.size() < 20000:
-		var next_rim: Array[Vector2i] = []
-		for square: Vector2i in rim:
-			for way: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
-				var next := square + way
-				if next == goal:
-					return true
-				if not seen.has(next) and not map.is_blocked(next.x, next.y):
-					seen[next] = true
-					next_rim.append(next)
-		rim = next_rim
-	return false
-
-
 func test_finding_it_in_a_night() -> void:
 	_begin()
 	var tests := Settings.tests

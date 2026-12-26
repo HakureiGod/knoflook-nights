@@ -1,10 +1,10 @@
 class_name TreasureView
 extends Node3D
-## Draws the X in the ground, the soil that flies up while the hero digs, and the open chest in the hole afterwards.
+## Draws the X's in the ground, the soil that flies up while the hero digs, and the open chest in the hole afterwards.
 
 const ART := "res://assets/art/treasure/"
 const CHEST := "res://assets/art/chests/chest_open.png"
-const APPEARS := 0.35  # seconds
+const MOST_MARKS := 12
 const SHINES := 0.75  # how much of its colour the X keeps in the dark
 const CLODS := 5  # with every scoop
 const MOST_CLODS := 24
@@ -24,7 +24,7 @@ var _flying: Array[Dictionary] = []  # from, way, age
 
 func _init(camera: Camera3D) -> void:
 	_camera = camera
-	_floor = FloorBatch.new(SpriteSheet.new({&"mark": load(ART + "mark.png"), &"hole": load(ART + "hole.png")}), TreasureMap.HOLES + 1)
+	_floor = FloorBatch.new(SpriteSheet.new({&"mark": load(ART + "mark.png"), &"hole": load(ART + "hole.png")}), TreasureMap.HOLES + MOST_MARKS)
 	add_child(_floor)
 	_clods = SpriteBatch.new(SpriteSheet.new({&"clod": load(ART + "clod.png"), &"chest": load(CHEST)}), MOST_CLODS + TreasureMap.HOLES)
 	_clods.let_glow(0.25)
@@ -48,8 +48,8 @@ func show_treasure(delta: float) -> void:
 	for place: Vector2 in _treasure.holes:
 		_floor.lay(&"hole", place, 0.02)
 		_clods.add(&"chest", Vector3(place.x, 0.0, place.y))
-	if _treasure.is_there():
-		_floor.lay(&"mark", _treasure.place, 0.025, SHINES, minf(1.0, _treasure.age / APPEARS))
+	for mark: TreasureMap.Mark in _treasure.marks:
+		_floor.lay(&"mark", mark.place, 0.025, SHINES)
 	for one: Dictionary in _flying:
 		one.age += delta
 		var part: float = one.age / FLIES
@@ -67,9 +67,10 @@ func _throw_soil(place: Vector2) -> void:
 
 
 func _draw_circle() -> void:
-	if _treasure == null or not _treasure.is_there() or _treasure.dug == 0:
+	if _treasure == null or _treasure.dug_part() == 0.0:
 		return
-	var foot := Vector3(_treasure.place.x, 0.0, _treasure.place.y)
+	var place := _treasure.place()
+	var foot := Vector3(place.x, 0.0, place.y)
 	if _camera.is_position_behind(foot):
 		return
 	circle.draw_set_transform(_camera.unproject_position(foot).round(), 0.0, Vector2(1.0, sin(FieldCamera.TILT)))

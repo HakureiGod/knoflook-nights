@@ -3,7 +3,7 @@ extends SpriteBatch
 ## Draws the chests on the ground, bright in the dark.
 
 const ART := "res://assets/art/chests/"
-const MOST := 12
+const MOST := 24
 const IN_FRONT := 2.5  # metres; a tree must not hide it
 const HOP_HEIGHT := 1.6
 

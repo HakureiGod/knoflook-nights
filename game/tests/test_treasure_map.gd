@@ -2,93 +2,44 @@ extends TestCase
 ## The X in the ground, and what is under it.
 
 
-func _place(name: String, world: int) -> WorldMap:
-	var map := GroundMap.from_file("res://data/places/%s.json" % name) as WorldMap
-	map.begin(world)
-	return map
-
-
-func _wait_for_x(treasure: TreasureMap, hero: Vector2, most: int = 3000) -> int:
-	for tick: int in most:
-		if treasure.is_there():
-			return tick
-		treasure.tick(hero, true)
-	return most
-
-
 func _dig(treasure: TreasureMap) -> int:
-	var hero := treasure.place
+	var hero := treasure.place()
 	for tick: int in 100:
 		if treasure.tick(hero, true):
 			return tick + 1
 	return 100
 
 
-## Whether you can walk from here to there.
-func _has_way(map: WorldMap, from: Vector2, to: Vector2) -> bool:
-	var goal := Vector2i(to.floor())
-	var area := Rect2(from, Vector2.ZERO).expand(to).grow(45.0)
-	var found: Dictionary = {Vector2i(from.floor()): true}
-	var edge: Array[Vector2i] = [Vector2i(from.floor())]
-	while not edge.is_empty():
-		var square: Vector2i = edge.pop_back()
-		if square == goal:
-			return true
-		for side: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
-			var next := square + side
-			if not found.has(next) and area.has_point(next) and map.can_walk(Vector2(next) + Vector2(0.5, 0.5)):
-				found[next] = true
-				edge.append(next)
-	return false
-
-
-func test_the_first_is_near_and_you_can_get_there() -> void:
-	for name: String in ["greenwood", "mine", "marsh"]:
-		for world: int in 4:
-			var map := _place(name, world)
-			var hero := map.nearest_walkable(Vector2(map.start) + Vector2(0.5, 0.5))
-			var treasure := TreasureMap.new(map, world)
-			for number: int in 3:
-				var ticks := _wait_for_x(treasure, hero)
-				if number == 0:
-					check(ticks < 90, "%s: there within three seconds, %d ticks" % [name, ticks])
-				if name == "greenwood":
-					var away := treasure.place.distance_to(hero)
-					check(absf(away - TreasureMap.away(number)) < TreasureMap.ROOM + 2.0, "number %d: %.0f metres" % [number, away])
-				check(_has_way(map, hero, treasure.place), "%s %d, number %d: there is a way" % [name, world, number])
-				hero = treasure.place
-				_dig(treasure)
-
-
 func test_digging_takes_a_moment() -> void:
-	var map := _place("greenwood", 2)
-	var hero := Vector2(map.start)
-	var treasure := TreasureMap.new(map, 5)
-	_wait_for_x(treasure, hero)
+	var hero := Vector2(0.0, 30.0)
+	var treasure := TreasureMap.new()
+	treasure.add(Vector2(2.0, 8.0))
+	treasure.add(Vector2(-60.0, 8.0))
+	treasure.tick(Vector2(-50.0, 0.0), true)
+	check_equal(treasure.place(), Vector2(-60.0, 8.0), "the arrow shows the nearest")
+	treasure.tick(hero, true)
+	var place := treasure.place()
+	check_equal(place, Vector2(2.0, 8.0), "wherever you are")
 	var scoops := [0]
 	treasure.scooped.connect(func(_place: Vector2) -> void: scoops[0] += 1)
 	for tick: int in 60:
-		treasure.tick(treasure.place + Vector2(TreasureMap.REACH + 0.2, 0.0), true)
-		treasure.tick(treasure.place, false)
-	check_equal(treasure.dug, 0, "not from the side, and not during a level-up")
+		treasure.tick(place + Vector2(TreasureMap.REACH + 0.2, 0.0), true)
+		treasure.tick(place, false)
+	check_equal(treasure.nearest.dug, 0, "not from the side, and not during a level-up")
 	for tick: int in 15:
-		treasure.tick(treasure.place, true)
-	var before := treasure.dug
+		treasure.tick(place, true)
+	var before := treasure.nearest.dug
 	treasure.tick(hero, true)
-	check_equal(treasure.dug, before, "it stays when you step off")
+	check_equal(treasure.nearest.dug, before, "it stays when you step off")
 	var ticks := _dig(treasure) + 15
 	check(ticks == TreasureMap.SCOOPS * TreasureMap.SCOOP_TICKS, "%d ticks" % ticks)
 	check_equal(scoops[0], TreasureMap.SCOOPS, "every scoop is told")
 	check_equal(treasure.count, 1, "one")
 	check_equal(treasure.holes.size(), 1, "a hole stays")
-	check(not treasure.is_there(), "gone")
-
-
-func test_the_next_one_is_later_and_further() -> void:
-	check_equal(TreasureMap.wait(0), 0.0, "the first is there at once")
-	for number: int in 8:
-		check(TreasureMap.wait(number + 1) >= TreasureMap.wait(number) and TreasureMap.away(number + 1) >= TreasureMap.away(number), "number %d" % number)
-	check(TreasureMap.wait(50) <= TreasureMap.LONGEST and TreasureMap.away(50) <= TreasureMap.FURTHEST, "not for ever")
+	check_equal(treasure.marks.size(), 1, "gone, and the other one is still there")
+	check_equal(treasure.place(), Vector2(-60.0, 8.0), "so that is where you go")
+	_dig(treasure)
+	check_equal(treasure.place(), Vector2.INF, "and then there are none")
 
 
 func test_three_gifts() -> void:
@@ -116,19 +67,6 @@ func test_there_is_always_a_choice_and_the_card_tells_the_truth() -> void:
 			build.choose(Build.GOLD)
 			check(absi(build.gold - before - int(gifts[-1].name)) <= 1, "%s, and it was %d" % [gifts[-1].name, build.gold - before])
 		build.choose(gifts[turn % 2].id)
-
-
-func test_a_shrine_comes_early() -> void:
-	var map := _place("greenwood", 3)
-	var hero := Vector2(map.start)
-	var spots := Spots.new(map, 3)
-	check(spots.look_for_early(10.0, hero) == null, "not at once")
-	var shrine := spots.look_for_early(Spots.EARLY_AT, hero)
-	check(shrine != null and shrine.kind == Spots.SHRINE, "within the first minute")
-	check(shrine.place.distance_to(hero) < Spots.FELT, "an arrow shows it")
-	spots.tick(hero, false)
-	check(shrine in spots.near, "it is really there")
-	check(spots.look_for_early(200.0, hero) == null, "only one")
 
 
 func test_the_hint_goes_once_you_dug() -> void:
