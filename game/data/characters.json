@@ -11,6 +11,8 @@
     {"id": "nora", "name": "Nora", "picture": "heroes/nora", "frames": 4, "weapon": "fireball", "level": 3,
       "text": "Everything she sets on fire burns 50% longer", "boosts": {"burning": 0.5}},
     {"id": "flint", "name": "Lost Miner", "picture": "heroes/flint", "frames": 4, "floats": true, "weapon": "lantern",
-      "text": "Beams of light turn 30% faster and reach 20% further", "boosts": {"beam_turn": 0.3, "beam_reach": 0.2}}
+      "text": "Beams of light turn 30% faster and reach 20% further", "boosts": {"beam_turn": 0.3, "beam_reach": 0.2}},
+    {"id": "herbalist", "name": "Herbalist", "picture": "heroes/herbalist", "weapon": "potion",
+      "text": "Heals 1 health every 4 seconds, but starts with 40 less", "boosts": {"mending": 0.25, "health": -40}}
   ]
 }

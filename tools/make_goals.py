@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Draws the placeholders for the goals: the characters (the garlic in other colours, with a simple hat), the notice
 board and the golden statue. Once there are real pictures, leave this script alone and put them over the old ones:
-game/assets/art/heroes/{miner,cook,angler}.png and game/assets/art/goals/{board,statue}.png
+game/assets/art/heroes/{miner,cook,angler,herbalist}.png and game/assets/art/goals/{board,statue}.png
 
 python3 tools/make_goals.py
 """
@@ -15,6 +15,7 @@ COLOURS = {
     "miner": ("6b3410", "e08a3c", "a85a20", "2a1a12"),
     "cook": ("7d6f60", "f4ecd8", "c4b49c", "2e2622"),
     "angler": ("0f4f4a", "2fae96", "1a7468", "10292a"),
+    "herbalist": ("5a3a8a", "c8a8ee", "9470c4", "2a1840"),
 }
 EDGE = "18142a"
 HATS = {
@@ -44,6 +45,18 @@ kddddddddddddddk
 .kkkggggggddkkk.
 kggggggggggdddddk
 .kkkkkkkkkkkkkkk."""),
+    "herbalist": (("g", "58b04a"), ("l", "9ad860"), ("d", "2f7038"), ("p", "f0a0d8"), ("y", "f2c230"), """
+.........kk.....
+........kldk....
+......kklgdk....
+....kkllggdkk...
+...kllgglggddk..
+..klggglgggddpk.
+.kllgglggggdpypk
+.klgglggggggdpdk
+klggkgggkggggdkk
+kgkk.kgk.kggdk..
+.k....k...kkk..."""),
 }
 BOARD = (("w", "8a5a34"), ("l", "a8743f"), ("d", "5c3a24"), ("p", "f4ecd8"), ("s", "c4b49c"), ("i", "7a6a5a"),
     ("r", "d84a3a"), ("g", "f2c230"), """

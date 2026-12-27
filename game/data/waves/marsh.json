@@ -8,7 +8,7 @@
   "bosses": [
     {"enemy": "giant_toad", "at": 240, "calm": 0.35, "health": 4},
     {"enemy": "giant_toad", "at": 480, "calm": 0.35, "health": 28},
-    {"enemy": "nightmare", "at": 720, "calm": 0, "health": 170}
+    {"enemy": "nightmare", "at": 720, "calm": 0, "health": 140}
   ],
   "rest": {"seconds": 14, "part": 0.25},
   "peaks_again": 60,
@@ -38,9 +38,9 @@
     {"minute": 5, "crowd": 50, "per_second": 3, "health": 3.4, "speed": 1.25, "damage": 1, "enemies": {"slime_blue": 22, "frog": 4, "leech": 7, "mushroom": 2, "bog_ghoul": 1}},
     {"minute": 6, "crowd": 72, "per_second": 4, "health": 5.4, "speed": 1.38, "damage": 1, "enemies": {"slime_blue": 18, "frog": 6, "leech": 9, "mushroom": 3, "bog_ghoul": 1}},
     {"minute": 7, "crowd": 100, "per_second": 5.2, "health": 9, "speed": 1.52, "damage": 1.1, "enemies": {"slime_blue": 26, "frog": 5, "leech": 10, "mushroom": 2, "bog_ghoul": 2}},
-    {"minute": 8, "crowd": 140, "per_second": 7, "health": 16, "speed": 1.68, "damage": 1.2, "enemies": {"slime_blue": 24, "frog": 7, "leech": 12, "mushroom": 3, "bog_ghoul": 2}},
-    {"minute": 9, "crowd": 190, "per_second": 9, "health": 29, "speed": 1.8, "damage": 1.35, "enemies": {"slime_blue": 34, "frog": 7, "leech": 14, "mushroom": 2, "bog_ghoul": 3}},
-    {"minute": 10, "crowd": 240, "per_second": 12, "health": 48, "speed": 1.88, "damage": 1.5, "enemies": {"slime_blue": 28, "frog": 8, "leech": 16, "mushroom": 3, "bog_ghoul": 3}},
-    {"minute": 11, "crowd": 285, "per_second": 14.5, "health": 75, "speed": 1.95, "damage": 1.7, "enemies": {"slime_blue": 30, "frog": 8, "leech": 16, "mushroom": 3, "bog_ghoul": 3}}
+    {"minute": 8, "crowd": 140, "per_second": 7, "health": 14, "speed": 1.66, "damage": 1.1, "enemies": {"slime_blue": 24, "frog": 7, "leech": 12, "mushroom": 3, "bog_ghoul": 2}},
+    {"minute": 9, "crowd": 190, "per_second": 9, "health": 21, "speed": 1.75, "damage": 1.15, "enemies": {"slime_blue": 34, "frog": 7, "leech": 14, "mushroom": 2, "bog_ghoul": 3}},
+    {"minute": 10, "crowd": 240, "per_second": 12, "health": 34, "speed": 1.82, "damage": 1.25, "enemies": {"slime_blue": 28, "frog": 8, "leech": 16, "mushroom": 3, "bog_ghoul": 3}},
+    {"minute": 11, "crowd": 285, "per_second": 14.5, "health": 56, "speed": 1.9, "damage": 1.4, "enemies": {"slime_blue": 30, "frog": 8, "leech": 16, "mushroom": 3, "bog_ghoul": 3}}
   ]
 }

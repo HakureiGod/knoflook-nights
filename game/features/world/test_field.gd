@@ -1702,6 +1702,7 @@ func _end_wisp(place: Vector2, is_trap: bool) -> void:
 		_sounds.buzz(40)
 		_visitor_view.puff(spot)
 		_chests.drop(spot, 1)
+		_count_goal(&"wisp")
 	for number: int in BAIT:
 		_coins.drop(_map.nearest_walkable(spot + Vector2.from_angle(TAU * number / BAIT) * 0.9), Breakables.coin_worth(_waves.seconds), _hero.place)
 
@@ -2385,11 +2386,12 @@ func _lock_weapons() -> void:
 ## What the garlic plant gives, for the night that begins next.
 func _use_plant() -> void:
 	var gifts := Plant.gifts()
-	_health = Health.new(Health.START + int(gifts.get(&"health", 0.0)))
 	_level_heal = Health.LEVEL_HEAL + int(gifts.get(&"level_heal", 0.0))
 	var boosts := Characters.current().boosts
 	for what: StringName in boosts:
 		gifts[what] = gifts.get(what, 0.0) + boosts[what]
+	_health = Health.new(Health.START + int(gifts.get(&"health", 0.0)))
+	_health.mending = gifts.get(&"mending", 0.0)
 	_level_up.build.lasting = gifts
 	_level_up.build.rerolls = int(gifts.get(&"reroll", 0.0))
 	_level_up.build.card_count = Build.CARDS + int(gifts.get(&"cards", 0.0))

@@ -11,7 +11,10 @@ const LEVEL_HEAL := 7  # five levels make up for one hit
 var most: int
 var left: int
 
+var mending: float = 0.0  ## health that comes back by itself, a second
+
 var _safe: float = 0.0
+var _mended: float = 0.0  # not yet a whole one
 
 
 func _init(health: int = START) -> void:
@@ -21,6 +24,13 @@ func _init(health: int = START) -> void:
 
 func tick() -> void:
 	_safe = maxf(0.0, _safe - Horde.TICK)
+	if left == most or left <= 0:
+		_mended = 0.0
+		return
+	_mended += mending * Horde.TICK
+	if _mended >= 1.0:
+		_mended -= 1.0
+		heal(1)
 
 
 func is_safe() -> bool:
