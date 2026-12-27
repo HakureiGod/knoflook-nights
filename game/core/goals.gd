@@ -79,6 +79,12 @@ static func catch_up() -> Array[Goal]:
 	return news
 
 
+## Whether this belongs to a place or a time that you haven't reached: a daily run may only show it.
+static func is_ahead(what: StringName) -> bool:
+	return all.any(func(goal: Goal) -> bool:
+		return goal.counts == what and goal.after != &"" and goal.after not in Memory.reached)
+
+
 ## Call it now and then, and at the end of a night.
 static func keep() -> void:
 	if not is_trial and _counts != Memory.counted:

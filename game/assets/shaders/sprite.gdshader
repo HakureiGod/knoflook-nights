@@ -4,6 +4,7 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 //
 // Each one is placed on whole game pixels, so its own pixels stay square. The whole picture has the
 // distance of its foot: whoever stands further back is drawn behind, without sorting.
+// One that is scaled in its MultiMesh is that much bigger.
 // INSTANCE_CUSTOM: where the picture is in the sheet, in pixels (x, y, width, height). With FLASH added
 // to the width it is drawn white, except for its outline, for enemies that are hit. With FLASH added to
 // the height it keeps its own colour in the dark, for small dark ones you have to see coming. With FLASH
@@ -71,7 +72,8 @@ void vertex() {
 	vec4 hero_clip = PROJECTION_MATRIX * VIEW_MATRIX * vec4(hero_position, 1.0);
 	// One metre in game pixels at this distance (the same trick works without perspective).
 	float metre = PROJECTION_MATRIX[1][1] / clip.w * VIEWPORT_SIZE.y * 0.5;
-	vec2 pixels = max(vec2(1.0), round(size * abs(metre) / PIXELS_PER_METRE));
+	float grown = length(MODEL_MATRIX[0].xyz);
+	vec2 pixels = max(vec2(1.0), round(size * grown * abs(metre) / PIXELS_PER_METRE));
 	vec2 up = vec2(1.0, sign(metre));
 
 	vec2 middle = clip.xy / clip.w * 0.5 * VIEWPORT_SIZE;
@@ -80,7 +82,7 @@ void vertex() {
 	if (wade_area.w > 0.0 && foot.y < WADES_BELOW) {
 		float shallow = textureLod(wade_map, (foot.xz - wade_area.xy) / wade_area.z, 0.0).r;
 		under = shallow > 0.5 ? min(WADES, floor(size.y * 0.25)) : 0.0;
-		below += round(under * abs(metre) / PIXELS_PER_METRE);
+		below += round(under * grown * abs(metre) / PIXELS_PER_METRE);
 	}
 	vec2 corner = vec2(round(middle.x - pixels.x * 0.5), round(middle.y) - below * up.y);
 	vec2 at = corner + vec2(UV.x, 1.0 - UV.y) * pixels * up;

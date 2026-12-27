@@ -1,6 +1,7 @@
 class_name CampBar
 extends Panel
-## The bar at the bottom of the start screen: who plays, the garlic plant, the goals and the recipes, one tap away.
+## The bar at the bottom of the start screen: who plays, the garlic plant, the goals, the recipes and
+## the daily run, one tap away.
 ## It stays while one of them is open, so you go straight to the next. A red dot says that something is new there.
 
 signal picked(what: StringName)
@@ -12,9 +13,10 @@ const HEROES := &"heroes"
 const PLANT := &"plant"
 const GOALS := &"goals"
 const RECIPES := &"recipes"
+const DAILY := &"daily"  # only after your first night
 const MAIL := &"mail"  # not in the bar: its button is at the top
-const NAMES: Dictionary[StringName, String] = {HEROES: "Heroes", PLANT: "Plant", GOALS: "Goals", RECIPES: "Recipes"}
-const PICTURES: Dictionary[StringName, String] = {PLANT: "icons/garlic_power", GOALS: "goals/board", RECIPES: "recipes/book"}
+const NAMES: Dictionary[StringName, String] = {HEROES: "Heroes", PLANT: "Plant", GOALS: "Goals", RECIPES: "Recipes", DAILY: "Daily"}
+const PICTURES: Dictionary[StringName, String] = {PLANT: "icons/garlic_power", GOALS: "goals/board", RECIPES: "recipes/book", DAILY: "visitors/fire_0"}
 const DARK := Color("181822")
 const TEXT := Color("c8d3e0")
 
@@ -40,7 +42,7 @@ func _init() -> void:
 	row.offset_right = -10.0
 	row.offset_top = 14.0
 	row.offset_bottom = -20.0
-	row.add_theme_constant_override("separation", 8)
+	row.add_theme_constant_override("separation", 4)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(row)
 	for what: StringName in NAMES:
@@ -70,6 +72,7 @@ func show_open(what: StringName) -> void:
 ## Who plays, and the red dots.
 func refresh() -> void:
 	_pictures[HEROES].texture = load(ShopScreen.ART + Characters.current().picture + ".png")
+	_buttons[DAILY].visible = DailyRun.is_open()
 	for what: StringName in _dots:
 		_dots[what].visible = what != open and has_news(what)
 
@@ -84,6 +87,8 @@ static func has_news(what: StringName) -> bool:
 			return Memory.reached.size() > Memory.looked_at or Daily.is_news()
 		RECIPES:
 			return Memory.recipes.size() > Memory.read_recipes
+		DAILY:
+			return DailyRun.is_news()
 	return false
 
 
@@ -108,7 +113,8 @@ func _make_button(what: StringName) -> Button:
 	picture.offset_top = 10.0
 	picture.offset_bottom = 10.0 + PICTURE
 	button.add_child(picture)
-	var word := LevelCard.make_line(NAMES[what], 28, TEXT)
+	var word := LevelCard.make_line(NAMES[what], 26, TEXT)
+	word.autowrap_mode = TextServer.AUTOWRAP_OFF
 	word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	word.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	word.grow_vertical = Control.GROW_DIRECTION_BEGIN

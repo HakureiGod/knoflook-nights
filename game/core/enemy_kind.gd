@@ -3,8 +3,15 @@ extends RefCounted
 ## One kind of enemy, read from data/enemies.json.
 
 const FILE := "res://data/enemies.json"
+const GIANT := 2.0  # times as big, on a day of giants
+const GIANT_KING := 1.4  # who is big already
+const GIANT_RADIUS := 1.6
+const GIANT_HEALTH := 1.8
+const GIANT_CLOVES := 2
+const GIANT_DAMAGE := 1.1
 
 var id: StringName
+var size: float = 1.0  ## times its pictures
 var share: int = 1  ## how many of these in a test crowd; the waves have their own mix
 var health: int = 1
 var cloves: int = 1  ## what the clove it drops is worth
@@ -84,6 +91,19 @@ static func load_all() -> Array[EnemyKind]:
 			kind.pictures.append(StringName(picture))
 		kinds.append(kind)
 	return kinds
+
+
+## All of them, but for bosses and things. None: as they always are.
+static func grow(kinds: Array[EnemyKind], are_giants: bool) -> void:
+	var usual := load_all()
+	for number: int in kinds.size():
+		var kind := kinds[number]
+		var is_giant := are_giants and not kind.is_boss and not kind.stands()
+		kind.size = 1.0 if not is_giant else GIANT_KING if kind.has_chest else GIANT
+		kind.radius = usual[number].radius * (1.0 if not is_giant else GIANT_KING if kind.has_chest else GIANT_RADIUS)
+		kind.health = roundi(usual[number].health * (GIANT_HEALTH if is_giant else 1.0))
+		kind.cloves = usual[number].cloves * (GIANT_CLOVES if is_giant else 1)
+		kind.damage = roundi(usual[number].damage * (GIANT_DAMAGE if is_giant else 1.0))
 
 
 func flies() -> bool:

@@ -33,6 +33,7 @@ static var read_recipes: int = 0  # how many of those you have seen in the book
 
 
 static var daily: Dictionary = {}  # today's goals and how far you are: Daily knows what is in it
+static var run: Dictionary = {}  # the daily run of the last day you played or looked: DailyRun knows what is in it
 static var petals: int = 0  # golden ones, for looks
 static var mail: Array = []  # letters: Mail knows what is in them
 static var had_mail: Array[StringName] = []  # which letters have come, also those that are gone
@@ -60,6 +61,7 @@ static func load_all() -> void:
 	been.clear()
 	place_bests.clear()
 	daily = {}
+	run = {}
 	mail = []
 	had_mail.clear()
 	is_new = true
@@ -81,6 +83,9 @@ static func load_all() -> void:
 	var today: Variant = saved.get_value("daily", "today", {})
 	if today is Dictionary:
 		daily = today
+	var kept_run: Variant = saved.get_value("daily", "run", {})
+	if kept_run is Dictionary:
+		run = kept_run
 	var kept_mail: Variant = saved.get_value("mail", "letters", [])
 	if kept_mail is Array:
 		mail = kept_mail
@@ -180,6 +185,18 @@ static func keep_daily(today: Dictionary, extra_gold: int, extra_petals: int) ->
 	petals += extra_petals
 	var saved := _read()
 	saved.set_value("daily", "today", daily)
+	saved.set_value("daily", "petals", petals)
+	saved.set_value("nights", "gold", gold)
+	_write(saved)
+
+
+## The daily run and what it gave: always together, so you get it exactly once.
+static func keep_run(today: Dictionary, extra_gold: int, extra_petals: int) -> void:
+	run = today
+	gold += extra_gold
+	petals += extra_petals
+	var saved := _read()
+	saved.set_value("daily", "run", run)
 	saved.set_value("daily", "petals", petals)
 	saved.set_value("nights", "gold", gold)
 	_write(saved)

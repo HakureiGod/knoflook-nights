@@ -80,9 +80,9 @@ static func _apart(one: Color, other: Color) -> float:
 
 
 ## kind: the number of its picture.
-func add_dead(place: Vector2, kind: int) -> void:
+func add_dead(place: Vector2, kind: int, big: float = 1.0) -> void:
 	if _dead.size() < MOST_DEAD:
-		_dead.append({"place": Vector3(place.x, 0.0, place.y), "kind": kind, "age": 0.0})
+		_dead.append({"place": Vector3(place.x, 0.0, place.y), "kind": kind, "age": 0.0, "size": big})
 
 
 func _process(delta: float) -> void:
@@ -104,7 +104,10 @@ func _process(delta: float) -> void:
 
 	multimesh.visible_instance_count = 0
 	for one: Dictionary in _dead:
-		show_flash(add(_flat_name(one.kind), one.place), _flat_name(one.kind))
+		var number := add(_flat_name(one.kind), one.place)
+		show_flash(number, _flat_name(one.kind))
+		if one.size != 1.0:
+			multimesh.set_instance_transform(number, Transform3D(Basis.from_scale(Vector3.ONE * float(one.size)), one.place))
 	for bit: Dictionary in _bits:
 		add(bit.picture, bit.at)
 

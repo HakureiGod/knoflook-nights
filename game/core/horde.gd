@@ -46,6 +46,7 @@ const BLOCKED_PUSH := 0.012  # metres per tick
 ## The field round the hero in squares, to find neighbours fast.
 const GRID := 48
 const SQUARE := 1.6  # at least twice the largest radius of those that crowd together; a boss may be wider
+const GIANT_SQUARE := 2.6  # on a day of giants
 
 ## The lists can be longer than this; only the first count numbers are real.
 var count: int = 0
@@ -83,6 +84,7 @@ var is_indoors: bool = false  ## walls all round: nobody is left behind, or come
 var _born: Array[Dictionary] = []  # halves of those that split: kind, place, way
 var _parked: Dictionary = {}  # those that wait outside: the name of each list, and what was in it
 var _widest: float = 0.0  # the largest radius there is
+var _across: float = SQUARE  # one square
 var _kinds: Array[EnemyKind]
 var _map: GroundMap
 var _luck := RandomNumberGenerator.new()
@@ -120,8 +122,7 @@ var _way_finder: WayFinder
 
 func _init(kinds: Array[EnemyKind], map: GroundMap, luck_seed: int) -> void:
 	_kinds = kinds
-	for one: EnemyKind in kinds:
-		_widest = maxf(_widest, one.radius)
+	measure_kinds()
 	_map = map
 	_luck.seed = luck_seed
 	burrows = Burrows.new(luck_seed)
@@ -129,6 +130,16 @@ func _init(kinds: Array[EnemyKind], map: GroundMap, luck_seed: int) -> void:
 	leaps = Leaps.new(_luck)
 	_way_finder = WayFinder.new(map)
 	_first.resize(GRID * GRID)
+
+
+## Call it again when their sizes have changed.
+func measure_kinds() -> void:
+	_widest = 0.0
+	_across = SQUARE
+	for one: EnemyKind in _kinds:
+		_widest = maxf(_widest, one.radius)
+		if one.size > 1.0:
+			_across = GIANT_SQUARE
 
 
 ## What the camera can see, in metres: half the width at the hero, how much of that is added per metre
@@ -706,11 +717,11 @@ func _begin(i: int, new_kind: int, new_health: int, hero: Vector2, hero_directio
 
 func _sort_into_squares(hero: Vector2) -> void:
 	_first.fill(-1)
-	var left := hero.x - GRID * SQUARE * 0.5
-	var back := hero.y - GRID * SQUARE * 0.5
+	var left := hero.x - GRID * _across * 0.5
+	var back := hero.y - GRID * _across * 0.5
 	for i: int in count:
-		var column := int((x[i] - left) / SQUARE)
-		var row := int((z[i] - back) / SQUARE)
+		var column := int((x[i] - left) / _across)
+		var row := int((z[i] - back) / _across)
 		# Those that fly keep out of the way of nobody. The outer squares stay empty, so looking at neighbours never leaves the grid.
 		if (_kinds[kind[i]].flies() and _kinds[kind[i]].moves != &"ghost") or _kinds[kind[i]].stands() or (mood[i] == Flight.DIVE and _kinds[kind[i]].moves == &"leap") or column < 1 or row < 1 or column >= GRID - 1 or row >= GRID - 1:
 			_square[i] = -1

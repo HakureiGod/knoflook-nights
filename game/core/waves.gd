@@ -67,6 +67,8 @@ var waiting: int = 0  ## how many didn't fit
 var waves: Array[Wave] = []
 var bosses: Array[BossTime] = []
 var treants: Dictionary = {}  ## for the Grove
+var has_dawn: bool = true  ## its last boss brings the red sun; not in a daily run
+var crowd_part: float = 1.0  ## a daily run can have fewer of them
 var is_quiet: bool = false  ## nobody comes, but the clock goes on
 var is_hard: bool = false  ## chosen by someone who has reached dawn: tougher, for more gold
 var is_first_night: bool = false  ## gentle at the start, for someone who has never played
@@ -119,6 +121,7 @@ func _init(data: Dictionary, kinds: Array[EnemyKind], luck_seed: int = 1) -> voi
 			errors.append("bosses: there is no enemy called %s" % entry.enemy)
 		else:
 			bosses.append(boss)
+	has_dawn = data.get("has_dawn", true)
 	treants = data.get("treants", {})
 	_first_night = data.get("first_night", {})
 	_hard = data.get("hard", {})
@@ -159,7 +162,7 @@ func tick(horde: Horde, hero: Vector2, hero_direction: Vector2) -> void:
 	diggers.tick(horde)
 	if calm == 1.0:
 		calm = flow()
-	calm *= _harder(&"crowd")
+	calm *= _harder(&"crowd") * crowd_part
 	if is_quiet:
 		diggers.clear()
 		_walls.clear()
@@ -200,7 +203,7 @@ func _look_for_peak(horde: Horde, hero: Vector2, may_begin: bool) -> void:
 			continue
 		peak.is_past = true
 		if may_begin and seconds < peak.at + peak.seconds:
-			begin_moment(peak.moment, peak.count, horde, hero)
+			begin_moment(peak.moment, ceili(peak.count * crowd_part), horde, hero)
 	if _peaks_again > 0.0 and not peaks.is_empty() and seconds >= peaks[-1].at + _peaks_again:
 		var next := Peak.new()
 		next.at = peaks[-1].at + _peaks_again
@@ -332,7 +335,7 @@ func call_boss(number: int) -> void:
 
 ## Whether this kind is the one that comes at dawn.
 func is_last_boss(kind: int) -> bool:
-	return not bosses.is_empty() and bosses[-1].kind == kind
+	return has_dawn and not bosses.is_empty() and bosses[-1].kind == kind
 
 
 ## The part of the usual enemies that comes now.

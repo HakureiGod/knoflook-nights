@@ -35,7 +35,7 @@ static func refresh() -> void:
 	_has_news = false
 	if not is_open():
 		return
-	_day = _date()
+	_day = date()
 	var kept := Memory.daily
 	if int(kept.get("day", 0)) == _day:
 		for id: Variant in kept.get("goals", []):
@@ -159,7 +159,7 @@ static func day() -> int:
 
 
 ## Days since 1970, by the clock of the phone.
-static func _date() -> int:
+static func date() -> int:
 	if tried_day > 0:
 		return tried_day
 	return int(Time.get_unix_time_from_datetime_dict(Time.get_date_dict_from_system())) / DAY

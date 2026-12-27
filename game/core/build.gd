@@ -42,6 +42,7 @@ var gold: int = 0  ## found this night
 
 var deals: Array[Deal] = []  ## made with the stranger this night
 
+var weapon_slots: int = WEAPON_SLOTS  ## a daily run can have fewer
 var card_count: int = CARDS  ## at every level-up
 var gold_part: float = 1.0  ## a hard night pays more
 var rerolls: int = 0  ## how often the cards can still be swapped tonight
@@ -349,7 +350,7 @@ func _possible() -> Array[Card]:
 	var armed := weapons().size()
 	for one: WeaponKind in _weapons:
 		var next := level_of(one.id) + 1
-		if next <= one.most_levels() and (next > 1 or (comes_as_card(one) and armed < WEAPON_SLOTS and one.id not in locked)):
+		if next <= one.most_levels() and (next > 1 or (comes_as_card(one) and armed < weapon_slots and one.id not in locked)):
 			var text: String = one.text if next == 1 else one.levels[next - 2].text
 			var card := _card({"id": one.id, "name": one.name, "text": text}, next, next == one.most_levels())
 			card.can_evolve = next == WeaponKind.EVOLVES_AT and not one.is_special()

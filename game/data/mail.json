@@ -53,6 +53,7 @@
     }
   },
   "news": [
+    {"id": "daily_run", "from": "merchant", "title": "Something new every day", "text": "Have you seen the new button at the bottom, Daily?\n\nEvery day there is another short night: another place, somebody else to play as and one strange rule. Hold out for five minutes and beat the boss.\n\nThe first time you do that each day, you get gold and three golden petals. And play it again as often as you like, for a better score!"},
     {"id": "mail", "from": "merchant", "title": "You have mail now!", "text": "Good news from the road!\n\nFrom today I also bring the mail. When somebody new comes to your fire, they'll write to you.\n\nAnd whoever finishes all three goals of a day gets a letter with a gift in it."}
   ]
 }

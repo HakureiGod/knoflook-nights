@@ -28,6 +28,7 @@ class Character:
 		return HOVER.x + HOVER.y * sin(seconds * HOVERS_PER_SECOND * TAU) if floats else 0.0
 
 static var all: Array[Character] = _load_all()
+static var lent: StringName = &""  # who plays in the daily run
 static var tried: StringName = &""  # with the test buttons on you can try anybody; nothing of that is kept
 
 
@@ -40,7 +41,7 @@ static func find(id: StringName) -> Character:
 
 ## Who plays.
 static func current() -> Character:
-	var one := find(tried if tried != &"" else Memory.hero)
+	var one := find(lent if lent != &"" else tried if tried != &"" else Memory.hero)
 	return one if one != null else find(FIRST)
 
 

@@ -39,6 +39,7 @@ const SECOND_WEAPON_AT := 0.8  # seconds into the night
 const LUCK_SEED := 4242
 const MOST_TICKS := 3  # in one frame; after a hiccup the horde skips the rest instead of racing
 const STATS_SECONDS := 0.5
+const RUN_WON_SECONDS := 1.4  # slowly, before the result of a daily run
 const HIT_PUSH_REACH := 2.5  # metres; a hit pushes the slimes away, so you can escape
 const BOSS_CHEST := 3  # upgrades
 const BEFORE_LAST_FIGHT := 0.5  # the part of the lost health that comes back
@@ -94,6 +95,7 @@ var _hero: Hero
 var _light: Color
 var _is_day: bool = false  # by the button
 var _horde: Horde
+var _horde_kinds: Array[EnemyKind]  # grow on a day of giants
 var _horde_view: HordeView
 var _waves: Waves  # null while there is a test crowd
 var _sounds := Sounds.new()
@@ -160,6 +162,7 @@ var _crowd_view := CrowdView.new()
 var _characters_screen := CharactersScreen.new(_sounds)
 var _goals_screen := GoalsScreen.new(_sounds)
 var _mail_screen := MailScreen.new(_sounds)
+var _daily_screen := DailyScreen.new(_sounds)
 var _book_view := BookView.new()
 var _book_screen := BookScreen.new(_sounds)
 var _new_recipe: WeaponKind  # to tell once its show is over
@@ -236,11 +239,16 @@ var _hero_looks: Dictionary[StringName, int] = {}  # the numbers of their pictur
 var _killed: int = 0
 var _tally := Tally.new()
 var _purse_kept_at: float = 0.0  # seconds of the night
+var _run_result: DailyRun.Result = null  # of the daily run, once it is over
 var _is_test_night: bool = false:  # a test button helped, so it can't be the best night
 	set(is_one):
 		_is_test_night = is_one
 		if is_one:
 			Goals.is_trial = true
+var _run_intro := RunIntro.new()
+var _home: StringName = &""  # the place you came from, while you play the daily run
+var _boss_since: float = -1.0  # seconds of the night
+var _run_is_won: bool = false  # its boss fell this tick
 var _hints := Hints.new()
 var _hint_view := HintView.new()
 var _tick_time: float = 0.0
@@ -361,7 +369,7 @@ func _process(delta: float) -> void:
 	NightLight.apply(_light)
 	if _journey != null and _journey.is_hidden() and _map.has_shallows():
 		_mist.arrive()
-	_mist.blow(delta, _map.has_shallows() and not _is_inside, _is_in_camp)
+	_mist.blow(delta, _map.has_shallows() and not _is_inside, _is_in_camp, DailyRun.has_rule(DailyRun.FOG) and not _is_inside, _boss != null)
 	_layout.work(CAMP_WORK if _is_in_camp and _hop_left <= 0.0 else NIGHT_WORK)
 	_camera.shift(_shake.tick(delta) * Settings.shake_part())
 	_hurt_edge.show_edge(_health.part(), _screen.world_size(), delta)
@@ -425,7 +433,9 @@ func _wanted_light() -> Color:
 
 ## Twice as fast only while you walk around: a level-up, a chest or the dawn is as slow as it should be.
 func _pace() -> float:
-	return FAST if _is_fast and _waves != null and not _is_in_camp and _is_free() else 1.0
+	if _waves == null or _is_in_camp or not _is_free():
+		return 1.0
+	return (FAST if _is_fast else 1.0) * (DailyRun.now.rule.pace if DailyRun.now != null else 1.0)
 
 
 func _set_up_fast_button() -> void:
@@ -564,6 +574,7 @@ func _set_up_pause() -> void:
 	add_child(_plant_screen)
 	add_child(_goals_screen)
 	add_child(_mail_screen)
+	add_child(_daily_screen)
 	add_child(_book_screen)
 	add_child(_characters_screen)
 	%PauseButton.pressed.connect(_pause)
@@ -624,6 +635,8 @@ func _notification(what: int) -> void:
 				_characters_screen.close()
 			elif _mail_screen.visible:
 				_mail_screen.go_back()
+			elif _daily_screen.visible:
+				_daily_screen.close()
 			elif _goals_screen.visible:
 				_goals_screen.close()
 			elif _book_screen.visible:
@@ -644,6 +657,7 @@ func _notification(what: int) -> void:
 
 func _leave() -> void:
 	_measure.stop()
+	_leave_run()
 	_go_to_camp()
 
 
@@ -660,6 +674,9 @@ func _set_up_menu() -> void:
 	add_child(_menu)
 	move_child(_menu, _pause_screen.get_index())
 	add_child(_clouds)
+	add_child(_run_intro)
+	_run_intro.covered.connect(_begin_run)
+	_daily_screen.wants_to_run.connect(_go_on_run)
 	move_child(_clouds, _menu.get_index())
 	_menu.wants_to_play.connect(_set_out)
 	_menu.wants_to_travel.connect(_fly)
@@ -691,7 +708,7 @@ func _set_up_menu() -> void:
 
 func _camp_screens() -> Dictionary[StringName, Control]:
 	return {CampBar.HEROES: _characters_screen, CampBar.PLANT: _plant_screen, CampBar.GOALS: _goals_screen,
-			CampBar.RECIPES: _book_screen, CampBar.MAIL: _mail_screen}
+			CampBar.RECIPES: _book_screen, CampBar.MAIL: _mail_screen, CampBar.DAILY: _daily_screen}
 
 
 ## From the bar at the campfire: opens it instead of what is open now. What is open already closes.
@@ -784,10 +801,10 @@ func _fly(step: int) -> void:
 
 
 func _may_fly() -> bool:
-	for screen: Control in [_settings_screen, _plant_screen, _goals_screen, _book_screen, _characters_screen, _mail_screen]:
+	for screen: Control in [_settings_screen, _plant_screen, _goals_screen, _book_screen, _characters_screen, _mail_screen, _daily_screen]:
 		if screen.visible:
 			return false
-	return _is_in_camp and _hop_left <= 0.0 and _journey == null and _sky == null
+	return _is_in_camp and _hop_left <= 0.0 and _journey == null and _sky == null and not _run_intro.visible
 
 
 ## Behind the clouds, a part per frame.
@@ -887,7 +904,7 @@ func _show_plant(delta: float) -> void:
 
 ## Play: the garlic hops off its stump and walks out of the light, into the night.
 func _set_out() -> void:
-	if not _is_in_camp or _hop_left > 0.0 or _journey != null or not Places.is_open(_place):
+	if not _is_in_camp or _hop_left > 0.0 or _journey != null or _run_intro.visible or not Places.is_open(_place):
 		return
 	_land.extra_above = 0.0
 	_steering.release()
@@ -918,6 +935,7 @@ func _build_world() -> void:
 	world.add_child(_gate)
 	var kinds := EnemyKind.load_all()
 	_horde = Horde.new(kinds, _map, LUCK_SEED)
+	_horde_kinds = kinds
 	_candle = EnemyKind.find(kinds, Dungeon.CANDLE)
 	_candle_health = kinds[_candle].health
 	_horde_view = HordeView.new(_horde, kinds, HordeMeasure.SIZES.max())
@@ -1003,7 +1021,7 @@ func _build_world() -> void:
 			_bursts.crumble(place, kind)
 			_sounds.play(&"boss_falls", 1.6)
 		elif not kinds[kind].is_boss:
-			_bursts.add_dead(place, kind)
+			_bursts.add_dead(place, kind, kinds[kind].size)
 		if _waves != null and not kinds[kind].is_boss and _level_up.build.level_of(Finds.GRAVE_CANDLE) > 0:
 			_hunt.has_died(place, _waves.health_of(kind))
 		if kinds[kind].cloves > 0:
@@ -1065,6 +1083,8 @@ func _move_horde(delta: float) -> void:
 		_look_for_doors()
 		if get_tree().paused or _crossing > 0.0:  # a show has begun
 			break
+	if _run_is_won:
+		_win_run()
 	var moved := Time.get_ticks_usec()
 	_clock.text = _waves.clock_text() if _waves != null else ""
 	if _waves != null and _waves.seconds - _purse_kept_at > KEEP_PURSE_EVERY:
@@ -1140,7 +1160,7 @@ func _touch_hero() -> void:
 	_grove_damage = 0
 	roots = maxi(roots, _cart_damage)
 	_cart_damage = 0
-	if _waves == null or _health.is_safe() or _level_up.is_busy():
+	if _waves == null or _health.is_safe() or _level_up.is_busy() or _night_end.is_on():
 		return
 	var before := _health.left
 	var damage := maxi(roots, _horde.touch_damage(_hero.place)) * _level_up.build.boost(&"harm") * _waves.damage_part()
@@ -1183,10 +1203,18 @@ func _end_night(title: String, wait: float = NightEnd.FALL_SECONDS) -> void:
 	night.gold = _level_up.build.gold
 	night.is_hard = _waves != null and _waves.is_hard
 	var counts := _waves != null and not _is_test_night
+	if DailyRun.now != null:
+		if _run_result == null:  # not won
+			_run_result = DailyRun.finish(_killed, -1.0, counts)
+		night.killed = _killed
+	_night_end.use_run(_run_result)
 	var best := Memory.best_in(_place)
 	var saved := Memory.gold
 	if counts:
-		Memory.remember_night(night, Characters.current().id, _place)
+		if DailyRun.now == null:
+			Memory.remember_night(night, Characters.current().id, _place)
+		else:
+			saved -= _run_result.gold  # that was added right away
 		Memory.add_gold(night.gold)
 		Goals.keep()
 		Daily.keep()
@@ -1234,8 +1262,12 @@ func _keep_purse() -> void:
 
 ## Tells it when that reaches a goal. In a test crowd nothing counts.
 func _count_goal(what: StringName, amount: int = 1) -> void:
-	if _waves != null and not _is_in_camp:
-		_tell_goals(Goals.count(what, amount) + Daily.count(what, amount))
+	if _waves == null or _is_in_camp:
+		return
+	var news: Array[Goals.Goal] = []
+	if DailyRun.now == null or not Goals.is_ahead(what):
+		news = Goals.count(what, amount)
+	_tell_goals(news + Daily.count(what, amount))
 
 
 func _tell_goals(news: Array[Goals.Goal]) -> void:
@@ -1274,7 +1306,7 @@ func _watch_goals() -> void:
 
 ## Whether a show may begin.
 func _is_free() -> bool:
-	return _health.left > 0 and _sunrise == null and not (_level_up.is_busy() or _chest_show.visible or _boss_show.visible or _treasure_show.visible)
+	return _health.left > 0 and _sunrise == null and not _night_end.is_on() and not (_level_up.is_busy() or _chest_show.visible or _boss_show.visible or _treasure_show.visible)
 
 
 func _look_for_boss() -> void:
@@ -1347,6 +1379,7 @@ func _send_boss() -> void:
 		_boss.most_health = _waves.send_boss_to(_boss.kind, _horde, _dungeon.fight.boss_place(_hero.place))
 	else:
 		_boss.most_health = _waves.send_boss(_boss.kind, _horde, _hero.place)
+	_boss_since = _waves.seconds
 	_boss.warned.connect(func() -> void: _sounds.play(&"rumble", randf_range(0.95, 1.05)))
 	_boss.burst.connect(func() -> void:
 		_sounds.play(&"slam" if is_last or _is_inside or _boss is GiantToad else &"break" if _boss is GiantBat else &"roots", randf_range(0.9, 1.1))
@@ -1459,6 +1492,10 @@ func _end_boss(place: Vector2) -> void:
 			_finds.drop(_dungeon.treasure, _map.nearest_walkable(place + Vector2(1.4, 0.0)))
 		_dungeon.fight.boss_is_beaten()
 		return
+	if DailyRun.now != null:
+		_run_is_won = true  # after this tick
+		_forget_boss()
+		return
 	_chests.drop(_map.nearest_walkable(place + Vector2(-1.4, 0.0)), LAST_CHEST if is_last else BOSS_CHEST)
 	if is_last:
 		_has_won = true
@@ -1536,7 +1573,7 @@ func _is_hidden_weapon(find: Finds.Find) -> bool:
 func _gather(worth: int) -> void:
 	if worth > 0:
 		_hints.has_gathered()
-	if worth > 0 and _waves != null and _health.left > 0:  # no cards in a test crowd: they would stop the measuring
+	if worth > 0 and _waves != null and _health.left > 0 and not _night_end.is_on():  # no cards in a test crowd: they would stop the measuring
 		_level_up.gather(worth)
 
 
@@ -2253,18 +2290,87 @@ func _give_weapon() -> void:
 
 func _begin_night() -> void:
 	_measure.stop()
+	if DailyRun.now != null:
+		seed(DailyRun.now.luck())  # today everyone has the same world
 	_start_over()
 	_send_waves()
+	randomize()
+
+
+## Play, on the card of today's run.
+func _go_on_run() -> void:
+	if not _may_go_on_run():
+		return
+	_sounds.play(&"choose")
+	_sounds.buzz(20)
+	_run_intro.begin(DailyRun.today())
+
+
+func _may_go_on_run() -> bool:
+	return _is_in_camp and _hop_left <= 0.0 and _journey == null and _sky == null and not _run_intro.visible
+
+
+## Behind the dark: another place, somebody else, and the night begins at once.
+func _begin_run() -> void:
+	var plan := DailyRun.today()
+	_daily_screen.close()
+	_menu.close()
+	_menu.hide()
+	_home = _place
+	DailyRun.start(plan)
+	_use_sizes()
+	_travel(plan.place)
+	_land.extra_above = 0.0
+	_steering.release()
+	_begin_night()
+	_light = _wanted_light()
+	_freeze_left = RunIntro.STAYS + RunIntro.OPENS * 0.5
+
+
+## Back to the place and the hero that you had.
+func _leave_run() -> void:
+	if DailyRun.now == null:
+		return
+	DailyRun.stop()
+	_use_sizes()
+	_travel(_home)
+
+
+func _use_sizes() -> void:
+	EnemyKind.grow(_horde_kinds, DailyRun.has_rule(DailyRun.GIANTS))
+	_horde.measure_kinds()
+	_horde_view.use_sizes(_horde_kinds)
+
+
+## The boss of the daily run fell: everyone goes with it.
+func _win_run() -> void:
+	_run_is_won = false
+	_run_result = DailyRun.finish(_killed, _waves.seconds - _boss_since, not _is_test_night)
+	for i: int in _horde.count:
+		if not _horde.stands(i):
+			_bursts.add_dead(Vector2(_horde.x[i], _horde.z[i]), _horde.kind[i], _horde_kinds[_horde.kind[i]].size)
+	for kind: int in _horde_kinds.size():
+		if not _horde_kinds[kind].stands():
+			_horde.take_away_all(kind)
+	_waves.is_quiet = true
+	_steering.release()
+	_sounds.play(&"evolve")
+	_wave_text.say("Finished!", LevelCard.GOLD)
+	_end_night(NightEnd.RUN_WON, RUN_WON_SECONDS)
 
 
 func _send_waves() -> void:
-	_waves = Waves.from_file(WAVES % _place, EnemyKind.load_all(), randi())
+	if DailyRun.now != null:
+		_waves = Waves.new(DailyRun.waves_of(_place), _horde_kinds, randi())
+		_waves.crowd_part = DailyRun.now.rule.crowd
+	else:
+		_waves = Waves.from_file(WAVES % _place, EnemyKind.load_all(), randi())
 	_waves.is_first_night = Memory.is_new
 	_wages = Wages.new()
-	_waves.is_hard = Memory.is_hard()
+	_waves.is_hard = Memory.is_hard() and DailyRun.now == null
 	_level_up.build.gold_part = Places.find(_place).gold_part * (HARD_GOLD if _waves.is_hard else 1.0)
 	_clock.add_theme_color_override("font_color", Menu.RED if _waves.is_hard else Color.WHITE)
-	if Characters.tried != &"":
+	if Characters.tried != &"" and DailyRun.now == null:
 		_is_test_night = true
 	_make_grove()
 	_waves.boss_due.connect(func(kind: int) -> void: _boss_due = kind)
@@ -2328,6 +2434,8 @@ func _start_over(in_parts: bool = false) -> void:
 	_use_carts()
 	_use_wisps()
 	_hidden = Hidden.new(_place)
+	if DailyRun.now != null:
+		_hidden.weapon = null  # what is hidden there waits for a night of your own
 	_use_treasure()
 	_lay_out()
 	_use_map()
@@ -2363,6 +2471,9 @@ func _start_over(in_parts: bool = false) -> void:
 	_killed = 0
 	_tally = Tally.new()
 	_is_test_night = false
+	_run_result = null
+	_run_is_won = false
+	_boss_since = -1.0
 	_purse_kept_at = 0.0
 	_hints = Hints.new(Memory.hints)
 	_horde.clear()
@@ -2386,6 +2497,8 @@ func _use_character() -> void:
 ## Some weapons only come as a card once you have found them, or after a goal.
 func _lock_weapons() -> void:
 	_level_up.build.locked.clear()
+	if DailyRun.now != null:  # the same for everyone
+		return
 	for kind: WeaponKind in WeaponKind.load_all():
 		if not kind.is_unlocked():
 			_level_up.build.locked.append(kind.id)
@@ -2393,12 +2506,18 @@ func _lock_weapons() -> void:
 
 ## What the garlic plant gives, for the night that begins next.
 func _use_plant() -> void:
-	var gifts := Plant.gifts()
+	var rule := DailyRun.rule()
+	var gifts := Plant.gifts() if rule == null else {}  # there everyone is as strong
 	_level_heal = Health.LEVEL_HEAL + int(gifts.get(&"level_heal", 0.0))
 	var boosts := Characters.current().boosts
 	for what: StringName in boosts:
 		gifts[what] = gifts.get(what, 0.0) + boosts[what]
 	_health = Health.new(Health.START + int(gifts.get(&"health", 0.0)))
+	if rule != null:
+		_health = Health.new(roundi(_health.most * rule.health))
+		if rule.cloves > 0.0:
+			gifts[&"cloves"] = gifts.get(&"cloves", 0.0) + rule.cloves
+		_level_up.build.weapon_slots = rule.weapons
 	_health.mending = gifts.get(&"mending", 0.0)
 	_level_up.build.lasting = gifts
 	_level_up.build.rerolls = int(gifts.get(&"reroll", 0.0))
