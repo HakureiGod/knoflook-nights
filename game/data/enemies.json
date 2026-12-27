@@ -104,6 +104,7 @@
       "moves": "dig",
       "hops": false,
       "step_seconds": 0.5,
+      "looks_left": true,
       "pictures": ["mole_a", "mole_b"]
     },
     {

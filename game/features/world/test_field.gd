@@ -1061,7 +1061,7 @@ func _move_horde(delta: float) -> void:
 	_clock.text = _waves.clock_text() if _waves != null else ""
 	if _waves != null and _waves.seconds - _purse_kept_at > KEEP_PURSE_EVERY:
 		_keep_purse()
-	_horde_view.show_horde(_tick_time / Horde.TICK)
+	_horde_view.show_horde(_tick_time / Horde.TICK, _hero.place.x)
 	_clove_view.show_cloves(_tick_time / Horde.TICK)
 	_coin_view.show_cloves(_tick_time / Horde.TICK)
 	_bomb_ring.show_bomb(_bomb, _tick_time / Horde.TICK)

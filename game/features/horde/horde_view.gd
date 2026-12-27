@@ -39,6 +39,7 @@ var _first_picture := PackedInt32Array()  # per kind: its first picture in _pict
 var _picture_count := PackedInt32Array()
 var _others := PackedInt32Array()  # per kind: how many pictures come after those, for when it swims or leaps
 var _pictures: Array[Color] = []
+var _mirrored := PackedInt32Array()  # per kind: how much further its pictures that look right are, or 0
 
 
 func _init(horde: Horde, kinds: Array[EnemyKind], room: int) -> void:
@@ -46,6 +47,8 @@ func _init(horde: Horde, kinds: Array[EnemyKind], room: int) -> void:
 	for kind: EnemyKind in kinds:
 		for picture: StringName in kind.pictures + kind.other_pictures:
 			textures[picture] = load(ART + picture + ".png")
+			if kind.looks_left:
+				textures[_right(picture)] = _mirror(textures[picture])
 		if kind.ready_picture != &"":
 			textures[kind.ready_picture] = load(ART + kind.ready_picture + ".png")
 		if kind.dazed_picture != &"":
@@ -77,7 +80,11 @@ func _init(horde: Horde, kinds: Array[EnemyKind], room: int) -> void:
 		_first_picture.append(_pictures.size())
 		_picture_count.append(kind.pictures.size())
 		_others.append(kind.other_pictures.size())
-		for picture: StringName in kind.pictures + kind.other_pictures:
+		var all := kind.pictures + kind.other_pictures
+		_mirrored.append(all.size() if kind.looks_left else 0)
+		if kind.looks_left:
+			all.append_array(all.map(_right))
+		for picture: StringName in all:
 			var place := _sheet.shader_place(picture)
 			if kind.flies() or kind.is_boss or (kind.stands() and not kind.shakes):  # a sleeping tree stays as dark as the others
 				place.r += SpriteSheet.FLASH * float(kind.has_fog)
@@ -88,6 +95,16 @@ func _init(horde: Horde, kinds: Array[EnemyKind], room: int) -> void:
 		_numbers[i * FLOATS] = 1.0
 		_numbers[i * FLOATS + 5] = 1.0
 		_numbers[i * FLOATS + 10] = 1.0
+
+
+static func _right(picture: StringName) -> StringName:
+	return StringName(picture + "_right")
+
+
+static func _mirror(picture: Texture2D) -> Texture2D:
+	var image := picture.get_image()
+	image.flip_x()
+	return ImageTexture.create_from_image(image)
 
 
 ## The fog of the Nightmare: 0 is purple, 1 is red.
@@ -101,8 +118,8 @@ static func stomp_height(phase: float, drop: int) -> int:
 	return mini(drop, int(fmod(phase * 2.0, 1.0) * 2.0 * drop))
 
 
-## between: how far we are from the last tick (0) to the next (1).
-func show_horde(between: float) -> void:
+## between: how far we are from the last tick (0) to the next (1). hero_x: where they look.
+func show_horde(between: float, hero_x: float = -INF) -> void:
 	var x := _horde.x
 	var z := _horde.z
 	var old_x := _horde.old_x
@@ -137,6 +154,8 @@ func show_horde(between: float) -> void:
 		if _others[kind] > 0 and (moods[i] == Flight.SWIM or moods[i] == Flight.DIVE):
 			picture = _picture_count[kind] + int(phase * _others[kind]) % _others[kind]
 			height = SWIM_HEIGHT if moods[i] == Flight.SWIM else Leaps.height(phase)
+		if _mirrored[kind] > 0 and hero_x > x[i]:
+			picture += _mirrored[kind]
 		var place := _pictures[_first_picture[kind] + picture]
 		if moods[i] == Flight.DAZED:
 			place = _dazed[kind]

@@ -23,6 +23,7 @@ var is_boss: bool = false  ## nobody can push it aside, it wades through water, 
 var has_fog: bool = false  ## fog flows round its face
 var shakes: bool = false  ## a big one: it shakes when it is hit, instead of turning white
 var pictures: Array[StringName] = []
+var looks_left: bool = false  ## in its pictures; it is mirrored when the hero is on its right
 var stomp: int = 0  ## heavy steps: how many pixels it drops as a foot lands, twice in every round of pictures
 var hurt_picture: StringName = &""  ## its face now and then when it is hit, instead of turning white, and when it falls
 var ready_seconds: float = 0.5  ## how long a diving one shows itself before it dives
@@ -77,6 +78,7 @@ static func load_all() -> Array[EnemyKind]:
 		kind.shakes = entry.get("shakes", false)
 		kind.has_fog = entry.get("has_fog", false)
 		kind.floats = entry.get("floats", false)
+		kind.looks_left = entry.get("looks_left", false)
 		kind.step_seconds = entry.step_seconds
 		for picture: String in entry.pictures:
 			kind.pictures.append(StringName(picture))

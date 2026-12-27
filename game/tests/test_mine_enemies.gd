@@ -57,6 +57,18 @@ func test_a_mole_digs_shakes_and_comes_up() -> void:
 	check(Vector2(horde.x[0], horde.z[0]).distance_to(HERO) < 2.0, "right by the hero")
 
 
+func test_a_mole_looks_at_the_hero() -> void:
+	var horde := _horde()
+	var i := _put(horde, &"mole", HERO, 10)
+	var view := HordeView.new(horde, _kinds, 10)
+	view.show_horde(1.0, HERO.x - 3.0)
+	var at := i * HordeView.FLOATS + 12
+	var left := view._numbers.slice(at, at + 4)
+	view.show_horde(1.0, HERO.x + 3.0)
+	check(left != view._numbers.slice(at, at + 4), "it has a picture for either side")
+	view.free()
+
+
 func test_moles_dig_through_rock_and_come_up_on_the_floor() -> void:
 	var map := _mine(2)
 	var horde := _horde(map)
