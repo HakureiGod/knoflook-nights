@@ -9,10 +9,10 @@ signal closed
 
 const GUARD_SECONDS := 0.3
 const SIDE := 36.0
-const COLUMNS := 3
-const TILE := Vector2(206.0, 204.0)
+const COLUMNS := 4
+const TILE := Vector2(151.0, 164.0)
 const GAP := 14.0
-const FIGURE := Vector2(132.0, 148.0)
+const FIGURE := Vector2(114.0, 128.0)
 const TOP := 176.0
 const DONE_HEIGHT := 96.0
 const GREY := Color("95a0bd")

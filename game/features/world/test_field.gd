@@ -28,11 +28,9 @@ const WADES := 0.65  # times the speed of the hero, in shallow water
 const CAMP_DARK := 85.0  # as dark as this many seconds into a night, so the fire glows
 const CAMERA_AT_CAMP := Vector3(0.85, 0.0, 0.3)  # from the hero: the fire is in the picture too
 const SKY_CATCHES_UP := 1.6  # per second: how fast the light follows the hour
-const PEOPLE_TAP := Rect2(-3.0, -2.5, 8.2, 4.7)  # metres from the hero's seat: everybody but the plant and the board
 const FAST := 2.0  # times as fast, with the button next to pause
 const FAST_ICON := preload("res://assets/art/ui/fast.png")
 const BY_FIRE := 3.5  # metres
-const PLANT_TAP := Vector2(170.0, 150.0)  # at least so large is the place to tap on the plant
 const SECOND_LIFE := 0.5  # of the most health
 const SECOND_REACH := 9.0  # metres
 const SECOND_PUSH := 4.0
@@ -152,6 +150,7 @@ var _shake := Shake.new()
 var _hurt_edge := HurtEdge.new()
 var _freeze_left: float = 0.0
 var _menu := Menu.new()
+var _bar := CampBar.new()
 var _sky: NightSky = null
 var _camp := Camp.new()
 var _plant_view := PlantView.new()
@@ -573,6 +572,7 @@ func _set_up_pause() -> void:
 	_pause_screen.wants_settings.connect(_settings_screen.begin)
 	_pause_screen.wants_recipes.connect(func() -> void:
 		_sounds.play(&"choose")
+		_book_screen.offset_bottom = 0.0  # no bar here
 		_book_screen.begin())
 	_book_screen.closed.connect(func() -> void:
 		if not _is_in_camp:
@@ -644,6 +644,15 @@ func _leave() -> void:
 
 
 func _set_up_menu() -> void:
+	_menu.bar = _bar
+	add_child(_bar)  # over the screens it opens
+	move_child(_settings_screen, -1)
+	_bar.picked.connect(_look_at)
+	_menu.visibility_changed.connect(func() -> void: _bar.visible = _menu.visible)
+	for screen: Control in _camp_screens().values():
+		screen.connect(&"closed", func() -> void:
+			_bar.visible = _menu.visible
+			_bar.show_open(&""))
 	add_child(_menu)
 	move_child(_menu, _pause_screen.get_index())
 	add_child(_clouds)
@@ -651,24 +660,14 @@ func _set_up_menu() -> void:
 	_menu.wants_to_play.connect(_set_out)
 	_menu.wants_to_travel.connect(_fly)
 	_menu.wants_settings.connect(_settings_screen.begin)
-	_menu.wants_plant.connect(func() -> void:
-		_sounds.play(&"choose")
-		_plant_screen.begin())
-	_menu.wants_characters.connect(func() -> void:
-		_sounds.play(&"choose")
-		_characters_screen.begin())
 	_characters_screen.changed.connect(_menu.show_gold)
 	_characters_screen.chosen.connect(func() -> void:
 		_visitor_view.puff(_hero.place)
 		_sounds.play(&"poof")
 		_use_character())
-	_menu.wants_goals.connect(func() -> void:
-		_sounds.play(&"choose")
-		_goals_screen.begin())
-	_menu.wants_recipes.connect(func() -> void:
-		_sounds.play(&"choose")
-		_book_screen.begin())
+	_menu.wants_goals.connect(_look_at.bind(CampBar.GOALS))
 	_plant_screen.changed.connect(_use_plant)
+	_plant_screen.changed.connect(_menu.show_gold)
 	_plant_screen.closed.connect(_menu.show_gold)
 	_menu.tests_switched.connect(func() -> void:
 		Memory.start_afresh()  # so the hints and the first night can be seen again
@@ -679,6 +678,27 @@ func _set_up_menu() -> void:
 		_menu.show_place(_place)
 		_clouds.part = 0.0 if Places.is_open(_place) else Clouds.LOCKED
 		_sounds.play(&"power" if Settings.tests else &"poof"))
+
+
+func _camp_screens() -> Dictionary[StringName, Control]:
+	return {CampBar.HEROES: _characters_screen, CampBar.PLANT: _plant_screen, CampBar.GOALS: _goals_screen,
+			CampBar.RECIPES: _book_screen}
+
+
+## From the bar at the campfire: opens it instead of what is open now. What is open already closes.
+func _look_at(what: StringName) -> void:
+	var before := _bar.open
+	var screens := _camp_screens()
+	_sounds.play(&"choose")
+	if before != &"":
+		screens[before].call(&"close")
+	if before == what:
+		return
+	var has_room := _menu.size.y >= CampBar.ROOM
+	_bar.visible = has_room
+	screens[what].offset_bottom = -CampBar.HEIGHT if has_room else 0.0
+	screens[what].call(&"begin")
+	_bar.show_open(what)
 
 
 ## The version, the numbers and the test buttons.
@@ -842,43 +862,17 @@ func _show_plant(delta: float) -> void:
 	if not _camp.is_lit:  # nobody has made a fire here yet
 		for view: Node3D in [_plant_view, _board_view, _book_view, _crowd_view]:
 			view.hide()
-		for area: Callable in [_menu.place_plant, _menu.place_people, _menu.place_board, _menu.place_book]:
-			area.call(Rect2(-100.0, -100.0, 1.0, 1.0))
 		return
 	_plant_view.visible = _camp.visible
 	_board_view.visible = _camp.visible
 	_book_view.visible = _camp.visible
 	_crowd_view.visible = _camp.visible
-	_crowd_view.shows_balloons = _is_in_camp and _hop_left <= 0.0
-	_board_view.shows_balloon = _is_in_camp and _hop_left <= 0.0
-	_book_view.shows_balloon = _is_in_camp and _hop_left <= 0.0
-	_plant_view.shows_balloon = _is_in_camp and _hop_left <= 0.0
 	if not _plant_view.visible:
 		return
-	_plant_view.show_plant(delta)
-	_board_view.show_board(delta)
-	_book_view.show_book(delta)
+	_plant_view.show_plant()
+	_board_view.show_board()
+	_book_view.show_book()
 	_crowd_view.show_crowd(delta)
-	if _is_in_camp:
-		var pixel := _screen.size.x / _screen.world_size().x
-		_menu.place_plant(_place_to_tap(_plant_view.foot_at(), _plant_view.tall(), pixel))
-		_menu.place_people(_people_to_tap(pixel))
-		_menu.place_board(_place_to_tap(_board_view.foot_at(), _board_view.tall(), pixel))
-		_menu.place_book(_place_to_tap(_book_view.foot_at(), _book_view.tall(), pixel))
-
-
-func _people_to_tap(pixel: float) -> Rect2:
-	var seat := Vector3(_camp.start.x, 0.0, _camp.start.y)
-	var from := _camera.unproject_position(seat + Vector3(PEOPLE_TAP.position.x, 0.0, PEOPLE_TAP.position.y))
-	var to := _camera.unproject_position(seat + Vector3(PEOPLE_TAP.end.x, 0.0, PEOPLE_TAP.end.y))
-	return Rect2(_screen.position + from * pixel, (to - from) * pixel)
-
-
-## On the screen, around something in the world.
-func _place_to_tap(thing: Vector3, metres: float, pixel: float) -> Rect2:
-	var foot := _screen.position + _camera.unproject_position(thing) * pixel
-	var tall := maxf(PLANT_TAP.y, (metres * FieldCamera.PIXELS_PER_METRE + 24.0) * pixel)
-	return Rect2(foot - Vector2(PLANT_TAP.x / 2.0, tall), Vector2(PLANT_TAP.x, tall + 30.0))
 
 
 ## Play: the garlic hops off its stump and walks out of the light, into the night.

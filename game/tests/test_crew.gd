@@ -94,9 +94,9 @@ func test_changing_places_at_the_fire() -> void:
 	var field: TestField = load("res://features/menus/game.tscn").instantiate()
 	tree.root.add_child(field)
 	await tree.process_frame
-	field._menu.wants_characters.emit()
+	field._bar.picked.emit(CampBar.HEROES)
 	var screen := field._characters_screen
-	check(screen.visible, "tapping the garlic opens the list")
+	check(screen.visible, "the bar opens the list")
 	screen._shown = Characters.find(&"cook")
 	screen._buy()
 	screen._choose()

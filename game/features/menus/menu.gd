@@ -1,14 +1,11 @@
 class_name Menu
 extends Control
 ## The menu, over the garlic at its fire: the name of the game, Play and Settings. When you play, it slides
-## away and the night begins right there. Tapping the version five times shows or hides the test buttons.
+## away and the night begins right there. The rest is in the bar below it. Tapping the version five times shows or hides the test buttons.
 
 signal wants_to_play
 signal wants_settings
-signal wants_plant
 signal wants_goals
-signal wants_recipes
-signal wants_characters
 signal tests_switched
 signal night_switched
 signal wants_to_travel(step: int)  ## 1: to the next place, -1: to the one before
@@ -18,9 +15,11 @@ const GOAL_HEIGHT := 124.0  # room for two lines and the bar
 const SWIPE := 70.0  # how far a finger goes, at least
 const ARROW := Vector2(92.0, 150.0)
 const TAPS := 5
-const HARD_ON := "Hard night: on\npays 50% more"
-const HARD_OFF := "Hard night: off\npays 50% more"
-const HARD_NEW := "New: hard night\npays 50% more"
+const HARD_ON := "Hard: on"
+const HARD_OFF := "Hard: off"
+const HARD_WIDE := 164.0
+const GEAR := 92.0
+const ABOVE_BAR := 14.0
 const RED := Color("ff5a4d")
 const TAP_SECONDS := 0.6  # at most, between two taps
 const SLIDE_SECONDS := 0.35
@@ -29,13 +28,14 @@ const FADE_SECONDS := 0.7
 const DARK_SECONDS := 0.12  # before that, everything the night needs is drawn once
 const DARK := Color(0.169, 0.122, 0.302)  # like the splash of the app
 
-var _plant := Button.new()  # nothing to see: it lies over the plant in the world
-var _board := Button.new()  # the same, for the notice board
-var _book := Button.new()  # and the recipe book
-var _people := Button.new()  # and for the garlic, and who else is at the fire
+var bar: CampBar  ## slides away together with the menu
+
 var _next_goal := Button.new()
-var _hard: Button  # only there after the first dawn
+var _hard := Button.new()  # only there after the first dawn
+var _hard_news := NewsDot.new(Vector2(-4.0, 4.0))
+var _gear := Button.new()
 var _purse := Purse.new(44)
+var _petals := Purse.new(36, Purse.PETAL)
 var _title := VBoxContainer.new()
 var _buttons := VBoxContainer.new()
 var _curtain := ColorRect.new()
@@ -60,16 +60,6 @@ func _init() -> void:
 	_curtain.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_curtain)
-	for place: Button in [_people, _plant, _board, _book]:
-		place.flat = true
-		place.focus_mode = Control.FOCUS_NONE
-		for state: String in ["normal", "hover", "pressed"]:
-			place.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-		add_child(place)
-	_plant.pressed.connect(wants_plant.emit)
-	_people.pressed.connect(wants_characters.emit)
-	_board.pressed.connect(wants_goals.emit)
-	_book.pressed.connect(wants_recipes.emit)
 	_title.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	_title.add_theme_constant_override("separation", -24)
 	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -100,7 +90,17 @@ func _init() -> void:
 		_next_goal.add_theme_stylebox_override(state, LevelCard.make_box(Color(0.11, 0.09, 0.07, 0.88), Color("6b5238")))
 	_next_goal.pressed.connect(wants_goals.emit)
 	_buttons.add_child(_next_goal)
-	var play := _add_button("Play", 72, 420.0)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 16)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_buttons.add_child(row)
+	var play := Button.new()
+	play.text = "Play"
+	play.focus_mode = Control.FOCUS_NONE
+	play.custom_minimum_size = Vector2(420.0, 120.0)
+	play.add_theme_font_size_override("font_size", 72)
+	row.add_child(play)
 	_play = play
 	_lock.add_theme_stylebox_override("panel", LevelCard.make_box(Color(0.08, 0.07, 0.12, 0.92), Color("6d6488")))
 	_lock.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -114,13 +114,30 @@ func _init() -> void:
 	play.add_theme_stylebox_override("normal", LevelCard.make_box(Color(0.3, 0.24, 0.1), LevelCard.GOLD))
 	play.add_theme_stylebox_override("hover", LevelCard.make_box(Color(0.3, 0.24, 0.1), LevelCard.GOLD))
 	play.pressed.connect(wants_to_play.emit)
-	_hard = _add_button("", 34, 420.0)
-	_hard.custom_minimum_size.y = 116.0
+	_hard.focus_mode = Control.FOCUS_NONE
+	_hard.custom_minimum_size.x = HARD_WIDE
+	_hard.add_theme_font_size_override("font_size", 24)
+	_hard.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	_hard.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hard.icon = load(ShopScreen.ART + "enemies/nightmare.png")
+	_hard.expand_icon = true
+	_hard.add_child(_hard_news)
+	row.add_child(_hard)
 	_hard.pressed.connect(func() -> void:
 		Memory.switch_hard()
 		show_hard()
 		night_switched.emit())
-	_add_button("Settings", 42, 420.0).pressed.connect(wants_settings.emit)
+	_gear.focus_mode = Control.FOCUS_NONE
+	_gear.size = Vector2.ONE * GEAR
+	for state: String in ["normal", "hover"]:
+		_gear.add_theme_stylebox_override(state, LevelCard.make_box(Color(0.13, 0.12, 0.17), Color.WHITE))
+	var gear := ShopScreen.make_picture("ui/gear", Vector2.ONE * 64.0)
+	gear.position = Vector2.ONE * (GEAR - 64.0) / 2.0
+	gear.size = Vector2.ONE * 64.0
+	_gear.add_child(gear)
+	_gear.position.x = MARGIN
+	_gear.pressed.connect(wants_settings.emit)
+	add_child(_gear)
 	_version.flat = true
 	_version.focus_mode = Control.FOCUS_NONE
 	_version.add_theme_font_size_override("font_size", 28)
@@ -128,14 +145,16 @@ func _init() -> void:
 		_version.add_theme_color_override(state, Color("95a0bd"))
 	for state: String in ["normal", "hover", "pressed"]:
 		_version.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-	_version.custom_minimum_size.y = 80.0
+	_version.custom_minimum_size.y = 64.0
 	_version.pressed.connect(_count_tap)
 	_buttons.add_child(_version)
-	_purse.anchor_left = 1.0
-	_purse.anchor_right = 1.0
-	_purse.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_purse.offset_right = -MARGIN
-	add_child(_purse)
+	_petals.tint(GoalsScreen.PINK)
+	for purse: Purse in [_purse, _petals]:
+		purse.anchor_left = 1.0
+		purse.anchor_right = 1.0
+		purse.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		purse.offset_right = -MARGIN
+		add_child(purse)
 	hide()
 
 
@@ -152,6 +171,9 @@ func open(waits_for_sky: bool = false) -> void:
 	var slide := _new_slide()
 	slide.tween_interval(DARK_SECONDS)
 	slide.tween_property(_curtain, "color:a", 0.0, FADE_SECONDS)
+	if bar != null:
+		bar.modulate.a = 0.0  # it lies over the curtain
+		slide.parallel().tween_property(bar, "modulate:a", 1.0, FADE_SECONDS)
 
 
 ## Out of sight while you travel.
@@ -198,6 +220,8 @@ func _input(event: InputEvent) -> void:
 	for button: Button in _all_buttons():
 		button.disabled = true  # it forgets the finger
 		button.disabled = false
+	if bar != null:
+		bar.forget_finger()
 	wants_to_travel.emit(-1 if way.x > 0.0 else 1)
 
 
@@ -217,13 +241,18 @@ func close() -> void:
 func show_gold() -> void:
 	_purse.visible = Memory.gold > 0  # a new player has nothing to look at yet
 	_purse.show_gold(Memory.gold)
+	_petals.visible = Memory.petals > 0
+	_petals.show_gold(Memory.petals)
+	if bar != null:
+		bar.refresh()
 
 
 ## Red while the next night is a hard one.
 func show_hard() -> void:
 	_hard.visible = Memory.can_be_hard()
 	var is_on := Memory.is_hard()
-	_hard.text = HARD_ON if is_on else HARD_NEW if Memory.hard == Memory.HARD_NEW else HARD_OFF
+	_hard.text = HARD_ON if is_on else HARD_OFF
+	_hard_news.visible = Memory.hard == Memory.HARD_NEW
 	var box := LevelCard.make_box(Color(0.36, 0.08, 0.1), RED) if is_on else LevelCard.make_box(Color(0.13, 0.12, 0.17), Color.WHITE)
 	for state: String in ["normal", "hover", "pressed"]:
 		_hard.add_theme_stylebox_override(state, box)
@@ -249,27 +278,6 @@ func show_goal() -> void:
 	_next_goal.add_child(line)
 
 
-## Where the plant, the people, the notice board and the recipe book are on the screen.
-func place_plant(area: Rect2) -> void:
-	_plant.position = area.position
-	_plant.size = area.size
-
-
-func place_people(area: Rect2) -> void:
-	_people.position = area.position
-	_people.size = area.size
-
-
-func place_board(area: Rect2) -> void:
-	_board.position = area.position
-	_board.size = area.size
-
-
-func place_book(area: Rect2) -> void:
-	_book.position = area.position
-	_book.size = area.size
-
-
 func show_version() -> void:
 	_version.text = GameVersion.text() + (" · tests on" if Settings.tests else "")
 
@@ -282,8 +290,12 @@ func _place(away: float) -> void:
 		arrow.position = Vector2(lerpf(8.0, -ARROW.x, away) if step < 0 else size.x - lerpf(ARROW.x + 8.0, 0.0, away),
 			size.y * 0.385)
 	_purse.position.y = lerpf(MARGIN, -200.0, away)
+	_petals.position.y = _purse.position.y + 58.0
+	_gear.position.y = lerpf(MARGIN, -200.0, away)
+	if bar != null:
+		bar.place(away)
 	_title.position.y = lerpf(size.y * 0.13, -360.0, away)
-	_buttons.offset_bottom = lerpf(-size.y * 0.05, _buttons.size.y + 40.0, away)
+	_buttons.offset_bottom = lerpf(-CampBar.HEIGHT - ABOVE_BAR, _buttons.size.y + 40.0, away)
 	_buttons.offset_top = _buttons.offset_bottom
 
 
@@ -303,11 +315,13 @@ func _count_tap() -> void:
 func _let_tap(may: bool) -> void:
 	for button: Button in _all_buttons():
 		button.mouse_filter = Control.MOUSE_FILTER_STOP if may else Control.MOUSE_FILTER_IGNORE
+	if bar != null:
+		bar.may_tap = may
 
 
 func _all_buttons() -> Array:
 	var buttons: Array = _buttons.get_children().filter(func(one: Node) -> bool: return one is Button)
-	buttons.append_array([_people, _plant, _board, _book])
+	buttons.append_array([_play, _hard, _gear])
 	buttons.append_array(_arrows.values())
 	return buttons
 
@@ -327,14 +341,3 @@ func _add_title(text: String, font_size: int, colour: Color) -> Label:
 	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.add_child(line)
 	return line
-
-
-func _add_button(text: String, font_size: int, wide: float) -> Button:
-	var button := Button.new()
-	button.text = text
-	button.focus_mode = Control.FOCUS_NONE
-	button.custom_minimum_size.x = wide
-	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	button.add_theme_font_size_override("font_size", font_size)
-	_buttons.add_child(button)
-	return button

@@ -63,7 +63,7 @@ func test_the_menu_shows_the_switch_only_then() -> void:
 	check(not menu._hard.visible, "a new player doesn't see it")
 	Memory.counted[&"dawn"] = 1
 	menu.show_hard()
-	check(menu._hard.visible and menu._hard.text == Menu.HARD_NEW, "it's new")
+	check(menu._hard.visible and menu._hard_news.visible, "it's new")
 	menu._hard.pressed.emit()
 	check_equal(menu._hard.text, Menu.HARD_ON, "on")
 	menu._hard.pressed.emit()

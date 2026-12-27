@@ -134,7 +134,7 @@ func test_an_evolution_in_a_night() -> void:
 	field._end_night(NightEnd.STOPPED, 0.0)
 	check_equal(field._night_end._saved_before, 0, "the gold counts from before the recipe")
 	field._go_to_camp()
-	field._menu.wants_recipes.emit()
+	field._bar.picked.emit(CampBar.RECIPES)
 	check(field._book_screen.visible, "at the campfire")
 	field.free()
 	tree.paused = false

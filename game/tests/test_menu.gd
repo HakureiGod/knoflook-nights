@@ -71,7 +71,7 @@ func test_the_sky_comes_down_once_and_a_tap_makes_it_hurry() -> void:
 	var sky := game._sky
 	check(sky != null and sky.part() == 0.0, "it begins with the sky")
 	check(game._camera.rotation.x > 0.0, "the camera really looks up")
-	var play: Button = game._menu._buttons.get_child(0)
+	var play := game._menu._play
 	check_equal(play.mouse_filter, Control.MOUSE_FILTER_IGNORE, "nothing to press yet")
 	var tap := InputEventMouseButton.new()
 	tap.pressed = true
