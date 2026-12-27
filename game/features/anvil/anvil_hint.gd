@@ -15,12 +15,13 @@ func _init() -> void:
 
 
 func show_for(build: Build, is_there: bool, is_near: bool) -> void:
-	var fusion: WeaponKind = build.fusions()[0]
-	var is_ready := not build.ready_to_fuse().is_empty()
+	var ready := build.ready_to_fuse()
+	var is_ready := not ready.is_empty()
+	var fusion := ready[0] if is_ready else _closest(build)
 	var is_done := build.level_of(fusion.id) > 0
 	var wanted := ""
 	if is_there and not is_done and (is_ready or is_near):
-		wanted = "ready" if is_ready else "%d %d" % [build.level_of(fusion.fuses[0]), build.level_of(fusion.fuses[1])]
+		wanted = fusion.id + " ready" if is_ready else fusion.id + " %d %d" % [build.level_of(fusion.fuses[0]), build.level_of(fusion.fuses[1])]
 	if wanted == _shown:
 		return
 	_shown = wanted
@@ -51,6 +52,20 @@ func show_for(build: Build, is_there: bool, is_near: bool) -> void:
 	anvil.texture = load(ANVIL)
 	anvil.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	add_child(anvil)
+
+
+## The fusion whose two weapons are the furthest already.
+static func _closest(build: Build) -> WeaponKind:
+	var best: WeaponKind = null
+	var most := -1
+	for one: WeaponKind in build.fusions():
+		var levels := 0
+		for part: StringName in one.fuses:
+			levels += mini(build.level_of(part), WeaponKind.EVOLVES_AT)
+		if levels > most:
+			most = levels
+			best = one
+	return best
 
 
 func _add_word(text: String, colour: Color) -> void:

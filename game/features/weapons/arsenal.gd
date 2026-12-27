@@ -6,18 +6,20 @@ extends Node3D
 static var attacks: Dictionary = {
 	&"cloud": GarlicCloud, &"thrown": ThrownWeapon, &"swung": SwungWeapon, &"cast": CastWeapon,
 	&"circling": CirclingWeapon, &"burning": BurningWeapon, &"leaping": LeapingWeapon, &"sizzling": SizzlingCloud,
-	&"exploding": ExplodingWeapon, &"diving": DivingWeapon, &"light": LightWeapon}
+	&"exploding": ExplodingWeapon, &"diving": DivingWeapon, &"light": LightWeapon, &"bottle": BottleWeapon}
 
 signal struck(sound: StringName)
 signal healed(health: int)
 
 var _weapons: Dictionary = {}  # id to Weapon
 var _burning := BurningView.new()
+var _poisoned := PoisonView.new()
 var _horde: Horde
 
 
 func _init() -> void:
 	add_child(_burning)
+	add_child(_poisoned)
 
 
 ## Takes up new weapons, puts away old ones, and gives them all their newest numbers.
@@ -38,7 +40,9 @@ func use(kinds: Array[WeaponKind]) -> void:
 
 
 func tick(horde: Horde, hero: Vector2) -> void:
-	_horde = horde
+	if _horde != horde:
+		_horde = horde
+		_poisoned.watch(horde)
 	for weapon: Weapon in _weapons.values():
 		weapon.tick(horde, hero)
 
@@ -47,3 +51,4 @@ func show_weapons(foot: Vector3, between: float) -> void:
 	for weapon: Weapon in _weapons.values():
 		weapon.show_weapon(foot, between)
 	_burning.show_burning(_horde, between)
+	_poisoned.show_poison(_horde, between)

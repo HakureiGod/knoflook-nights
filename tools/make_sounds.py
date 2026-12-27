@@ -331,5 +331,13 @@ def main():
         tone(buzz, 0.45, 0.65, note(steps + 1.5), 0.5, to_pitch=note(steps - 1), attack=0.1, shape="retro")
     save("buzz", buzz, 0.2)
 
+    glass = silence(0.5)  # a bottle breaks, and something bubbles out
+    hiss(glass, 0, 0.09, 1.6, 0.05, 0.4)
+    for number, steps in enumerate((31, 36, 28, 39)):
+        tone(glass, number * 0.022, 0.14, note(steps), 0.7, attack=0.001, shape="bell")
+    for number, steps in enumerate((-5, 2, -2)):
+        tone(glass, 0.12 + number * 0.08, 0.1, note(steps), 0.6, to_pitch=note(steps + 8), attack=0.004)
+    save("glass", glass, 0.3)
+
 
 main()

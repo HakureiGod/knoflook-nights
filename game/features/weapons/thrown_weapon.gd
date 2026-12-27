@@ -73,10 +73,9 @@ func show_weapon(_foot: Vector3, between: float) -> void:
 
 ## number: which one of this round; each goes to another enemy, if there are enough.
 func _throw(horde: Horde, hero: Vector2, number: int) -> void:
-	var found := nearest(horde, hero, number + 1)
-	if found.is_empty() or _flying.size() >= MOST:
+	var target := _pick(horde, hero, number) if _flying.size() < MOST else -1
+	if target < 0:
 		return
-	var target := found[found.size() - 1]
 	var blocker := Strikes.blocker(horde, hero, Vector2(horde.x[target], horde.z[target]))
 	if blocker >= 0:
 		target = blocker
@@ -87,6 +86,12 @@ func _throw(horde: Horde, hero: Vector2, number: int) -> void:
 	var ahead := (step * Horde.TICKS_PER_SECOND * flight).limit_length(minf(1.0, place.distance_to(hero)))
 	_flying.append({"from": hero, "to": place + ahead * 0.5, "age": 0.0, "flight": flight, "has_landed": false,
 		"is_blocked": blocker >= 0, "more": kind.flies_on})
+
+
+## Whom to throw at, or -1.
+func _pick(horde: Horde, hero: Vector2, number: int) -> int:
+	var found := nearest(horde, hero, number + 1)
+	return -1 if found.is_empty() else found[found.size() - 1]
 
 
 func _fly(horde: Horde, hero: Vector2) -> void:

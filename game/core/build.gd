@@ -110,7 +110,9 @@ func weapon(id: StringName) -> WeaponKind:
 	for one: WeaponKind in _weapons:
 		if one.id == id:
 			var found := one.at_level(level_of(id), boost(&"damage"), boost(&"reach"), boost(&"pace"))
-			found.burn_seconds *= 1.0 + lasting.get(&"burning", 0.0)
+			found.burn_seconds *= (1.0 + lasting.get(&"burning", 0.0)) * boost(&"staying")
+			found.stay_seconds *= boost(&"staying")
+			found.poison_seconds *= boost(&"staying")
 			if found.attack == &"light":
 				found.turn_seconds /= 1.0 + lasting.get(&"beam_turn", 0.0)
 				found.reach *= 1.0 + lasting.get(&"beam_reach", 0.0)

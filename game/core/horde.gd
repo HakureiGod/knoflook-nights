@@ -9,6 +9,9 @@ extends RefCounted
 signal hurt(place: Vector2, damage: int)
 signal hit_by(weapon: StringName, damage: int)  ## the health it really took, from enemies only
 signal died(place: Vector2, kind: int)
+## A cloud of poison bursts here, or poison goes from one enemy to another.
+signal poison_burst(place: Vector2, radius: float, is_small: bool)
+signal poison_jumped(from: Vector2, to: Vector2)
 
 const TICKS_PER_SECOND := 30.0
 const TICK := 1.0 / TICKS_PER_SECOND
@@ -20,7 +23,7 @@ const GROUND_PART := 0.35  # the part of a hop spent on the ground
 
 const PARKED: Array[StringName] = [&"count", &"standing", &"x", &"z", &"old_x", &"old_z", &"kind", &"phase", &"health",
 	&"flash", &"aim_x", &"aim_z", &"mood", &"timer", &"bored_again", &"burnt_again", &"bitten_again", &"swooped_again", &"run_over_again", &"_lit_again", &"_hurt_again", &"_slow_until", &"_slow_part",
-	&"_burns_until", &"_burns_next", &"_burns_for", &"_burns_by",
+	&"_burns_until", &"_burns_next", &"_burns_for", &"_burns_by", &"_ill_until", &"_ill_next", &"_ill_for", &"_ill_by", &"_ill_left",
 	&"_push_x", &"_push_z", &"rising"]
 
 const HERO_RADIUS := 0.45
@@ -38,6 +41,7 @@ const RUNS_WITHIN := 7.0
 const RUN_OVER_AGAIN := 20  # ticks
 const FLASH_SECONDS := 0.1
 const BURN_AGAIN := 15  # ticks
+const MOST_JUMPS := 6  # of poison in one tick; the rest wait
 const BLOCKED_PUSH := 0.012  # metres per tick
 ## The field round the hero in squares, to find neighbours fast.
 const GRID := 48
@@ -97,6 +101,14 @@ var _burns_for := PackedInt32Array()  # the damage each time
 var _last_burning: int = 0  # the tick from which nobody burns
 var _burns_by := PackedInt32Array()  # whose fire it is: a number in _burners
 var _burners: Array[StringName] = []
+var _ill_until := PackedInt32Array()  # the tick until which it is poisoned
+var _ill_next := PackedInt32Array()  # the tick of the next hurt
+var _ill_for := PackedInt32Array()  # the damage each time
+var _ill_by := PackedInt32Array()  # whose poison it is: a number in _poisoners
+var _ill_left := PackedInt32Array()  # how many times its poison can still jump on
+var _last_ill: int = 0  # the tick from which nobody is poisoned
+var _poisoners: Array[WeaponKind] = []
+var _jumping: Array[Dictionary] = []  # poison of somebody who died: place, by, left
 var _slow_until := PackedInt32Array()  # the tick until which it walks slower
 var _slow_part := PackedFloat32Array()  # times its speed
 var _lit_again := PackedInt32Array()
@@ -168,6 +180,7 @@ func _forget_the_rest() -> void:
 	webs.clear()
 	spores.clear()
 	_born.clear()
+	_jumping.clear()
 
 
 ## The hero is outside again. Whoever came inside is gone.
@@ -195,7 +208,7 @@ func _make_room(room: int) -> void:
 	for list: PackedFloat32Array in [x, z, old_x, old_z, phase, flash, aim_x, aim_z, timer, _push_x, _push_z, rising, _slow_part]:
 		list.resize(room)
 	for list: PackedInt32Array in [kind, health, mood, _hurt_again, bored_again, burnt_again, bitten_again, swooped_again, run_over_again, _lit_again, _slow_until,
-			_burns_until, _burns_next, _burns_for, _burns_by, _next, _square]:
+			_burns_until, _burns_next, _burns_for, _burns_by, _ill_until, _ill_next, _ill_for, _ill_by, _ill_left, _next, _square]:
 		list.resize(room)
 
 
@@ -298,7 +311,7 @@ func _remove(i: int) -> void:
 	for list: PackedFloat32Array in [x, z, old_x, old_z, phase, flash, aim_x, aim_z, timer, _push_x, _push_z, rising, _slow_part]:
 		list[i] = list[count]
 	for list: PackedInt32Array in [kind, health, mood, _hurt_again, bored_again, burnt_again, bitten_again, swooped_again, run_over_again, _lit_again, _slow_until,
-			_burns_until, _burns_next, _burns_for, _burns_by]:
+			_burns_until, _burns_next, _burns_for, _burns_by, _ill_until, _ill_next, _ill_for, _ill_by, _ill_left]:
 		list[i] = list[count]
 
 
@@ -314,6 +327,7 @@ func tick(hero: Vector2, hero_direction: Vector2) -> void:
 	_way_finder.tick(hero)
 	_move(hero, hero_direction)
 	_burn(hero)
+	_ail(hero)
 
 
 ## The halves come a tick after it died, so nothing hits them at once.
@@ -367,6 +381,8 @@ func hurt_on(trail: GarlicTrail, hero: Vector2, weapon: WeaponKind, near: Weapon
 		elif weapon.slow_part > 0.0:
 			_slow_until[i] = _ticks + SLOW_TICKS
 			_slow_part[i] = 1.0 - weapon.slow_part
+		if by == weapon and weapon.poison_seconds > 0.0 and not stands(i):
+			_poison(i, weapon, weapon.poison_jumps)
 		_hurt_again[i] = _ticks + roundi(weapon.seconds * TICKS_PER_SECOND) + _luck.randi_range(-2, 2)
 		killed += int(hurt_one(i, hero, by))
 	return killed
@@ -478,6 +494,80 @@ func has_burning() -> bool:
 	return _last_burning > _ticks
 
 
+func is_poisoned(i: int) -> bool:
+	return _ill_until[i] > _ticks
+
+
+func has_poisoned() -> bool:
+	return _last_ill > _ticks
+
+
+## Something with poison breaks here: everyone in its splash is poisoned.
+func poison_at(place: Vector2, weapon: WeaponKind) -> void:
+	for i: int in count:
+		if not stands(i) and Vector2(x[i], z[i]).distance_to(place) < weapon.splash + radius_of(i):
+			_poison(i, weapon, weapon.poison_jumps)
+	poison_burst.emit(place, weapon.splash, false)
+
+
+## For weapon.poison_seconds. The strongest poison counts. left: how many times it can still jump on.
+func _poison(i: int, weapon: WeaponKind, left: int) -> void:
+	var damage := maxi(1, roundi(weapon.damage * weapon.poison_part))
+	var until := _ticks + roundi(weapon.poison_seconds * TICKS_PER_SECOND)
+	var is_new := _ticks > _ill_until[i]
+	if is_new:
+		_ill_next[i] = _ticks + BURN_AGAIN + _luck.randi_range(-4, 4)  # not all in step
+	if is_new or damage >= _ill_for[i]:
+		var by := _poisoners.find_custom(func(one: WeaponKind) -> bool: return one.id == weapon.id)
+		if by < 0:
+			by = _poisoners.size()
+			_poisoners.append(weapon)
+		_poisoners[by] = weapon  # its newest numbers
+		_ill_for[i] = damage
+		_ill_by[i] = by
+		_ill_left[i] = left
+	_ill_until[i] = maxi(_ill_until[i], until)
+	_last_ill = maxi(_last_ill, until)
+
+
+func _ail(hero: Vector2) -> void:
+	for turn: int in mini(MOST_JUMPS, _jumping.size()):
+		_jump_on(_jumping.pop_front(), hero)
+	if _ticks > _last_ill:
+		return
+	for i: int in range(count - 1, -1, -1):  # backwards, because the dead leave the lists
+		if _ill_until[i] >= _ticks and _ticks >= _ill_next[i]:
+			_ill_next[i] = _ticks + BURN_AGAIN
+			wound(i, hero, _ill_for[i], _poisoners[_ill_by[i]].id, false)
+
+
+## The poison of somebody who died goes to those nearest who don't have it yet. Or, with a weapon that lets them burst,
+## to everyone near, and it hurts them at once. No flashes: it happens to whole crowds.
+func _jump_on(one: Dictionary, hero: Vector2) -> void:
+	var weapon := _poisoners[one.by]
+	if weapon.poison_burst > 0.0:
+		for i: int in range(count - 1, -1, -1):
+			if not stands(i) and Vector2(x[i], z[i]).distance_to(one.place) < weapon.poison_reach + radius_of(i):
+				_poison(i, weapon, one.left - 1)
+				wound(i, hero, maxi(1, roundi(weapon.damage * weapon.poison_burst)), weapon.id, false)
+		poison_burst.emit(one.place, weapon.poison_reach, true)
+		return
+	for turn: int in weapon.poison_to:
+		var nearest := -1
+		var least := weapon.poison_reach
+		for i: int in count:
+			if _ill_until[i] > _ticks or stands(i):
+				continue
+			var away := Vector2(x[i], z[i]).distance_to(one.place) - radius_of(i)
+			if away < least:
+				least = away
+				nearest = i
+		if nearest < 0:
+			return
+		_poison(nearest, weapon, one.left - 1)
+		poison_jumped.emit(one.place, Vector2(x[nearest], z[nearest]))
+
+
 func _burn(hero: Vector2) -> void:
 	if _ticks > _last_burning:
 		return
@@ -520,6 +610,8 @@ func wound(i: int, hero: Vector2, damage: int, weapon: StringName = &"", flashes
 
 func kill(i: int, hero: Vector2) -> void:
 	died.emit(Vector2(x[i], z[i]), kind[i])
+	if _ill_until[i] > _ticks and _ill_left[i] > 0 and not stands(i):
+		_jumping.append({"place": Vector2(x[i], z[i]), "by": _ill_by[i], "left": _ill_left[i]})
 	if replaces_dead:
 		var picked := _pick_kind()
 		_begin(i, picked, _kinds[picked].health, hero, _hero_direction)
@@ -601,6 +693,7 @@ func _begin(i: int, new_kind: int, new_health: int, hero: Vector2, hero_directio
 	_slow_until[i] = 0
 	_slow_part[i] = 1.0
 	_burns_until[i] = 0
+	_ill_until[i] = 0
 	_push_x[i] = 0.0
 	_push_z[i] = 0.0
 	mood[i] = Flight.CIRCLE

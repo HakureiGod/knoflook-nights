@@ -6,7 +6,7 @@
       "name": "Garlic Trail",
       "text": "Walk, and leave a trail that hurts",
       "attack": "cloud",
-      "helped_by": ["damage", "reach", "pace"],
+      "helped_by": ["damage", "reach", "pace", "staying"],
       "damage": 8,
       "damage_spread": 1,
       "seconds": 0.55,
@@ -98,7 +98,7 @@
       "name": "Fireball",
       "text": "Explodes and sets enemies on fire",
       "attack": "exploding",
-      "helped_by": ["damage", "reach", "pace"],
+      "helped_by": ["damage", "reach", "pace", "staying"],
       "damage": 14,
       "damage_spread": 2,
       "seconds": 1.35,
@@ -124,7 +124,7 @@
       "name": "Lantern",
       "text": "A beam of light turns around you and burns enemies",
       "attack": "light",
-      "helped_by": ["damage", "reach", "pace"],
+      "helped_by": ["damage", "reach", "pace", "staying"],
       "damage": 9,
       "damage_spread": 1,
       "seconds": 0.25,
@@ -144,6 +144,35 @@
         { "text": "Wider, and 4 more damage", "width": 10, "damage": 4 },
         { "text": "Longer, and 6 more damage", "reach": 0.6, "damage": 6 }
       ]
+    },
+    {
+      "id": "potion",
+      "found_in": "marsh",
+      "name": "Potion",
+      "text": "Poisons a group. When one dies, the poison jumps on",
+      "attack": "bottle",
+      "helped_by": ["damage", "reach", "pace", "staying"],
+      "damage": 7,
+      "damage_spread": 1,
+      "seconds": 2.1,
+      "reach": 7.0,
+      "splash": 1.0,
+      "count": 1,
+      "knockback": 0.2,
+      "poison_seconds": 4.0,
+      "poison_part": 0.4,
+      "poison_to": 1,
+      "poison_reach": 2.4,
+      "poison_jumps": 2,
+      "levels": [
+        { "text": "3 more damage", "damage": 3 },
+        { "text": "A bigger splash", "splash": 0.4 },
+        { "text": "Poison jumps to one more", "poison_to": 1 },
+        { "text": "One more bottle", "count": 1 },
+        { "text": "Throws faster, and 4 more damage", "seconds": -0.3, "damage": 4 },
+        { "text": "6 more damage", "damage": 6 },
+        { "text": "A bigger splash, and 8 more damage", "splash": 0.4, "damage": 8 }
+      ]
     }
   ],
   "evolutions": [
@@ -155,7 +184,7 @@
       "text": "Golden puddles: they slow, and kills heal you",
       "riddle": "It needs something smooth and golden, pressed from a small fruit",
       "attack": "cloud",
-      "helped_by": ["damage", "reach", "pace"],
+      "helped_by": ["damage", "reach", "pace", "staying"],
       "damage": 32,
       "damage_spread": 3,
       "seconds": 0.4,
@@ -200,7 +229,7 @@
       "text": "Every swing leaves fire",
       "riddle": "It needs something that glows and keeps a pan warm",
       "attack": "burning",
-      "helped_by": ["damage", "reach", "pace"],
+      "helped_by": ["damage", "reach", "pace", "staying"],
       "damage": 32,
       "damage_spread": 4,
       "seconds": 1.0,
@@ -248,7 +277,7 @@
       "text": "Dives at enemies and leaves a trail of fire",
       "riddle": "It needs something small that keeps a lamp burning",
       "attack": "diving",
-      "helped_by": ["damage", "reach", "pace"],
+      "helped_by": ["damage", "reach", "pace", "staying"],
       "damage": 48,
       "damage_spread": 5,
       "seconds": 2.0,
@@ -272,7 +301,7 @@
       "text": "Huge beams, and a flash after every turn",
       "riddle": "It needs a little bag that smells of the garden",
       "attack": "light",
-      "helped_by": ["damage", "reach", "pace"],
+      "helped_by": ["damage", "reach", "pace", "staying"],
       "damage": 20,
       "damage_spread": 2,
       "seconds": 0.25,
@@ -291,6 +320,34 @@
         { "text": "A bigger flash, and wider beams", "splash": 0.8, "width": 10 },
         { "text": "7 more damage", "damage": 7 }
       ]
+    },
+    {
+      "id": "witchs_cauldron",
+      "from": "potion",
+      "needs": "mushroom_cap",
+      "name": "Witch's Cauldron",
+      "text": "Poisoned enemies burst and poison everyone near",
+      "riddle": "It needs something that grows where it is dark and damp",
+      "attack": "bottle",
+      "helped_by": ["damage", "reach", "pace", "staying"],
+      "damage": 28,
+      "damage_spread": 3,
+      "seconds": 1.7,
+      "reach": 7.5,
+      "splash": 2.0,
+      "count": 2,
+      "knockback": 0.4,
+      "poison_seconds": 5.0,
+      "poison_part": 0.45,
+      "poison_reach": 1.7,
+      "poison_jumps": 3,
+      "poison_burst": 0.8,
+      "levels": [
+        { "text": "9 more damage", "damage": 9 },
+        { "text": "Bigger bursts", "poison_reach": 0.3 },
+        { "text": "Throws faster", "seconds": -0.25 },
+        { "text": "A bigger splash, and 11 more damage", "splash": 0.4, "damage": 11 }
+      ]
     }
   ],
   "fusions": [
@@ -301,7 +358,7 @@
       "text": "A hot trail that spits garlic",
       "riddle": "It needs a second weapon, one that belongs in a kitchen",
       "attack": "sizzling",
-      "helped_by": ["damage", "reach", "pace"],
+      "helped_by": ["damage", "reach", "pace", "staying"],
       "damage": 38,
       "damage_spread": 3,
       "seconds": 0.38,
@@ -319,6 +376,34 @@
         { "text": "A wider trail", "splash": 0.3 },
         { "text": "The trail stays longer", "stay_seconds": 0.8 },
         { "text": "12 more damage", "damage": 12 }
+      ]
+    },
+    {
+      "id": "toxic_trail",
+      "fuses": ["garlic_cloud", "potion"],
+      "name": "Toxic Trail",
+      "text": "Your trail poisons, and the poison jumps on",
+      "riddle": "It needs a second weapon, one that a witch would carry",
+      "attack": "cloud",
+      "helped_by": ["damage", "reach", "pace", "staying"],
+      "damage": 30,
+      "damage_spread": 3,
+      "seconds": 0.4,
+      "reach": 2.6,
+      "splash": 1.9,
+      "stay_seconds": 3.0,
+      "cloud_part": 0.6,
+      "knockback": 0.4,
+      "poison_seconds": 4.0,
+      "poison_part": 0.3,
+      "poison_to": 2,
+      "poison_reach": 2.6,
+      "poison_jumps": 3,
+      "levels": [
+        { "text": "7 more damage", "damage": 7 },
+        { "text": "Poison jumps to one more", "poison_to": 1 },
+        { "text": "The trail stays longer", "stay_seconds": 0.8 },
+        { "text": "Wider, and 10 more damage", "splash": 0.3, "damage": 10 }
       ]
     }
   ]

@@ -34,7 +34,9 @@ func follow(hero: Vector2, weapon: WeaponKind) -> Array[Puff]:
 	if _last == Vector2.INF or _last.distance_to(hero) > JUMP:
 		_last = hero
 		puffs.clear()
-	elif _last.distance_to(hero) >= APART and puffs.size() < MOST:
+	elif _last.distance_to(hero) >= APART:
+		if puffs.size() >= MOST:
+			over.append(puffs.pop_front())
 		_last = hero
 		_laid += 1
 		var puff := Puff.new()

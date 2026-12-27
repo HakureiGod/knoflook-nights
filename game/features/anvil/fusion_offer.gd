@@ -2,16 +2,16 @@ class_name FusionOffer
 extends Question
 ## At the Anvil: shows which two weapons can become which one, and asks. The game stands still.
 
-signal accepted(fusion: WeaponKind)
+signal accepted(fused: WeaponKind)
 signal declined
 
 const ICON := 144.0
 
-var _fusion: WeaponKind
+var fusion: WeaponKind  ## the one it asks about
 
 
-func begin(fusion: WeaponKind) -> void:
-	_fusion = fusion
+func begin(offered: WeaponKind) -> void:
+	fusion = offered
 	_clear()
 	_add_line("Fuse these two?", 52, Color.WHITE)
 	var parts := HBoxContainer.new()
@@ -27,7 +27,7 @@ func begin(fusion: WeaponKind) -> void:
 	_add_line(fusion.name, 56, LevelCard.GOLD)
 	_add_line(fusion.text, 34, Color("c8d3e0"))
 	_add_line("Frees a weapon slot", 30, Color("9fd18e"))
-	_add_button("Fuse!", 56, true, func() -> void: accepted.emit(_fusion))
+	_add_button("Fuse!", 56, true, func() -> void: accepted.emit(fusion))
 	_add_button("Not now", 36, false, declined.emit)
 	_add_line("Then a chest may evolve them", 26, Color("9aa5b5"))
 	_open()

@@ -228,7 +228,7 @@ var _fusion_offer := FusionOffer.new()
 var _fusion_show := FusionShow.new(_sounds)
 var _may_evolve_all: bool = false  # after a "Not now" at the Anvil, chests may use up its weapons
 var _kept: Array[StringName] = []  # weapons that chests leave alone for the Anvil
-var _has_declined: bool = false  # the Anvil asks again after the hero has walked away
+var _declined: Array[StringName] = []  # fusions; the Anvil asks again after the hero has walked away
 var _chests_tried: int = 0
 var _foes_called: int = 0
 var _bursts: Bursts
@@ -294,7 +294,7 @@ func _ready() -> void:
 	_shop_screen.left.connect(_leave_shop)
 	add_child(_fusion_show)
 	_fusion_offer.declined.connect(func() -> void:
-		_has_declined = true
+		_declined.append(_fusion_offer.fusion.id)
 		_may_evolve_all = true
 		_level_up.go_on())
 	_fusion_offer.accepted.connect(func(fusion: WeaponKind) -> void:
@@ -1316,12 +1316,12 @@ func _look_for_anvil() -> void:
 	var metres := _anvil.place.distance_to(_hero.place) if _anvil.is_there() else INF
 	_anvil_hint.show_for(_level_up.build, _anvil.is_there(), metres < ANVIL_NEAR)
 	if metres > ANVIL_NEAR:
-		_has_declined = false
-	if metres > ANVIL_REACH or _has_declined or not _anvil.has_landed():
+		_declined.clear()
+	if metres > ANVIL_REACH or not _anvil.has_landed():
 		return
 	if not _is_free():
 		return
-	var fusions := _level_up.build.ready_to_fuse()
+	var fusions := _level_up.build.ready_to_fuse().filter(func(one: WeaponKind) -> bool: return one.id not in _declined)
 	if fusions.is_empty():
 		return
 	_level_up.stand_still()
@@ -2298,7 +2298,7 @@ func _start_over(in_parts: bool = false) -> void:
 	_dawn_choice.stop()
 	_forget_boss()
 	_anvil.clear()
-	_has_declined = false
+	_declined.clear()
 	_may_evolve_all = false
 	_fusion_offer.stop()
 	_shop_screen.stop()

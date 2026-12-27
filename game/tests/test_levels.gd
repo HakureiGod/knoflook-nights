@@ -63,7 +63,7 @@ func test_cards_are_different_and_have_pictures() -> void:
 		build.choose(cards[0].id)
 	check_equal(build.level_of(&"garlic_cloud"), 8, "the weapon is complete")
 	var charms := 0
-	for id: StringName in [&"whetstone", &"olive_oil", &"hot_coals", &"lucky_lure", &"herb_pouch", &"lamp_wick"]:
+	for id: StringName in [&"whetstone", &"olive_oil", &"hot_coals", &"lucky_lure", &"herb_pouch", &"lamp_wick", &"mushroom_cap"]:
 		charms += 1 if build.level_of(id) > 0 else 0
 		check(build.level_of(id) <= Build.MOST_CHARM_LEVEL, "%s has no more levels than there are" % id)
 	check(build.weapons().size() <= Build.WEAPON_SLOTS, "no more than four weapons")
@@ -73,7 +73,7 @@ func test_cards_are_different_and_have_pictures() -> void:
 func test_every_card_does_something() -> void:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Build.CHARM_FILE))
 	for charm: Dictionary in data.charms + [data.extra]:
-		check(charm.boosts in ["damage", "reach", "pace", "pickup", "cloves", "walking"], "%s boosts something" % charm.id)
+		check(charm.boosts in ["damage", "reach", "pace", "pickup", "cloves", "walking", "staying"], "%s boosts something" % charm.id)
 	var build := Build.new()
 	var before := build.weapon(&"garlic_cloud")
 	build.choose(&"garlic_cloud")

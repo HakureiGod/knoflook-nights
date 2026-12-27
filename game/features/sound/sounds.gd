@@ -9,7 +9,7 @@ const NAMES: Array[StringName] = [&"clove", &"level_up", &"card", &"choose", &"p
 	&"break", &"magnet", &"bite", &"heal", &"coin", &"bomb",
 	&"visitor", &"hello", &"poof",
 	&"spit", &"slam", &"burn", &"dawn",
-	&"fireball", &"phoenix",
+	&"fireball", &"phoenix", &"glass",
 	&"croak", &"bubbles", &"spores", &"buzz", &"wisp", &"lure"]
 const VOICES := 8  # sounds at the same time
 const CLOVE_WAIT := 45  # milliseconds; many cloves at once are one sound

@@ -13,6 +13,7 @@ const GROWS := 0.15  # seconds
 const SHRINKS := 0.4
 
 const GOLDEN := Vector3(1.0, 0.8, 0.25)
+const POISON := Vector3(0.78, 0.4, 1.0)
 
 var trail := GarlicTrail.new()
 
@@ -45,6 +46,8 @@ func use(new_kind: WeaponKind) -> void:
 	if kind.kills_to_heal > 0:
 		_colour(GOLDEN, 0.55)
 		_look.set_shader_parameter("is_wet", true)
+	elif kind.poison_seconds > 0.0:
+		_colour(POISON, 0.75)
 
 
 func _colour(puff: Vector3, own_light: float) -> void:
