@@ -134,7 +134,7 @@ func test_the_rules() -> void:
 		field._begin_run()
 		var build := field._level_up.build
 		var usual := Health.START + int(Characters.current().boosts.get(&"health", 0))
-		check_equal(field._health.most, usual / (2 if rule.id == DailyRun.GREEDY else 1), "the health with " + rule.id)
+		check_equal(field._health.most, maxi(70, usual / 2) if rule.id == DailyRun.GREEDY else usual, "the health with " + rule.id)
 		check_near(build.boost(&"cloves"), 2.0 if rule.id == DailyRun.GREEDY else 1.0, 0.01, "the cloves with " + rule.id)
 		check_near(field._pace(), 1.3 if rule.id == DailyRun.FAST else 1.0, 0.01, "the pace with " + rule.id)
 		var slime := EnemyKind.find(field._horde_kinds, &"slime_blue")

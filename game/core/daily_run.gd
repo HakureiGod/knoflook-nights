@@ -88,6 +88,11 @@ static func has_rule(id: StringName) -> bool:
 	return now != null and now.rule.id == id
 
 
+## Whoever starts with less than others doesn't lose half of that too.
+static func health_with(one: Rule, usual: int) -> int:
+	return mini(usual, maxi(roundi(Health.START * one.health), roundi(usual * one.health)))
+
+
 static func boss_of(place: StringName) -> StringName:
 	return StringName(_data.places[String(place)].boss)
 

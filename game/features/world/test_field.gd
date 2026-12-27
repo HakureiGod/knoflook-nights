@@ -2514,7 +2514,7 @@ func _use_plant() -> void:
 		gifts[what] = gifts.get(what, 0.0) + boosts[what]
 	_health = Health.new(Health.START + int(gifts.get(&"health", 0.0)))
 	if rule != null:
-		_health = Health.new(roundi(_health.most * rule.health))
+		_health = Health.new(DailyRun.health_with(rule, _health.most))
 		if rule.cloves > 0.0:
 			gifts[&"cloves"] = gifts.get(&"cloves", 0.0) + rule.cloves
 		_level_up.build.weapon_slots = rule.weapons
