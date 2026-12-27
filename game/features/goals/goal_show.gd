@@ -131,7 +131,7 @@ func _fill(page: Page) -> void:
 		_figure = null
 	if page.goal != null:
 		var who := Characters.find(page.goal.character)
-		var picture: Texture2D = load(ShopScreen.ART + who.picture + ".png")
+		var picture: Texture2D = Dress.picture(who)
 		_figure = Figure.new(page.goal.character, picture.get_size() * PIXEL, false)
 		_figure.size = picture.get_size() * PIXEL
 		add_child(_figure)

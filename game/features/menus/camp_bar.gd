@@ -71,7 +71,7 @@ func show_open(what: StringName) -> void:
 
 ## Who plays, and the red dots.
 func refresh() -> void:
-	_pictures[HEROES].texture = load(ShopScreen.ART + Characters.current().picture + ".png")
+	_pictures[HEROES].texture = Dress.picture(Characters.current())
 	_buttons[DAILY].visible = DailyRun.is_open()
 	for what: StringName in _dots:
 		_dots[what].visible = what != open and has_news(what)

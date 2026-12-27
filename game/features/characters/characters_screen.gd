@@ -5,6 +5,7 @@ extends ColorRect
 
 signal chosen
 signal changed  ## gold was spent
+signal dressed  ## somebody wears something else
 signal closed
 
 const GUARD_SECONDS := 0.3
@@ -28,6 +29,7 @@ var _figures: Dictionary[StringName, Figure] = {}
 var _purse := Purse.new(44)
 var _card := PanelContainer.new()
 var _lines := VBoxContainer.new()
+var _wardrobe: WardrobeScreen
 
 
 func _init(sounds: Sounds) -> void:
@@ -68,18 +70,35 @@ func _init(sounds: Sounds) -> void:
 			close())
 	done.custom_minimum_size.y = DONE_HEIGHT
 	all.add_child(done)
+	_wardrobe = WardrobeScreen.new(sounds)
+	add_child(_wardrobe)
+	_wardrobe.dressed.connect(func(one: Characters.Character) -> void:
+		_figures[one.id].dress()
+		dressed.emit())
+	_wardrobe.closed.connect(func() -> void: _open_since = Time.get_ticks_msec())
 	hide()
 
 
 func begin() -> void:
 	_open_since = Time.get_ticks_msec()
 	_shown = Characters.current()
+	for id: StringName in _figures:
+		_figures[id].dress()
+	_wardrobe.hide()
 	show()
 	_refresh()
 
 
-## Also the phone's back button.
+## The phone's back button: first out of the wardrobe.
+func go_back() -> void:
+	if _wardrobe.visible:
+		_wardrobe.close()
+	else:
+		close()
+
+
 func close() -> void:
+	_wardrobe.hide()
 	hide()
 	closed.emit()
 
@@ -174,6 +193,9 @@ func _fill_card() -> void:
 	room.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_lines.add_child(room)
 	if Characters.has(one):
+		_lines.add_child(_make_button("Hats and colours", 38, false, func() -> void:
+			_sounds.play(&"card")
+			_wardrobe.begin(one)))
 		if one == Characters.current():
 			var word := LevelCard.make_line("Plays now", 40, Color("6c9ad8"))
 			word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

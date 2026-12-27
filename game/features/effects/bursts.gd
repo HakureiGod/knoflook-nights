@@ -17,24 +17,36 @@ const GRAVITY := 14.0
 var _dead: Array[Dictionary] = []  # place, kind, age
 var _bits: Array[Dictionary] = []  # at, speed, age, picture
 var _looks: Array[Texture2D] = []
+var _pictures: Dictionary = {}
 var _luck := RandomNumberGenerator.new()
 
 
 ## looks: a picture of everyone who can die here; add_dead() takes its number.
 func _init(looks: Array[Texture2D]) -> void:
 	_looks = looks
-	var pictures: Dictionary = {}
 	for index: int in looks.size():
-		var image := looks[index].get_image()
-		image.convert(Image.FORMAT_RGBA8)
-		var colours := main_colours(image)
-		for number: int in COLOURS:
-			var bit := Image.create_empty(BIT_SIZE, BIT_SIZE, false, Image.FORMAT_RGBA8)
-			bit.fill(colours[number % colours.size()])
-			pictures[_bit_name(index, number)] = ImageTexture.create_from_image(bit)
-		image.resize(mini(MOST_WIDE, roundi(image.get_width() * 1.2)), maxi(3, image.get_height() / 2), Image.INTERPOLATE_NEAREST)
-		pictures[_flat_name(index)] = ImageTexture.create_from_image(image)
-	super(SpriteSheet.new(pictures), MOST_DEAD + MOST_BITS)
+		_make_pictures(index)
+	super(SpriteSheet.new(_pictures), MOST_DEAD + MOST_BITS)
+
+
+func _make_pictures(index: int) -> void:
+	var image := _looks[index].get_image()
+	image.convert(Image.FORMAT_RGBA8)
+	var colours := main_colours(image)
+	for number: int in COLOURS:
+		var bit := Image.create_empty(BIT_SIZE, BIT_SIZE, false, Image.FORMAT_RGBA8)
+		bit.fill(colours[number % colours.size()])
+		_pictures[_bit_name(index, number)] = ImageTexture.create_from_image(bit)
+	image.resize(mini(MOST_WIDE, roundi(image.get_width() * 1.2)), maxi(3, image.get_height() / 2), Image.INTERPOLATE_NEAREST)
+	_pictures[_flat_name(index)] = ImageTexture.create_from_image(image)
+
+
+## This one looks different from now on.
+func change_look(index: int, look: Texture2D) -> void:
+	if _looks[index] != look:
+		_looks[index] = look
+		_make_pictures(index)
+		use_sheet(SpriteSheet.new(_pictures))
 
 
 ## The colours a picture uses most, without the dark outline.

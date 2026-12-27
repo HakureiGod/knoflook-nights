@@ -640,7 +640,7 @@ func _notification(what: int) -> void:
 			if _plant_screen.visible:
 				_plant_screen.close()
 			elif _characters_screen.visible:
-				_characters_screen.close()
+				_characters_screen.go_back()
 			elif _mail_screen.visible:
 				_mail_screen.go_back()
 			elif _daily_screen.visible:
@@ -698,6 +698,9 @@ func _set_up_menu() -> void:
 		_settings_screen.can_delete = true
 		_settings_screen.begin())
 	_characters_screen.changed.connect(_menu.show_gold)
+	_characters_screen.dressed.connect(func() -> void:
+		_change_clothes()
+		_bar.refresh())
 	_characters_screen.chosen.connect(func() -> void:
 		_visitor_view.puff(_hero.place)
 		_sounds.play(&"poof")
@@ -1001,7 +1004,7 @@ func _build_world() -> void:
 		looks.append(load(HordeView.ART + kind.last_picture() + ".png"))
 	for one: Characters.Character in Characters.all:
 		_hero_looks[one.id] = looks.size()
-		looks.append(load(ShopScreen.ART + one.picture + ".png"))
+		looks.append(Dress.picture(one))
 	var lantern_look := looks.size()
 	looks.append(load(LanternView.PICTURE))
 	_bursts = Bursts.new(looks)
@@ -2617,10 +2620,18 @@ func _start_over(in_parts: bool = false) -> void:
 ## Who plays tonight, with their weapon and everything that lasts.
 func _use_character() -> void:
 	var one := Characters.current()
-	_hero.become(one.id)
+	_change_clothes()
 	_level_up.start_over(Build.new(randi(), one.weapon, one.level))
 	_lock_weapons()
 	_use_plant()
+
+
+## Everywhere you see them, they wear what you chose.
+func _change_clothes() -> void:
+	var one := Characters.current()
+	_hero.become(one.id)
+	_bursts.change_look(_hero_looks[one.id], Dress.picture(one))
+	_crowd_view.change_clothes()
 
 
 ## Some weapons only come as a card once you have found them, or after a goal.

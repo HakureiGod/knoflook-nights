@@ -29,6 +29,12 @@ func _init(sheet: SpriteSheet, room: int) -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+## Other pictures from now on, under the same names or not.
+func use_sheet(sheet: SpriteSheet) -> void:
+	_sheet = sheet
+	((multimesh.mesh as QuadMesh).material as ShaderMaterial).set_shader_parameter("sheet", sheet.texture)
+
+
 ## Draws these pictures over others that stand up to this many metres in front of them.
 func bring_forward(metres: float) -> void:
 	var look := (multimesh.mesh as QuadMesh).material as ShaderMaterial

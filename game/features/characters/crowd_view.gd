@@ -30,19 +30,36 @@ var start := Vector2.ZERO
 var strollers: Array[Stroller] = []
 
 var _people: SpriteBatch
+var _worn: String  # what everybody wears in these pictures
 var _seconds: float = 0.0
 var _luck := RandomNumberGenerator.new()
 
 
 func _init() -> void:
 	_luck.randomize()
-	var pictures: Dictionary = {}
-	for one: Characters.Character in Characters.all:
-		pictures.merge(Hero.pictures_of(one))
-	_people = SpriteBatch.new(SpriteSheet.new(pictures), Characters.all.size())
+	_worn = _wear()
+	_people = SpriteBatch.new(_make_sheet(), Characters.all.size())
 	_people.let_glow(0.75)
 	_people.never_hide()
 	add_child(_people)
+
+
+static func _make_sheet() -> SpriteSheet:
+	var pictures: Dictionary = {}
+	for one: Characters.Character in Characters.all:
+		pictures.merge(Hero.pictures_of(one))
+	return SpriteSheet.new(pictures)
+
+
+static func _wear() -> String:
+	return ",".join(Characters.all.map(Wardrobe.key_of))
+
+
+## Somebody may have put on something else.
+func change_clothes() -> void:
+	if _worn != _wear():
+		_worn = _wear()
+		_people.use_sheet(_make_sheet())
 
 
 ## Call it once a frame.

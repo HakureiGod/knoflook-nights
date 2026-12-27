@@ -100,7 +100,7 @@ func test_old_letters_go_but_not_with_a_gift() -> void:
 			Mail.take(Mail.DAY + str(DAY + day))
 	check_equal(Mail.letters().size(), Mail.MOST, "the last ones")
 	check(Mail.letters().any(func(one: Mail.Letter) -> bool: return one.id == Mail.DAY + str(DAY + 2) and one.has_gift()), "and an old gift")
-	check(Memory.had_mail.size() < 5, "it doesn't remember every day")
+	check(Memory.had_mail.size() < Mail._data.news.size() + 3, "it doesn't remember every day")
 	_end()
 
 

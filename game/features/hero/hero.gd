@@ -24,7 +24,10 @@ var speed: float = SPEED
 var slowed: float = 1.0  ## the part of it that is left in a web
 
 var _map: GroundMap
+static var _made: Dictionary = {}  # of everybody: making them takes a moment
+
 var _look: StringName = Characters.FIRST  # who it is
+var _worn: String  # what the pictures show, with their hat and colour
 var _is_left: bool = true
 var _is_walking: bool = false
 var _seconds: float = 0.0
@@ -40,30 +43,35 @@ var _blink_left: float = 0.0
 func _init(map: GroundMap) -> void:
 	_map = map
 	place = Vector2(map.start) + Vector2(0.5, 0.5)
-	var pictures: Dictionary = {}
-	for one: Characters.Character in Characters.all:
-		pictures.merge(pictures_of(one))
-	_batch = SpriteBatch.new(SpriteSheet.new(pictures), 1)
+	_worn = Wardrobe.key_of(Characters.find(_look))
+	_batch = SpriteBatch.new(SpriteSheet.new(pictures_of(Characters.find(_look))), 1)
 	_batch.add(_picture_now(), foot())
 	_batch.bring_forward(FORWARD)
 	add_child(_batch)
 
 
-## Somebody looking to the left and to the right, with a white line round them.
+## Somebody looking to the left and to the right in what they wear, with a white line round them.
 static func pictures_of(one: Characters.Character) -> Dictionary:
+	var wears := Wardrobe.key_of(one)
+	if not _made.has(one.id) or _made[one.id].wears != wears:
+		_made[one.id] = {"wears": wears, "pictures": _make_pictures(one)}
+	return _made[one.id].pictures
+
+
+static func _make_pictures(one: Characters.Character) -> Dictionary:
 	if one.frames > 0:
 		var pictures: Dictionary = {}
 		if one.floats:
 			for number: int in one.frames:
-				var row: Texture2D = load("%s%s/%d.png" % [ShopScreen.ART, one.picture, number])
+				var row: Texture2D = Dress.picture(one, "/%d" % number)
 				pictures.merge(_both_ways(row, one.id, "_%d" % number))
 			return pictures
 		for pose: String in ["still_left", "still_right", "run_left", "run_right"]:
 			for number: int in one.frames:
-				var drawn: Texture2D = load("%s%s/%s_%d.png" % [ShopScreen.ART, one.picture, pose, number])
+				var drawn: Texture2D = Dress.picture(one, "/%s_%d" % [pose, number])
 				pictures[StringName("%s_%s_%d" % [one.id, pose, number])] = Outline.around(drawn, Color.WHITE)
 		return pictures
-	return _both_ways(load(ShopScreen.ART + one.picture + ".png"), one.id)
+	return _both_ways(Dress.picture(one), one.id)
 
 
 static func _both_ways(picture: Texture2D, id: String, end: String = "") -> Dictionary:
@@ -90,8 +98,13 @@ func _process(delta: float) -> void:
 		_draw_hero()
 
 
+## Also after they have put on something else.
 func become(one: StringName) -> void:
 	_look = one
+	var wears := Wardrobe.key_of(Characters.find(one))
+	if wears != _worn:
+		_worn = wears
+		_batch.use_sheet(SpriteSheet.new(pictures_of(Characters.find(one))))
 	_draw_hero()
 
 

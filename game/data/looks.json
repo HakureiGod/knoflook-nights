@@ -1,0 +1,81 @@
+{
+  "hats": [
+    {"id": "party", "name": "Party hat", "price": 5},
+    {"id": "mushroom", "name": "Mushroom cap", "price": 8},
+    {"id": "flowers", "name": "Flower crown", "price": 12},
+    {"id": "pumpkin", "name": "Pumpkin", "price": 16},
+    {"id": "wizard", "name": "Wizard hat", "price": 22},
+    {"id": "crown", "name": "Golden crown", "price": 30}
+  ],
+  "characters": {
+    "kid": {
+      "hat": {"": [11, 8]},
+      "shades": ["285cc4", "143464", "0c3862"],
+      "colours": [
+        {"id": "kid_red", "name": "Roasted red", "price": 5, "to": ["cf4436", "6e1c2a", "8a2430"]},
+        {"id": "kid_green", "name": "Fresh green", "price": 8, "to": ["4fae48", "1f5638", "256a3c"]},
+        {"id": "kid_gold", "name": "Golden garlic", "price": 20, "to": ["f8c83a", "8f5312", "a8641c"]}
+      ],
+      "bare": {}
+    },
+    "miner": {
+      "hat": {"": [11, 8]},
+      "shades": ["e08a3c", "6b3410", "a85a20"],
+      "colours": [
+        {"id": "miner_stone", "name": "Stone grey", "price": 5, "to": ["98a2b4", "3e4658", "667084"]},
+        {"id": "miner_ruby", "name": "Ruby", "price": 8, "to": ["d63c5c", "661430", "9a2444"]},
+        {"id": "miner_crystal", "name": "Crystal", "price": 20, "to": ["62d8ee", "1c5a82", "3498bc"]}
+      ],
+      "bare": {"285cc4": "e08a3c", "143464": "6b3410", "0c3862": "a85a20", "1b1e30": "2a1a12"}
+    },
+    "cook": {
+      "hat": {"": [11, 8]},
+      "shades": ["f4ecd8", "7d6f60", "c4b49c"],
+      "colours": [
+        {"id": "cook_tomato", "name": "Tomato", "price": 5, "to": ["e2543c", "7a1f20", "ac3428"]},
+        {"id": "cook_basil", "name": "Basil", "price": 8, "to": ["7cc05a", "2f6034", "4c8c42"]},
+        {"id": "cook_choco", "name": "Chocolate", "price": 20, "to": ["8a5434", "3c2018", "623824"]}
+      ],
+      "bare": {"285cc4": "f4ecd8", "143464": "7d6f60", "0c3862": "c4b49c", "1b1e30": "2e2622"}
+    },
+    "angler": {
+      "hat": {"": [11, 8]},
+      "shades": ["2fae96", "0f4f4a", "1a7468"],
+      "colours": [
+        {"id": "angler_coral", "name": "Coral", "price": 5, "to": ["f08070", "8a3444", "c05458"]},
+        {"id": "angler_deep", "name": "Deep sea", "price": 8, "to": ["3a5ccc", "182460", "283c94"]},
+        {"id": "angler_goldfish", "name": "Goldfish", "price": 20, "to": ["ffa630", "96440e", "cc7018"]}
+      ],
+      "bare": {"285cc4": "2fae96", "143464": "0f4f4a", "0c3862": "1a7468", "1b1e30": "10292a"}
+    },
+    "nora": {
+      "hat": {"": [18, 9], "still_left": [23, 9], "still_right": [25, 9], "run_left": [25, 9], "run_right": [33, 9]},
+      "shades": ["bc4a9b", "793a80", "b3b9d1", "8b93af", "6d758d", "dae0ea"],
+      "colours": [
+        {"id": "nora_forest", "name": "Forest", "price": 5, "to": ["4a9c54", "2c6448", "c88a54", "a4683c", "7c4a30", "e8b880"]},
+        {"id": "nora_night", "name": "Night sky", "price": 8, "to": ["3c62c8", "2a3c88", "6a5a9c", "4e4280", "383060", "9484c4"]},
+        {"id": "nora_phoenix", "name": "Phoenix", "price": 20, "to": ["f0a030", "b0601c", "e8543c", "bc3830", "862430", "ff9058"]}
+      ]
+    },
+    "flint": {
+      "hat": {"": [12, 10]},
+      "shades": ["9e2835"],
+      "colours": [
+        {"id": "flint_moss", "name": "Mossy", "price": 5, "to": ["3f7a44"]},
+        {"id": "flint_mist", "name": "Misty blue", "price": 8, "to": ["4a78b8"]},
+        {"id": "flint_royal", "name": "Royal purple", "price": 20, "to": ["7a44b0"]}
+      ],
+      "cut": 7
+    },
+    "herbalist": {
+      "hat": {"": [11, 8]},
+      "shades": ["c8a8ee", "5a3a8a", "9470c4"],
+      "colours": [
+        {"id": "herbalist_mint", "name": "Mint", "price": 5, "to": ["90dcb8", "2c6a5c", "58a888"]},
+        {"id": "herbalist_rose", "name": "Rose", "price": 8, "to": ["f09ab8", "8a3458", "c86488"]},
+        {"id": "herbalist_midnight", "name": "Midnight", "price": 20, "to": ["5a5ab4", "221c50", "3c3a84"]}
+      ],
+      "bare": {"285cc4": "c8a8ee", "143464": "5a3a8a", "0c3862": "9470c4", "1b1e30": "2a1840"}
+    }
+  }
+}
