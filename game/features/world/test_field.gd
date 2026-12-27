@@ -39,6 +39,8 @@ const SECOND_WEAPON_AT := 0.8  # seconds into the night
 const LUCK_SEED := 4242
 const MOST_TICKS := 3  # in one frame; after a hiccup the horde skips the rest instead of racing
 const STATS_SECONDS := 0.5
+const RUSH_AFTER_BOSS := 1.4  # seconds, before the level-ups
+const RUSH_BEFORE_BOSS := 1.2
 const RUN_WON_SECONDS := 1.4  # slowly, before the result of a daily run
 const HIT_PUSH_REACH := 2.5  # metres; a hit pushes the slimes away, so you can escape
 const BOSS_CHEST := 3  # upgrades
@@ -246,6 +248,10 @@ var _is_test_night: bool = false:  # a test button helped, so it can't be the be
 		if is_one:
 			Goals.is_trial = true
 var _run_intro := RunIntro.new()
+var _is_rush_next: bool = false  # what the intro leads to
+var _rush_wait: float = 0.0  # seconds until something comes
+var _has_levels: bool = false  # those before the next boss
+var _rush_result: BossRush.Result = null
 var _home: StringName = &""  # the place you came from, while you play the daily run
 var _boss_since: float = -1.0  # seconds of the night
 var _run_is_won: bool = false  # its boss fell this tick
@@ -582,7 +588,9 @@ func _set_up_pause() -> void:
 	_pause_screen.went_on.connect(func() -> void:
 		_end_pause()
 		_last_frame_usec = 0)
-	_pause_screen.wants_settings.connect(_settings_screen.begin)
+	_pause_screen.wants_settings.connect(func() -> void:
+		_settings_screen.can_delete = false
+		_settings_screen.begin())
 	_pause_screen.wants_recipes.connect(func() -> void:
 		_sounds.play(&"choose")
 		_book_screen.offset_bottom = 0.0  # no bar here
@@ -675,12 +683,20 @@ func _set_up_menu() -> void:
 	move_child(_menu, _pause_screen.get_index())
 	add_child(_clouds)
 	add_child(_run_intro)
-	_run_intro.covered.connect(_begin_run)
+	_run_intro.covered.connect(func() -> void:
+		if _is_rush_next:
+			_begin_rush()
+		else:
+			_begin_run())
+	_daily_screen.wants_to_rush.connect(_go_on_rush)
+	_settings_screen.save_deleted.connect(_delete_save)
 	_daily_screen.wants_to_run.connect(_go_on_run)
 	move_child(_clouds, _menu.get_index())
 	_menu.wants_to_play.connect(_set_out)
 	_menu.wants_to_travel.connect(_fly)
-	_menu.wants_settings.connect(_settings_screen.begin)
+	_menu.wants_settings.connect(func() -> void:
+		_settings_screen.can_delete = true
+		_settings_screen.begin())
 	_characters_screen.changed.connect(_menu.show_gold)
 	_characters_screen.chosen.connect(func() -> void:
 		_visitor_view.puff(_hero.place)
@@ -885,7 +901,7 @@ func _sit(delta: float) -> void:
 
 
 func _show_plant(delta: float) -> void:
-	_camp.is_lit = Places.is_open(_place)
+	_camp.is_lit = Places.is_open(_place) and BossRush.now == null
 	if not _camp.is_lit:  # nobody has made a fire here yet
 		for view: Node3D in [_plant_view, _board_view, _book_view, _crowd_view]:
 			view.hide()
@@ -1071,6 +1087,7 @@ func _move_horde(delta: float) -> void:
 		if _bomb != null and _bomb.tick(_horde, _hero.place):
 			_bomb = null
 		_shine()
+		_look_for_rush()
 		_look_for_boss()
 		_look_for_dawn()
 		_look_for_finds()
@@ -1083,7 +1100,9 @@ func _move_horde(delta: float) -> void:
 		_look_for_doors()
 		if get_tree().paused or _crossing > 0.0:  # a show has begun
 			break
-	if _run_is_won:
+	if _run_is_won and BossRush.now != null:
+		_end_rush_boss()
+	elif _run_is_won:
 		_win_run()
 	var moved := Time.get_ticks_usec()
 	_clock.text = _waves.clock_text() if _waves != null else ""
@@ -1208,12 +1227,15 @@ func _end_night(title: String, wait: float = NightEnd.FALL_SECONDS) -> void:
 			_run_result = DailyRun.finish(_killed, -1.0, counts)
 		night.killed = _killed
 	_night_end.use_run(_run_result)
+	if BossRush.now != null and _rush_result == null:  # not won
+		_rush_result = BossRush.now.finish(night.seconds, counts)
+	_night_end.use_rush(_rush_result)
 	var best := Memory.best_in(_place)
 	var saved := Memory.gold
 	if counts:
-		if DailyRun.now == null:
+		if DailyRun.now == null and BossRush.now == null:
 			Memory.remember_night(night, Characters.current().id, _place)
-		else:
+		elif DailyRun.now != null:
 			saved -= _run_result.gold  # that was added right away
 		Memory.add_gold(night.gold)
 		Goals.keep()
@@ -1368,15 +1390,17 @@ func _look_for_anvil() -> void:
 
 
 func _send_boss() -> void:
-	var is_last := _waves.is_last_boss(_boss_due)
+	var is_last := _kinds[_boss_due].id == BossRush.NIGHTMARE
 	_horde.take_away_all(_boss_due)  # the stronger one takes its place
 	_boss = _make_boss(_boss_due)
 	_boss_due = -1
 	_anger = 0.0
-	if is_last:
+	if is_last and BossRush.now == null:
 		_health.recover(BEFORE_LAST_FIGHT)
 	if _is_inside:
 		_boss.most_health = _waves.send_boss_to(_boss.kind, _horde, _dungeon.fight.boss_place(_hero.place))
+	elif BossRush.now != null:
+		_boss.most_health = _waves.send_boss_to(_boss.kind, _horde, _across_from(_hero.place))
 	else:
 		_boss.most_health = _waves.send_boss(_boss.kind, _horde, _hero.place)
 	_boss_since = _waves.seconds
@@ -1396,9 +1420,11 @@ func _send_boss() -> void:
 func _make_boss(kind: int) -> Boss:
 	if _is_inside:
 		return _make_gravekeeper(kind)
-	if _waves.is_last_boss(kind):
-		return _make_nightmare(kind)
 	match _kinds[kind].id:
+		BossRush.NIGHTMARE:
+			return _make_nightmare(kind)
+		&"gravekeeper":
+			return _make_gravekeeper(kind)
 		&"giant_bat":
 			return _make_giant_bat(kind)
 		&"giant_toad":
@@ -1482,7 +1508,8 @@ func _end_boss(place: Vector2) -> void:
 	_health.keep_safe(1.5)
 	_sounds.play(&"boss_falls")
 	_sounds.buzz(200)
-	_finds.drop(Finds.MAGNET, _map.nearest_walkable(place + Vector2(0.0, 1.6)))
+	if DailyRun.now == null and BossRush.now == null:
+		_finds.drop(Finds.MAGNET, _map.nearest_walkable(place + Vector2(0.0, 1.6)))
 	var is_last := _boss is Nightmare
 	_shake.start(5.0 if is_last else 4.0, FALLS_APART if is_last else 0.6)
 	if _is_inside:
@@ -1492,7 +1519,7 @@ func _end_boss(place: Vector2) -> void:
 			_finds.drop(_dungeon.treasure, _map.nearest_walkable(place + Vector2(1.4, 0.0)))
 		_dungeon.fight.boss_is_beaten()
 		return
-	if DailyRun.now != null:
+	if DailyRun.now != null or BossRush.now != null:
 		_run_is_won = true  # after this tick
 		_forget_boss()
 		return
@@ -1768,6 +1795,8 @@ func _lay_out() -> void:
 	_layout = Layout.new(_map, randi(), left_out)
 	_layout.dungeon = _dungeon
 	_layout.settled.connect(_put)
+	if BossRush.now != null:
+		_layout.leave_empty()
 
 
 func _put(kind: StringName, place: Vector2) -> void:
@@ -2219,7 +2248,7 @@ func _call_in_marsh(turn: int) -> bool:
 
 
 func _call_foe() -> void:
-	if _waves == null:
+	if _waves == null or BossRush.now != null:
 		return
 	if _is_inside:
 		if _dungeon.fight.state <= DungeonFight.FIGHTING:
@@ -2248,7 +2277,7 @@ func _call_foe() -> void:
 
 ## Straight to the last fight, past everything before it.
 func _go_to_dawn() -> void:
-	if _waves == null or _is_dawn:
+	if _waves == null or _is_dawn or BossRush.now != null:
 		return
 	for boss: Waves.BossTime in _waves.bosses.slice(0, -1):
 		boss.is_called = true
@@ -2303,6 +2332,7 @@ func _go_on_run() -> void:
 		return
 	_sounds.play(&"choose")
 	_sounds.buzz(20)
+	_is_rush_next = false
 	_run_intro.begin(DailyRun.today())
 
 
@@ -2314,12 +2344,17 @@ func _may_go_on_run() -> bool:
 func _begin_run() -> void:
 	var plan := DailyRun.today()
 	_daily_screen.close()
-	_menu.close()
-	_menu.hide()
 	_home = _place
 	DailyRun.start(plan)
 	_use_sizes()
 	_travel(plan.place)
+	_begin_aside()
+
+
+## From the fire straight into something else than a night.
+func _begin_aside() -> void:
+	_menu.close()
+	_menu.hide()
 	_land.extra_above = 0.0
 	_steering.release()
 	_begin_night()
@@ -2329,11 +2364,102 @@ func _begin_run() -> void:
 
 ## Back to the place and the hero that you had.
 func _leave_run() -> void:
-	if DailyRun.now == null:
+	if DailyRun.now == null and BossRush.now == null:
 		return
 	DailyRun.stop()
+	BossRush.stop()
 	_use_sizes()
 	_travel(_home)
+
+
+## Fight, on the card of the boss rush.
+func _go_on_rush() -> void:
+	if not _may_go_on_run() or not BossRush.is_open():
+		return
+	_sounds.play(&"choose")
+	_sounds.buzz(20)
+	_is_rush_next = true
+	var count := BossRush.known().size()
+	_run_intro.tell("The Arena", "enemies/nightmare", "Boss rush", "%d bosses in a row, and time is your score" % count if count > 1 else "Time is your score")
+
+
+func _begin_rush() -> void:
+	_daily_screen.close()
+	_home = _place
+	BossRush.start()
+	_place = BossRush.ARENA  # no place on the way: you only get there from the card
+	_map.travel(PLACE % _place)
+	_begin_aside()
+
+
+## First some levels, then the boss, with a moment before each.
+func _look_for_rush() -> void:
+	if BossRush.now == null or _waves == null or _boss != null or _boss_due >= 0 or _run_is_won or not _is_free():
+		return
+	_rush_wait -= Horde.TICK
+	if _rush_wait > 0.0:
+		return
+	if not _has_levels:
+		_has_levels = true
+		_rush_wait = RUSH_BEFORE_BOSS
+		_level_up.give(BossRush.levels())
+		return
+	BossRush.now.prepare(_waves)
+	_waves.call_boss(BossRush.now.beaten)
+
+
+## The other side of the arena, but never far out of sight.
+func _across_from(hero: Vector2) -> Vector2:
+	var place := _map.edge.pull_in(hero + Vector2(0.0, -Waves.BOSS_AWAY), 1.0)
+	if place.distance_to(hero) < Waves.BOSS_AWAY * 0.7:  # they stand at the top
+		place = _map.edge.pull_in(hero + (_map.edge.middle - hero).normalized() * Waves.BOSS_AWAY, 1.0)
+	return _map.nearest_walkable(place)
+
+
+## A boss of the rush fell: the next one, or the end.
+func _end_rush_boss() -> void:
+	_run_is_won = false
+	var rush := BossRush.now
+	rush.beaten += 1
+	_sweep_away()
+	_earn(BossRush.gold())
+	_sounds.play(&"coin")
+	if rush.is_over():
+		_rush_result = rush.finish(_waves.seconds, not _is_test_night)
+		_steering.release()
+		_sounds.play(&"evolve")
+		_end_night(NightEnd.RUSH_WON, RUN_WON_SECONDS)
+		return
+	_wave_text.say("%d of %d" % [rush.beaten, rush.bosses.size()], LevelCard.GOLD)
+	_health.recover(BossRush.heals())
+	_hero.show_healing()
+	_sparkles.begin()
+	_health_bar.light_up()
+	_has_levels = false
+	_rush_wait = RUSH_AFTER_BOSS
+
+
+## Everybody but things bursts at once.
+func _sweep_away() -> void:
+	for i: int in _horde.count:
+		if not _horde.stands(i):
+			_bursts.add_dead(Vector2(_horde.x[i], _horde.z[i]), _horde.kind[i], _horde_kinds[_horde.kind[i]].size)
+	for kind: int in _horde_kinds.size():
+		if not _horde_kinds[kind].stands():
+			_horde.take_away_all(kind)
+
+
+## From the settings, after they said that they are sure: as if the game was just installed.
+func _delete_save() -> void:
+	Memory.wipe()
+	Characters.tried = &""
+	_is_fast = false
+	_travel(Places.FIRST)
+	_land.extra_above = NightSky.FURTHER
+	_go_to_camp(true)
+	if _sky == null:
+		_begin_sky()
+	_sounds.play(&"poof")
 
 
 func _use_sizes() -> void:
@@ -2346,12 +2472,7 @@ func _use_sizes() -> void:
 func _win_run() -> void:
 	_run_is_won = false
 	_run_result = DailyRun.finish(_killed, _waves.seconds - _boss_since, not _is_test_night)
-	for i: int in _horde.count:
-		if not _horde.stands(i):
-			_bursts.add_dead(Vector2(_horde.x[i], _horde.z[i]), _horde.kind[i], _horde_kinds[_horde.kind[i]].size)
-	for kind: int in _horde_kinds.size():
-		if not _horde_kinds[kind].stands():
-			_horde.take_away_all(kind)
+	_sweep_away()
 	_waves.is_quiet = true
 	_steering.release()
 	_sounds.play(&"evolve")
@@ -2363,11 +2484,15 @@ func _send_waves() -> void:
 	if DailyRun.now != null:
 		_waves = Waves.new(DailyRun.waves_of(_place), _horde_kinds, randi())
 		_waves.crowd_part = DailyRun.now.rule.crowd
+	elif BossRush.now != null:
+		_waves = Waves.new(BossRush.now.waves_data(), EnemyKind.load_all(), randi())
+		_waves.is_quiet = true
+		BossRush.now.beaten = 0
 	else:
 		_waves = Waves.from_file(WAVES % _place, EnemyKind.load_all(), randi())
 	_waves.is_first_night = Memory.is_new
 	_wages = Wages.new()
-	_waves.is_hard = Memory.is_hard() and DailyRun.now == null
+	_waves.is_hard = Memory.is_hard() and DailyRun.now == null and BossRush.now == null
 	_level_up.build.gold_part = Places.find(_place).gold_part * (HARD_GOLD if _waves.is_hard else 1.0)
 	_clock.add_theme_color_override("font_color", Menu.RED if _waves.is_hard else Color.WHITE)
 	if Characters.tried != &"" and DailyRun.now == null:
@@ -2472,6 +2597,10 @@ func _start_over(in_parts: bool = false) -> void:
 	_tally = Tally.new()
 	_is_test_night = false
 	_run_result = null
+	_rush_result = null
+	_rush_wait = RUSH_AFTER_BOSS
+	_has_levels = false
+	_small_map.visible = BossRush.now == null  # nothing to find there
 	_run_is_won = false
 	_boss_since = -1.0
 	_purse_kept_at = 0.0

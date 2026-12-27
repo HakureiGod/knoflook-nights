@@ -84,6 +84,12 @@ func is_done() -> bool:
 	return _waiting.is_empty()
 
 
+## Nothing lies here at all.
+func leave_empty() -> void:
+	things.clear()
+	_waiting.clear()
+
+
 ## What still had to find its place never will: there is another one already.
 func forget(kind: StringName) -> void:
 	_waiting = _waiting.filter(func(thing: Thing) -> bool: return thing.kind != kind)

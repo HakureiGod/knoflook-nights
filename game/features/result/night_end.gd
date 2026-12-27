@@ -13,6 +13,8 @@ const HARD_NIGHT := "Hard night!\n"
 const STOPPED := "You stopped after"
 const RUN_WON := "Daily run finished!"
 const RUN_LOST := "Daily run"
+const RUSH_WON := "All bosses beaten!"
+const RUSH_LOST := "Boss rush\nYou beat"
 const SLOW := 0.25
 const FALL_SECONDS := 0.8  # from dying to the result
 const FADE_SECONDS := 0.2
@@ -33,6 +35,7 @@ var _open_since: int = 0
 var _is_hurried: bool = false
 var _night: Night
 var _run: DailyRun.Result = null
+var _rush: BossRush.Result = null
 var _saved_before: int = 0
 var _saved_after: int = 0
 var _goals: Array[Goals.Goal] = []  # reached tonight
@@ -72,6 +75,11 @@ func use_run(run: DailyRun.Result) -> void:
 	_run = run
 
 
+## How a boss rush went, or null. Call it before begin().
+func use_rush(rush: BossRush.Result) -> void:
+	_rush = rush
+
+
 ## What was reached tonight. Call it before begin().
 func use_goals(goals: Array[Goals.Goal]) -> void:
 	_goals = goals
@@ -84,6 +92,8 @@ func begin(night: Night, best: Night, counts: bool, build: Build, tally: Tally, 
 	_night = night
 	if _run != null and title != RUN_WON:
 		title = RUN_LOST + "\nYour score"
+	if _rush != null:
+		title = RUSH_WON if _rush.is_finished else RUSH_LOST
 	%Title.text = HARD_NIGHT + title if night.is_hard else title
 	_is_hurried = false
 	_fill(night, best, counts, build, tally)
@@ -131,16 +141,21 @@ func _fill(night: Night, best: Night, counts: bool, build: Build, tally: Tally) 
 	if _run != null:  # there the score is what it's about
 		_time.text = "0"
 		show_big = func(number: float) -> void: _time.text = Purse.with_commas(roundi(number))
+	elif _rush != null and not _rush.is_finished:
+		show_big = func(_number: float) -> void: _time.text = "%d of %d" % [_rush.beaten, _rush.total]
+		show_big.call(0.0)
 	_count.tween_method(show_big, 0.0, night.seconds if _run == null else float(_run.score), TIME_SECONDS) \
 			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	if _run != null:
+	if _run != null or _rush != null:
 		best = null
-	var is_best := counts and night.beats(best) if _run == null else counts and _run.score > _run.best
+	var is_best := counts and BossRush.is_record(_rush) if _rush != null else counts and night.beats(best) if _run == null else counts and _run.score > _run.best
 	_best_time.modulate.a = 0.0
 	if not counts:
 		_best_time.text = "Test night: doesn't count"
 	elif _run != null:
 		_best_time.text = "Best score today!" if is_best else "Best score today: %s" % Purse.with_commas(_run.best)
+	elif _rush != null:
+		_best_time.text = "New best time!" if is_best else "Best time: %s" % Night.clock(_rush.best) if _rush.best > 0.0 else ""
 	elif best == null:
 		_best_time.text = "Your first night!"
 	else:
@@ -162,12 +177,18 @@ func _fill(night: Night, best: Night, counts: bool, build: Build, tally: Tally) 
 		_add_cell(Night.clock(night.seconds), 40, Color.WHITE, true)
 		if _run.is_finished:
 			_add_number("Quick boss", _run.bonus, -1, 1.05)
+	if _rush != null and not _rush.is_finished:
+		_add_cell("Time", 36, GREY, false)
+		_add_cell(Night.clock(night.seconds), 40, Color.WHITE, true)
 	_add_number("Level", night.level, best.level if best != null else -1, 1.1)
-	_add_number("Killed", night.killed, best.killed if best != null else -1, 1.2)
+	if _rush == null:
+		_add_number("Killed", night.killed, best.killed if best != null else -1, 1.2)
 	_add_number("Gold", night.gold, best.gold if best != null else -1, 1.3)
 	if _run != null and _run.gold > 0:
 		_add_number("Reward", _run.gold, -1, 1.35)
 		_add_number("Golden petals", _run.petals, -1, 1.4)
+	if _rush != null and _rush.petals > 0:
+		_add_number("Golden petals", _rush.petals, -1, 1.4)
 	_add_saved(best != null)
 	_fill_weapons(build, tally)
 	Carried.fill(_charms, build.charm_ids().filter(func(id: StringName) -> bool: return id != Finds.GRAVE_CANDLE), build, CHARM_SIZE)

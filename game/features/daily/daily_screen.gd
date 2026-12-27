@@ -1,14 +1,17 @@
 class_name DailyScreen
 extends ColorRect
-## Today's run on a card: where, who you play as, the special rule, what it gives and your best score today.
+## Today's run on a card: where, who you play as, the special rule, what it gives and your best score today. The button
+## under it turns the card over to the boss rush.
 
 signal wants_to_run
+signal wants_to_rush
 signal closed
 
 const GUARD_SECONDS := 0.3
 const SIDE := 36.0
 const TOP := 150.0
 const DONE_HEIGHT := 96.0
+const OTHER_HEIGHT := 104.0
 const DARK := Color("1b1624")
 const GREY := Color("a29cb8")
 const PAPER := Color("2a2338")
@@ -16,7 +19,10 @@ const EDGE := Color("5d5080")
 
 var _sounds: Sounds
 var _open_since: int = 0
+var _title: Label
 var _left: Label
+var _is_rush: bool = false  # what the card shows
+var _other := Button.new()
 var _scroll := ScrollContainer.new()
 var _list := VBoxContainer.new()
 
@@ -30,7 +36,8 @@ func _init(sounds: Sounds) -> void:
 	head.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	head.offset_top = 24.0
 	head.add_theme_constant_override("separation", 0)
-	head.add_child(_centred("Daily run", 60, Color.WHITE))
+	_title = _centred("", 60, Color.WHITE)
+	head.add_child(_title)
 	_left = _centred("", 30, GREY)
 	head.add_child(_left)
 	add_child(head)
@@ -38,7 +45,7 @@ func _init(sounds: Sounds) -> void:
 	_scroll.offset_left = SIDE
 	_scroll.offset_right = -SIDE
 	_scroll.offset_top = TOP
-	_scroll.offset_bottom = -40.0 - DONE_HEIGHT - 20.0
+	_scroll.offset_bottom = -40.0 - DONE_HEIGHT - 16.0 - OTHER_HEIGHT - 16.0
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	add_child(_scroll)
@@ -46,6 +53,18 @@ func _init(sounds: Sounds) -> void:
 	_list.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_list.add_theme_constant_override("separation", 14)
 	_scroll.add_child(_list)
+	_other.focus_mode = Control.FOCUS_NONE
+	_other.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	_other.offset_left = SIDE
+	_other.offset_right = -SIDE
+	_other.offset_top = -40.0 - DONE_HEIGHT - 16.0 - OTHER_HEIGHT
+	_other.offset_bottom = -40.0 - DONE_HEIGHT - 16.0
+	for state: String in ["normal", "hover", "pressed", "disabled"]:
+		_other.add_theme_stylebox_override(state, LevelCard.make_box(Color("231d30"), EDGE))
+	_other.pressed.connect(func() -> void:
+		_sounds.play(&"card", 0.8)
+		_turn(not _is_rush))
+	add_child(_other)
 	var row := HBoxContainer.new()
 	row.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	row.offset_left = SIDE
@@ -56,16 +75,86 @@ func _init(sounds: Sounds) -> void:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(row)
 	row.add_child(_make_button("Back", PAPER, EDGE, 1.0, close))
-	row.add_child(_make_button("Play", Color(0.3, 0.24, 0.1), LevelCard.GOLD, 2.0, func() -> void: wants_to_run.emit()))
+	row.add_child(_make_button("Play", Color(0.3, 0.24, 0.1), LevelCard.GOLD, 2.0, func() -> void:
+		if _is_rush:
+			wants_to_rush.emit()
+		else:
+			wants_to_run.emit()))
 	hide()
 
 
 func begin() -> void:
 	_open_since = Time.get_ticks_msec()
 	DailyRun.look()
-	_fill(DailyRun.today())
-	_scroll.scroll_vertical = 0
+	_turn(false)
 	show()
+
+
+func _turn(to_rush: bool) -> void:
+	_is_rush = to_rush
+	_title.text = "Boss rush" if to_rush else "Daily run"
+	for old: Node in _list.get_children():
+		_list.remove_child(old)
+		old.queue_free()
+	if to_rush:
+		_fill_rush()
+	else:
+		_fill(DailyRun.today())
+	_fill_other()
+	_scroll.scroll_vertical = 0
+
+
+## The button to the other side of the card.
+func _fill_other() -> void:
+	for old: Node in _other.get_children():
+		_other.remove_child(old)
+		old.queue_free()
+	var is_open := _is_rush or BossRush.is_open()
+	_other.disabled = not is_open
+	var row := HBoxContainer.new()
+	row.set_anchors_preset(Control.PRESET_FULL_RECT)
+	row.offset_left = 24.0
+	row.offset_right = -24.0
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 22)
+	row.modulate.a = 1.0 if is_open else 0.55
+	row.add_child(ShopScreen.make_picture("visitors/fire_0" if _is_rush else "enemies/nightmare", Vector2.ONE * 72.0))
+	var words := VBoxContainer.new()
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	words.add_theme_constant_override("separation", 0)
+	words.add_child(LevelCard.make_line("Daily run" if _is_rush else "Boss rush", 36, Color.WHITE))
+	words.add_child(LevelCard.make_line("Back to today's run" if _is_rush else "All your bosses in a row" if is_open else "First reach dawn", 26, GREY))
+	row.add_child(words)
+	_other.add_child(row)
+
+
+func _fill_rush() -> void:
+	_left.text = "Each is tougher than the last"
+	var kinds := EnemyKind.load_all()
+	var known := BossRush.known()
+	var row := _add_row(EDGE)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 14)
+	for boss: StringName in BossRush.order():
+		if boss in known:
+			row.add_child(ShopScreen.make_picture("enemies/" + kinds[EnemyKind.find(kinds, boss)].last_picture(), Vector2.ONE * 104.0))
+		else:
+			var unknown := _centred("?", 72, EDGE)
+			unknown.custom_minimum_size = Vector2.ONE * 104.0
+			unknown.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			row.add_child(unknown)
+	var missing := BossRush.order().size() - known.size()
+	if missing > 0:
+		_list.add_child(_centred("Beat %d more in your nights to meet them here" % missing, 28, GREY))
+	var who := Characters.current()
+	_add_card(who.picture, "Play as %s" % _with_the(who.name), "Your garlic plant helps")
+	_add_card("icons/garlic_power", "%d level-ups" % BossRush.levels(), "Before every fight. After it you get some health back", null, true)
+	var is_paid := BossRush.has_paid(known.size())
+	var best := BossRush.best_of(known.size())
+	_add_prize("%d gold a boss" % BossRush.gold(), "Best time: %s" % Night.clock(best) if best > 0.0 else "The first time you beat them all gives",
+			is_paid, [[Purse.PETAL, BossRush.petals(), GoalsScreen.PINK]])
 
 
 ## Also the phone's back button.
@@ -76,9 +165,6 @@ func close() -> void:
 
 func _fill(plan: DailyRun.Plan) -> void:
 	_left.text = Daily.time_left().replace("New ones", "The next one")
-	for old: Node in _list.get_children():
-		_list.remove_child(old)
-		old.queue_free()
 	var kinds := EnemyKind.load_all()
 	var last := kinds[EnemyKind.find(kinds, DailyRun.boss_of(plan.place))]
 	_add_card("enemies/" + last.last_picture(), Places.find(plan.place).name, "5 minutes, and then %s comes" % _with_the(last.name))
@@ -119,17 +205,24 @@ func _add_card(picture: String, title: String, text: String, weapon: WeaponKind 
 
 func _add_reward() -> void:
 	var is_done := DailyRun.is_done_today()
+	var best := DailyRun.best_today()
+	_add_prize("Finished today!" if is_done else "Beat the boss",
+			"Best score today: %s" % Purse.with_commas(best) if best > 0 else "The first time each day gives", is_done,
+			[[Purse.COIN, DailyRun.gold(), LevelCard.GOLD], [Purse.PETAL, DailyRun.petals(), GoalsScreen.PINK]])
+
+
+## prizes: picture, number and colour of each. They are pale once you have had them.
+func _add_prize(title: String, text: String, is_done: bool, prizes: Array) -> void:
 	var row := _add_row(GoalsScreen.DONE_EDGE if is_done else EDGE, GoalsScreen.DONE_PAPER if is_done else PAPER)
 	var words := VBoxContainer.new()
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	words.add_theme_constant_override("separation", 2)
-	words.add_child(LevelCard.make_line("Finished today!" if is_done else "Beat the boss", 34, Color.WHITE))
-	var best := DailyRun.best_today()
-	words.add_child(LevelCard.make_line("Best score today: %s" % Purse.with_commas(best) if best > 0 else "The first time each day gives", 28, Color("cfc8e0")))
+	words.add_child(LevelCard.make_line(title, 34, Color.WHITE))
+	words.add_child(LevelCard.make_line(text, 28, Color("cfc8e0")))
 	row.add_child(words)
-	for part: Array in [[Purse.COIN, DailyRun.gold(), LevelCard.GOLD], [Purse.PETAL, DailyRun.petals(), GoalsScreen.PINK]]:
+	for part: Array in prizes:
 		var purse := Purse.new(40, part[0])
 		purse.show_gold(part[1])
 		purse.tint(part[2])

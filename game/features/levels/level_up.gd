@@ -110,6 +110,13 @@ func gather(worth: int) -> void:
 		_show_bar()
 
 
+## So many levels at once, for nothing. Only when nothing else is going on.
+func give(levels: int) -> void:
+	build.level += levels
+	_to_choose += levels
+	_begin_build_up()
+
+
 ## A tap skips the build-up.
 func _input(event: InputEvent) -> void:
 	var touch := event as InputEventScreenTouch

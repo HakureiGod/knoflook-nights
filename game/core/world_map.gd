@@ -74,7 +74,8 @@ func travel(path: String) -> void:
 ## Another world from the same recipe.
 func begin(new_seed: int) -> void:
 	_seed = new_seed
-	edge = Edge.new(float(_recipe.size), Vector2(start) + Vector2(0.5, 0.5), new_seed)
+	edge = Edge.new(float(_recipe.size), Vector2(start) + Vector2(0.5, 0.5), new_seed,
+			float(_recipe.get("round", Edge.ROUND)), float(_recipe.get("wavy", Edge.WAVY)))
 	_caves = Caves.new(_recipe, new_seed) if _recipe.has("caves") else null
 	_rails = Rails.new(_caves, is_rock, float(_recipe.get("rails", 0.0))) if _caves != null else null
 	indoors = null
@@ -200,7 +201,7 @@ func nearest_walkable(point: Vector2) -> Vector2:
 
 ## Far out in the open water there is no shore to look for.
 func depth_at(column: int, row: int, most: int) -> int:
-	if _shallow > 0.0 and edge.beyond(Vector2(column, row)) > Edge.WAVY + most:
+	if _shallow > 0.0 and edge.beyond(Vector2(column, row)) > edge.wavy + most:
 		return most
 	return super(column, row, most)
 
@@ -375,8 +376,17 @@ func _make_ground(block: Vector2i) -> PackedByteArray:
 				_lay_path(ground, area, _crossing(cell), _crossing(cell + Vector2i.DOWN), true)
 	if _is_wet_there.size() > MOST_KEPT:
 		_is_wet_there.clear()
+	if _recipe.has("trampled_from"):
+		_trample(ground, area, float(_recipe.trampled_from))
 	_end_world(ground, area)
 	return ground
+
+
+## Bare earth, from so many metres inside the border: an arena.
+func _trample(ground: PackedByteArray, area: Rect2i, metres: float) -> void:
+	for number: int in ground.size():
+		if edge.beyond_square(area.position.x + number % BLOCK, area.position.y + number / BLOCK) < -metres:
+			ground[number] = DIRT_CODE
 
 
 ## What lies beyond the edge. In a marsh the water gets deep there bit by bit.

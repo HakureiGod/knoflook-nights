@@ -1,6 +1,6 @@
 class_name RunIntro
 extends ColorRect
-## The dark between the campfire and a daily run. It says where you go and what is special, while the world of today is
+## The dark between the campfire and a daily run or a boss rush. It says where you go and what is special, while the world of today is
 ## made behind it.
 
 signal covered  ## all dark: make the world now
@@ -29,15 +29,19 @@ func _init() -> void:
 
 
 func begin(plan: DailyRun.Plan) -> void:
+	tell(Places.find(plan.place).name, plan.rule.icon, plan.rule.name, plan.rule.text)
+
+
+func tell(where: String, icon: String, title: String, text: String) -> void:
 	for old: Node in _words.get_children():
 		_words.remove_child(old)
 		old.queue_free()
-	_add(Places.find(plan.place).name, 44, Color.WHITE)
-	var picture := ShopScreen.make_picture(plan.rule.icon, Vector2.ONE * 150.0)
+	_add(where, 44, Color.WHITE)
+	var picture := ShopScreen.make_picture(icon, Vector2.ONE * 150.0)
 	picture.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_words.add_child(picture)
-	_add(plan.rule.name, 76, LevelCard.GOLD)
-	_add(plan.rule.text, 36, Color("cfc8e0"))
+	_add(title, 76, LevelCard.GOLD)
+	_add(text, 36, Color("cfc8e0"))
 	stop()
 	modulate.a = 0.0
 	show()

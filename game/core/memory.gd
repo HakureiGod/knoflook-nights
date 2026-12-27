@@ -34,6 +34,7 @@ static var read_recipes: int = 0  # how many of those you have seen in the book
 
 static var daily: Dictionary = {}  # today's goals and how far you are: Daily knows what is in it
 static var run: Dictionary = {}  # the daily run of the last day you played or looked: DailyRun knows what is in it
+static var rush: Dictionary = {}  # your times in the boss rush: BossRush knows what is in it
 static var petals: int = 0  # golden ones, for looks
 static var mail: Array = []  # letters: Mail knows what is in them
 static var had_mail: Array[StringName] = []  # which letters have come, also those that are gone
@@ -62,6 +63,7 @@ static func load_all() -> void:
 	place_bests.clear()
 	daily = {}
 	run = {}
+	rush = {}
 	mail = []
 	had_mail.clear()
 	is_new = true
@@ -86,6 +88,9 @@ static func load_all() -> void:
 	var kept_run: Variant = saved.get_value("daily", "run", {})
 	if kept_run is Dictionary:
 		run = kept_run
+	var kept_rush: Variant = saved.get_value("daily", "rush", {})
+	if kept_rush is Dictionary:
+		rush = kept_rush
 	var kept_mail: Variant = saved.get_value("mail", "letters", [])
 	if kept_mail is Array:
 		mail = kept_mail
@@ -199,6 +204,16 @@ static func keep_run(today: Dictionary, extra_gold: int, extra_petals: int) -> v
 	saved.set_value("daily", "run", run)
 	saved.set_value("daily", "petals", petals)
 	saved.set_value("nights", "gold", gold)
+	_write(saved)
+
+
+## Your times in the boss rush, and the petals they gave.
+static func keep_rush(times: Dictionary, extra_petals: int) -> void:
+	rush = times
+	petals += extra_petals
+	var saved := _read()
+	saved.set_value("daily", "rush", rush)
+	saved.set_value("daily", "petals", petals)
 	_write(saved)
 
 

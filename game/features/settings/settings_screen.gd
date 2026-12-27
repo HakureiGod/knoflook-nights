@@ -3,8 +3,11 @@ extends Question
 ## Music, sounds, vibration, shake and flashes. Every change works at once and is kept.
 
 signal closed
+signal save_deleted  ## they are sure
 
 const HAS_MUSIC := false  # its volume shows once there is music
+
+var can_delete: bool = true  ## only at the campfire, not in the middle of a night
 
 var _sounds: Sounds
 
@@ -28,6 +31,21 @@ func begin() -> void:
 	_add_switch("Screen shake", Settings.shake, func(is_on: bool) -> void: Settings.shake = is_on)
 	_add_switch("Flashes", Settings.flashes, func(is_on: bool) -> void: Settings.flashes = is_on)
 	_add_button("Done", 48, true, closed.emit)
+	if can_delete:
+		_add_button("Delete save", 30, false, _ask_to_delete)
+	_open()
+
+
+func _ask_to_delete() -> void:
+	_sounds.play(&"choose")
+	_clear()
+	_add_line("Delete your save?", 56, Menu.RED)
+	_add_line("Everything starts over: your gold and petals, characters, garlic plant, goals, recipes, places, mail and best nights.", 34, Color("c8d3e0"))
+	_add_line("You can't undo this.", 38, Color.WHITE)
+	_add_button("Keep my save", 52, true, begin)
+	_add_button("Delete everything", 34, false, func() -> void:
+		save_deleted.emit()
+		closed.emit())
 	_open()
 
 
