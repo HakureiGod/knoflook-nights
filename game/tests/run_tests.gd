@@ -9,6 +9,7 @@ extends SceneTree
 
 func _initialize() -> void:
 	await process_frame  # let the project finish loading
+	Daily.is_on = false  # today's goals would make every day another test
 	Settings.use_defaults()  # what somebody chose in the game doesn't matter here
 	var total := 0
 	var failed := 0

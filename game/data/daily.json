@@ -1,0 +1,34 @@
+{
+  "sizes": [
+    {"gold": 60, "petals": 2, "goals": [
+      {"id": "killed", "text": "Beat 200 enemies", "counts": "killed", "need": 200, "icon": "enemies/slime_blue_ground"},
+      {"id": "opened", "text": "Open 2 chests", "counts": "opened", "need": 2, "icon": "chests/chest"},
+      {"id": "broken", "text": "Break 15 pumpkins and crates", "counts": "broken", "need": 15, "icon": "enemies/pumpkin"},
+      {"id": "eaten", "text": "Eat 2 pieces of food", "counts": "eaten", "need": 2, "icon": "finds/food"},
+      {"id": "level", "text": "Reach level 8", "counts": "level", "need": 8, "is_most": true, "icon": "cloves/clove_big"},
+      {"id": "seconds", "text": "Hold out for 4 minutes", "counts": "seconds", "need": 240, "is_most": true, "is_clock": true, "icon": "spots/fire_low_0"},
+      {"id": "weapons", "text": "Have three weapons in one night", "counts": "weapons", "need": 3, "is_most": true, "icon": "icons/pickaxe"}
+    ]},
+    {"gold": 90, "petals": 3, "goals": [
+      {"id": "killed_more", "text": "Beat 900 enemies", "counts": "killed", "need": 900, "icon": "enemies/slime_blue_ground"},
+      {"id": "opened_more", "text": "Open 6 chests", "counts": "opened", "need": 6, "icon": "chests/chest"},
+      {"id": "evolved", "text": "Evolve a weapon", "counts": "evolved", "need": 1, "icon": "icons/golden_aioli"},
+      {"id": "level_more", "text": "Reach level 18", "counts": "level", "need": 18, "is_most": true, "icon": "cloves/clove_big"},
+      {"id": "seconds_more", "text": "Hold out for 6 minutes", "counts": "seconds", "need": 360, "is_most": true, "is_clock": true, "icon": "visitors/fire_0"},
+      {"id": "dug", "text": "Dig up a treasure", "counts": "dug", "need": 1, "icon": "treasure/mark"},
+      {"id": "bought", "text": "Buy something from the merchant", "counts": "bought", "need": 1, "icon": "visitors/merchant_cap"},
+      {"id": "broken_more", "text": "Break 40 pumpkins and crates", "counts": "broken", "need": 40, "icon": "enemies/pumpkin"}
+    ]},
+    {"gold": 150, "petals": 5, "goals": [
+      {"id": "killed_most", "text": "Beat 2,500 enemies", "counts": "killed", "need": 2500, "icon": "enemies/slime_king_ground"},
+      {"id": "opened_most", "text": "Open 12 chests", "counts": "opened", "need": 12, "icon": "chests/chest"},
+      {"id": "evolved_more", "text": "Evolve three weapons", "counts": "evolved", "need": 3, "icon": "icons/dragon_skillet"},
+      {"id": "level_most", "text": "Reach level 25", "counts": "level", "need": 25, "is_most": true, "icon": "cloves/clove_big"},
+      {"id": "seconds_most", "text": "Hold out for 9 minutes", "counts": "seconds", "need": 540, "is_most": true, "is_clock": true, "icon": "visitors/fire_1"},
+      {"id": "gravekeeper", "text": "Beat the Gravekeeper", "counts": "gravekeeper", "need": 1, "icon": "enemies/gravekeeper", "after": "gravekeeper"},
+      {"id": "giant_bat", "text": "Beat Echowing in the mine", "counts": "giant_bat", "need": 1, "icon": "enemies/giant_bat_a", "after": "dawn"},
+      {"id": "giant_toad", "text": "Beat the toad in the marsh", "counts": "giant_toad", "need": 1, "icon": "enemies/giant_toad_a", "after": "dawn_mine"},
+      {"id": "wisps", "text": "Follow 2 golden wisps", "counts": "wisp", "need": 2, "icon": "marsh/wisp_gold_0", "after": "dawn_mine"}
+    ]}
+  ]
+}

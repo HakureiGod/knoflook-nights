@@ -32,6 +32,8 @@ static var hard: int = HARD_NEW  # whether the next night is a hard one
 static var read_recipes: int = 0  # how many of those you have seen in the book
 
 
+static var daily: Dictionary = {}  # today's goals and how far you are: Daily knows what is in it
+static var petals: int = 0  # golden ones, for looks
 static var place: StringName = Places.FIRST  # where the next night is
 static var been: Array[StringName] = []  # places you have visited while they were open
 static var place_bests: Dictionary[StringName, Night] = {}  # the best night in each of them, but the first
@@ -55,6 +57,7 @@ static func load_all() -> void:
 	weapons.clear()
 	been.clear()
 	place_bests.clear()
+	daily = {}
 	is_new = true
 	var saved := _read()
 	_read_names(saved.get_value("people", "met", []), met)
@@ -70,6 +73,10 @@ static func load_all() -> void:
 	_read_names(saved.get_value("recipes", "found", []), recipes)
 	_read_names(saved.get_value("weapons", "found", []), weapons)
 	hard = int(saved.get_value("nights", "hard", HARD_NEW))
+	petals = maxi(0, int(saved.get_value("daily", "petals", 0)))
+	var today: Variant = saved.get_value("daily", "today", {})
+	if today is Dictionary:
+		daily = today
 	read_recipes = int(saved.get_value("recipes", "read", 0))
 	_read_names(saved.get_value("heroes", "bought", []), heroes)
 	hero = StringName(str(saved.get_value("heroes", "plays", Characters.FIRST)))
@@ -154,6 +161,18 @@ static func keep_recipe(id: StringName, extra_gold: int) -> void:
 	gold += extra_gold
 	var saved := _read()
 	saved.set_value("recipes", "found", _as_text(recipes))
+	saved.set_value("nights", "gold", gold)
+	_write(saved)
+
+
+## Today's goals and what they gave: always together, so you get it exactly once.
+static func keep_daily(today: Dictionary, extra_gold: int, extra_petals: int) -> void:
+	daily = today
+	gold += extra_gold
+	petals += extra_petals
+	var saved := _read()
+	saved.set_value("daily", "today", daily)
+	saved.set_value("daily", "petals", petals)
 	saved.set_value("nights", "gold", gold)
 	_write(saved)
 

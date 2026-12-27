@@ -18,6 +18,8 @@ class Goal:
 	var is_secret: bool
 	var icon: String  ## in assets/art, without .png
 	var gold: int
+	var petals: int = 0  ## golden petals: only from daily goals
+	var is_daily: bool = false  ## then Daily counts it
 	var character: StringName  ## or &""
 	var name: String  ## of the character
 	var after: StringName  ## the goal that makes this one possible, or &""
@@ -84,7 +86,7 @@ static func keep() -> void:
 
 
 static func has(goal: Goal) -> bool:
-	return goal.id in _reached
+	return Daily.has(goal) if goal.is_daily else goal.id in _reached
 
 
 static func has_id(id: StringName) -> bool:
@@ -97,6 +99,8 @@ static func has_character(character: StringName) -> bool:
 
 ## Up to need.
 static func progress(goal: Goal) -> int:
+	if goal.is_daily:
+		return Daily.progress(goal)
 	return goal.need if has(goal) else mini(_counts.get(goal.counts, 0), goal.need)
 
 
@@ -151,18 +155,22 @@ static func _load_all() -> Array[Goal]:
 	var found: Array[Goal] = []
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FILE))
 	for entry: Dictionary in data.goals:
-		var goal := Goal.new()
-		goal.id = StringName(entry.id)
-		goal.text = entry.text
-		goal.counts = StringName(entry.counts)
-		goal.need = int(entry.need)
-		goal.is_most = entry.get("is_most", false)
-		goal.is_clock = entry.get("is_clock", false)
-		goal.is_secret = entry.get("is_secret", false)
-		goal.icon = entry.icon
-		goal.gold = int(entry.get("gold", 0))
-		goal.character = StringName(entry.get("character", ""))
-		goal.after = StringName(entry.get("after", ""))
-		goal.name = entry.get("name", "")
-		found.append(goal)
+		found.append(read(entry))
 	return found
+
+
+static func read(entry: Dictionary) -> Goal:
+	var goal := Goal.new()
+	goal.id = StringName(entry.id)
+	goal.text = entry.text
+	goal.counts = StringName(entry.counts)
+	goal.need = int(entry.need)
+	goal.is_most = entry.get("is_most", false)
+	goal.is_clock = entry.get("is_clock", false)
+	goal.is_secret = entry.get("is_secret", false)
+	goal.icon = entry.icon
+	goal.gold = int(entry.get("gold", 0))
+	goal.character = StringName(entry.get("character", ""))
+	goal.after = StringName(entry.get("after", ""))
+	goal.name = entry.get("name", "")
+	return goal

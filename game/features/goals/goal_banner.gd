@@ -4,7 +4,7 @@ extends Panel
 
 const WIDE := 640.0
 const HIGH := 132.0
-const FROM_TOP := 0.165  # of the screen: under the clock and the numbers
+const FROM_TOP := 0.262  # of the screen: under the clock and the small map
 const IN_SECONDS := 0.3
 const STAYS := 2.6
 const OUT_SECONDS := 0.25

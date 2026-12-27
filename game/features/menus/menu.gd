@@ -229,16 +229,19 @@ func show_hard() -> void:
 		_hard.add_theme_stylebox_override(state, box)
 
 
-## The goal that is closest to done.
+## The goal of today that is closest to done, or else one of all your nights.
 func show_goal() -> void:
 	for old: Node in _next_goal.get_children():
 		_next_goal.remove_child(old)
 		old.queue_free()
-	var goals := Goals.closest(1)
+	Daily.refresh()
+	var goals := Daily.left()
+	if goals.is_empty():
+		goals = Goals.closest(1)
 	_next_goal.visible = not goals.is_empty()
 	if goals.is_empty():
 		return
-	var line := GoalLine.new(goals[0], 28)
+	var line := GoalLine.new(goals[0], 28, Color.WHITE, goals[0].is_daily)
 	line.set_anchors_preset(Control.PRESET_FULL_RECT)
 	line.offset_left = 22.0
 	line.offset_right = -22.0

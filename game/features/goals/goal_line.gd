@@ -9,11 +9,11 @@ var _part: float
 var _bar: Control  # null when there is nothing to count
 
 
-func _init(goal: Goals.Goal, font_size: int = 30, words: Color = Color.WHITE) -> void:
+func _init(goal: Goals.Goal, font_size: int = 30, words: Color = Color.WHITE, says_today: bool = false) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_theme_constant_override("separation", 4)
 	_part = Goals.part(goal)
-	var text := LevelCard.make_line(goal.text, font_size, words)
+	var text := LevelCard.make_line(("Today: " if says_today else "") + goal.text, font_size, words)
 	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(text)
 	if goal.need == 1:  # not yet, and that's all there is to tell

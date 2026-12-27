@@ -13,6 +13,9 @@ const GREY := Color("95a0bd")
 const DARK := Color("1c1712")
 const PAPER := Color("2b241c")
 const EDGE := Color("6b5238")
+const TODAY_PAPER := Color("33202f")
+const TODAY_EDGE := Color("b8607e")
+const PINK := Color("ffb0a0")
 const DONE_PAPER := Color("22372a")
 const DONE_EDGE := Color("63ab3f")
 
@@ -68,10 +71,14 @@ func _init(sounds: Sounds) -> void:
 func begin() -> void:
 	_open_since = Time.get_ticks_msec()
 	Memory.look_at_goals()
+	Daily.refresh()  # it may be past midnight
+	Daily.look()
 	_count.text = "All done!" if Goals.is_all_done() else "%d of %d done" % [Goals.done_count(), Goals.total()]
 	for old: Node in _list.get_children():
 		_list.remove_child(old)
 		old.queue_free()
+	if not Daily.today.is_empty():
+		_add_today()
 	var last: Array[Goals.Goal] = []
 	for goal: Goals.Goal in Goals.closest():
 		_list.add_child(_make_card(goal))
@@ -100,7 +107,38 @@ static func make_reward(goal: Goals.Goal, is_known: bool) -> Control:
 	purse.alignment = BoxContainer.ALIGNMENT_END
 	purse.show_gold(goal.gold)
 	purse.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	return purse
+	if goal.petals == 0:
+		return purse
+	var both := VBoxContainer.new()
+	both.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	both.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	both.add_theme_constant_override("separation", 0)
+	both.add_child(purse)
+	var petals := Purse.new(34, Purse.PETAL)
+	petals.alignment = BoxContainer.ALIGNMENT_END
+	petals.show_gold(goal.petals)
+	petals.tint(PINK)
+	both.add_child(petals)
+	return both
+
+
+## The three of today, with the petals you have.
+func _add_today() -> void:
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var lines := VBoxContainer.new()
+	lines.add_theme_constant_override("separation", -4)
+	lines.add_child(LevelCard.make_line("Today" if not Daily.left().is_empty() else "Today: all done!", 42, Color.WHITE))
+	lines.add_child(LevelCard.make_line(Daily.time_left(), 28, GREY))
+	row.add_child(_wide(lines))
+	var petals := Purse.new(44, Purse.PETAL)
+	petals.show_gold(Memory.petals)
+	petals.tint(PINK)
+	row.add_child(petals)
+	_list.add_child(row)
+	for goal: Goals.Goal in Daily.today:
+		_list.add_child(_make_card(goal))
+	_list.add_child(LevelCard.make_line("All your nights", 42, Color.WHITE))
 
 
 func _make_card(goal: Goals.Goal) -> PanelContainer:
@@ -108,7 +146,8 @@ func _make_card(goal: Goals.Goal) -> PanelContainer:
 	var is_hidden := goal.is_secret and not is_done
 	var card := PanelContainer.new()
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var box := LevelCard.make_box(DONE_PAPER if is_done else PAPER, DONE_EDGE if is_done else EDGE)
+	var box := LevelCard.make_box(DONE_PAPER if is_done else TODAY_PAPER if goal.is_daily else PAPER,
+		DONE_EDGE if is_done else TODAY_EDGE if goal.is_daily else EDGE)
 	box.content_margin_left = 22.0
 	box.content_margin_right = 22.0
 	box.content_margin_top = 12.0

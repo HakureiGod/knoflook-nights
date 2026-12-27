@@ -1185,10 +1185,11 @@ func _end_night(title: String, wait: float = NightEnd.FALL_SECONDS) -> void:
 		Memory.remember_night(night, Characters.current().id, _place)
 		Memory.add_gold(night.gold)
 		Goals.keep()
-		saved -= Goals.gold_of(Goals.tonight) + Recipes.GOLD * Recipes.tonight.size()  # that was added right away
+		Daily.keep()
+		saved -= Goals.gold_of(Goals.tonight + Daily.tonight) + Recipes.GOLD * Recipes.tonight.size()  # that was added right away
 	_goal_banner.stop()
 	_night_end.use_gold(saved, Memory.gold)
-	_night_end.use_goals(Goals.tonight)
+	_night_end.use_goals(Goals.tonight + Daily.tonight)
 	_night_end.begin(night, best, counts, _level_up.build, _tally, title, wait)
 
 
@@ -1223,13 +1224,14 @@ func _keep_purse() -> void:
 		return
 	_purse_kept_at = _waves.seconds
 	Goals.keep()
+	Daily.keep()
 	Memory.keep_purse(0 if _is_test_night else _level_up.build.gold)
 
 
 ## Tells it when that reaches a goal. In a test crowd nothing counts.
 func _count_goal(what: StringName, amount: int = 1) -> void:
 	if _waves != null and not _is_in_camp:
-		_tell_goals(Goals.count(what, amount))
+		_tell_goals(Goals.count(what, amount) + Daily.count(what, amount))
 
 
 func _tell_goals(news: Array[Goals.Goal]) -> void:
@@ -1258,6 +1260,7 @@ func _watch_goals() -> void:
 	if not _has_caught_up and _waves.seconds > CATCH_UP_AT:
 		_has_caught_up = true
 		_tell_goals(Goals.catch_up())
+	_tell_goals(Daily.count(&"level", _level_up.build.level))  # Goals would add them up
 	_count_goal(&"seconds", Night.whole_seconds(_waves.seconds))
 	_earn(_wages.due(_waves.seconds))
 	var is_there := _camp.visible and not _is_inside and _hero.place.distance_to(_camp.fire()) < BY_FIRE
@@ -2334,6 +2337,7 @@ func _start_over(in_parts: bool = false) -> void:
 	_by_fire = 0.0
 	_goal_banner.stop()
 	Goals.begin_night()
+	Daily.refresh()
 	_has_caught_up = false
 	Recipes.begin_night()
 	_new_recipe = null

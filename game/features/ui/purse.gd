@@ -1,17 +1,20 @@
 class_name Purse
 extends HBoxContainer
-## A coin with a number: all the gold you have saved.
+## A coin with a number: all the gold you have saved. Or a golden petal.
+
+const COIN := "chests/coin"
+const PETAL := "goals/petal"
 
 var _number: Label
 
 
-func _init(font_size: int = 40) -> void:
+func _init(font_size: int = 40, picture: String = COIN) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_theme_constant_override("separation", 12)
 	_number = LevelCard.make_line("0", font_size, LevelCard.GOLD)
 	_number.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_number.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	add_child(ShopScreen.make_picture("chests/coin", Vector2.ONE * font_size))
+	add_child(ShopScreen.make_picture(picture, Vector2.ONE * font_size))
 	add_child(_number)
 
 
