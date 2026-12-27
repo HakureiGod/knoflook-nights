@@ -34,6 +34,8 @@ static var read_recipes: int = 0  # how many of those you have seen in the book
 
 static var daily: Dictionary = {}  # today's goals and how far you are: Daily knows what is in it
 static var petals: int = 0  # golden ones, for looks
+static var mail: Array = []  # letters: Mail knows what is in them
+static var had_mail: Array[StringName] = []  # which letters have come, also those that are gone
 static var place: StringName = Places.FIRST  # where the next night is
 static var been: Array[StringName] = []  # places you have visited while they were open
 static var place_bests: Dictionary[StringName, Night] = {}  # the best night in each of them, but the first
@@ -58,6 +60,8 @@ static func load_all() -> void:
 	been.clear()
 	place_bests.clear()
 	daily = {}
+	mail = []
+	had_mail.clear()
 	is_new = true
 	var saved := _read()
 	_read_names(saved.get_value("people", "met", []), met)
@@ -77,6 +81,10 @@ static func load_all() -> void:
 	var today: Variant = saved.get_value("daily", "today", {})
 	if today is Dictionary:
 		daily = today
+	var kept_mail: Variant = saved.get_value("mail", "letters", [])
+	if kept_mail is Array:
+		mail = kept_mail
+	_read_names(saved.get_value("mail", "had", []), had_mail)
 	read_recipes = int(saved.get_value("recipes", "read", 0))
 	_read_names(saved.get_value("heroes", "bought", []), heroes)
 	hero = StringName(str(saved.get_value("heroes", "plays", Characters.FIRST)))
@@ -172,6 +180,20 @@ static func keep_daily(today: Dictionary, extra_gold: int, extra_petals: int) ->
 	petals += extra_petals
 	var saved := _read()
 	saved.set_value("daily", "today", daily)
+	saved.set_value("daily", "petals", petals)
+	saved.set_value("nights", "gold", gold)
+	_write(saved)
+
+
+## The letters, and the gift out of one: always together, so you get it exactly once.
+static func keep_mail(letters: Array, had: Array[StringName], extra_gold: int, extra_petals: int) -> void:
+	mail = letters
+	had_mail = had.duplicate()
+	gold += extra_gold
+	petals += extra_petals
+	var saved := _read()
+	saved.set_value("mail", "letters", mail)
+	saved.set_value("mail", "had", _as_text(had_mail))
 	saved.set_value("daily", "petals", petals)
 	saved.set_value("nights", "gold", gold)
 	_write(saved)

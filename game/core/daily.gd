@@ -153,6 +153,11 @@ static func words(minutes: int) -> String:
 	return "%d hour%s" % [hours, "" if hours == 1 else "s"]
 
 
+## The day that today's goals belong to.
+static func day() -> int:
+	return _day
+
+
 ## Days since 1970, by the clock of the phone.
 static func _date() -> int:
 	if tried_day > 0:

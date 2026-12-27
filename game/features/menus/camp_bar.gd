@@ -12,6 +12,7 @@ const HEROES := &"heroes"
 const PLANT := &"plant"
 const GOALS := &"goals"
 const RECIPES := &"recipes"
+const MAIL := &"mail"  # not in the bar: its button is at the top
 const NAMES: Dictionary[StringName, String] = {HEROES: "Heroes", PLANT: "Plant", GOALS: "Goals", RECIPES: "Recipes"}
 const PICTURES: Dictionary[StringName, String] = {PLANT: "icons/garlic_power", GOALS: "goals/board", RECIPES: "recipes/book"}
 const DARK := Color("181822")

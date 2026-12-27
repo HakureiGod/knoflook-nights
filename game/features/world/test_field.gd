@@ -159,6 +159,7 @@ var _board_view := BoardView.new()
 var _crowd_view := CrowdView.new()
 var _characters_screen := CharactersScreen.new(_sounds)
 var _goals_screen := GoalsScreen.new(_sounds)
+var _mail_screen := MailScreen.new(_sounds)
 var _book_view := BookView.new()
 var _book_screen := BookScreen.new(_sounds)
 var _new_recipe: WeaponKind  # to tell once its show is over
@@ -562,6 +563,7 @@ func _set_up_pause() -> void:
 	add_child(_settings_screen)
 	add_child(_plant_screen)
 	add_child(_goals_screen)
+	add_child(_mail_screen)
 	add_child(_book_screen)
 	add_child(_characters_screen)
 	%PauseButton.pressed.connect(_pause)
@@ -620,6 +622,8 @@ func _notification(what: int) -> void:
 				_plant_screen.close()
 			elif _characters_screen.visible:
 				_characters_screen.close()
+			elif _mail_screen.visible:
+				_mail_screen.go_back()
 			elif _goals_screen.visible:
 				_goals_screen.close()
 			elif _book_screen.visible:
@@ -666,6 +670,11 @@ func _set_up_menu() -> void:
 		_sounds.play(&"poof")
 		_use_character())
 	_menu.wants_goals.connect(_look_at.bind(CampBar.GOALS))
+	_goals_screen.closed.connect(_menu.show_mail)  # it may be past midnight
+	_menu.wants_mail.connect(_look_at.bind(CampBar.MAIL))
+	_mail_screen.changed.connect(func() -> void:
+		_menu.show_gold()
+		_menu.show_mail())
 	_plant_screen.changed.connect(_use_plant)
 	_plant_screen.changed.connect(_menu.show_gold)
 	_plant_screen.closed.connect(_menu.show_gold)
@@ -682,7 +691,7 @@ func _set_up_menu() -> void:
 
 func _camp_screens() -> Dictionary[StringName, Control]:
 	return {CampBar.HEROES: _characters_screen, CampBar.PLANT: _plant_screen, CampBar.GOALS: _goals_screen,
-			CampBar.RECIPES: _book_screen}
+			CampBar.RECIPES: _book_screen, CampBar.MAIL: _mail_screen}
 
 
 ## From the bar at the campfire: opens it instead of what is open now. What is open already closes.
@@ -765,6 +774,7 @@ func _fly(step: int) -> void:
 	_journey.landed.connect(func() -> void:
 		_menu.show_gold()
 		_menu.show_goal()
+		_menu.show_mail()
 		_menu.show_hard()
 		_menu.show_place(_place)
 		_menu.come_in())
@@ -774,7 +784,7 @@ func _fly(step: int) -> void:
 
 
 func _may_fly() -> bool:
-	for screen: Control in [_settings_screen, _plant_screen, _goals_screen, _book_screen, _characters_screen]:
+	for screen: Control in [_settings_screen, _plant_screen, _goals_screen, _book_screen, _characters_screen, _mail_screen]:
 		if screen.visible:
 			return false
 	return _is_in_camp and _hop_left <= 0.0 and _journey == null and _sky == null

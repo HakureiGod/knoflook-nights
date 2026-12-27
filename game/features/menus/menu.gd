@@ -6,6 +6,7 @@ extends Control
 signal wants_to_play
 signal wants_settings
 signal wants_goals
+signal wants_mail
 signal tests_switched
 signal night_switched
 signal wants_to_travel(step: int)  ## 1: to the next place, -1: to the one before
@@ -34,6 +35,8 @@ var _next_goal := Button.new()
 var _hard := Button.new()  # only there after the first dawn
 var _hard_news := NewsDot.new(Vector2(-4.0, 4.0))
 var _gear := Button.new()
+var _mail := Button.new()
+var _mail_news := NewsDot.new(Vector2(-4.0, 4.0))
 var _purse := Purse.new(44)
 var _petals := Purse.new(36, Purse.PETAL)
 var _title := VBoxContainer.new()
@@ -127,17 +130,11 @@ func _init() -> void:
 		Memory.switch_hard()
 		show_hard()
 		night_switched.emit())
-	_gear.focus_mode = Control.FOCUS_NONE
-	_gear.size = Vector2.ONE * GEAR
-	for state: String in ["normal", "hover"]:
-		_gear.add_theme_stylebox_override(state, LevelCard.make_box(Color(0.13, 0.12, 0.17), Color.WHITE))
-	var gear := ShopScreen.make_picture("ui/gear", Vector2.ONE * 64.0)
-	gear.position = Vector2.ONE * (GEAR - 64.0) / 2.0
-	gear.size = Vector2.ONE * 64.0
-	_gear.add_child(gear)
-	_gear.position.x = MARGIN
+	_add_small_button(_gear, "ui/gear", MARGIN)
 	_gear.pressed.connect(wants_settings.emit)
-	add_child(_gear)
+	_add_small_button(_mail, "mail/letter", MARGIN + GEAR + 18.0)
+	_mail.pressed.connect(wants_mail.emit)
+	_mail.add_child(_mail_news)
 	_version.flat = true
 	_version.focus_mode = Control.FOCUS_NONE
 	_version.add_theme_font_size_override("font_size", 28)
@@ -164,6 +161,7 @@ func open(waits_for_sky: bool = false) -> void:
 	show_version()
 	show_gold()
 	show_goal()
+	show_mail()
 	show_hard()
 	_let_tap(not waits_for_sky)
 	_place(1.0 if waits_for_sky else 0.0)
@@ -247,6 +245,13 @@ func show_gold() -> void:
 		bar.refresh()
 
 
+## What has come, and a dot when there is something to read. A new player has no button: nobody knows them yet.
+func show_mail() -> void:
+	Mail.refresh()
+	_mail.visible = not Memory.is_new or not Memory.mail.is_empty()
+	_mail_news.visible = Mail.is_news()
+
+
 ## Red while the next night is a hard one.
 func show_hard() -> void:
 	_hard.visible = Memory.can_be_hard()
@@ -292,6 +297,7 @@ func _place(away: float) -> void:
 	_purse.position.y = lerpf(MARGIN, -200.0, away)
 	_petals.position.y = _purse.position.y + 58.0
 	_gear.position.y = lerpf(MARGIN, -200.0, away)
+	_mail.position.y = _gear.position.y
 	if bar != null:
 		bar.place(away)
 	_title.position.y = lerpf(size.y * 0.13, -360.0, away)
@@ -321,7 +327,7 @@ func _let_tap(may: bool) -> void:
 
 func _all_buttons() -> Array:
 	var buttons: Array = _buttons.get_children().filter(func(one: Node) -> bool: return one is Button)
-	buttons.append_array([_play, _hard, _gear])
+	buttons.append_array([_play, _hard, _gear, _mail])
 	buttons.append_array(_arrows.values())
 	return buttons
 
@@ -341,3 +347,17 @@ func _add_title(text: String, font_size: int, colour: Color) -> Label:
 	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_title.add_child(line)
 	return line
+
+
+## At the top left, with only a picture.
+func _add_small_button(button: Button, picture: String, x: float) -> void:
+	button.focus_mode = Control.FOCUS_NONE
+	button.size = Vector2.ONE * GEAR
+	button.position.x = x
+	for state: String in ["normal", "hover"]:
+		button.add_theme_stylebox_override(state, LevelCard.make_box(Color(0.13, 0.12, 0.17), Color.WHITE))
+	var icon := ShopScreen.make_picture(picture, Vector2.ONE * 64.0)
+	icon.position = Vector2.ONE * (GEAR - 64.0) / 2.0
+	icon.size = Vector2.ONE * 64.0
+	button.add_child(icon)
+	add_child(button)

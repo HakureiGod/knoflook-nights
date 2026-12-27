@@ -1,0 +1,58 @@
+{
+  "gift": {"gold": 40, "petals": 2},
+  "people": {
+    "merchant": {
+      "name": "The Merchant", "picture": "visitors/merchant_cap",
+      "daily": [
+        {"title": "A deal is a deal", "text": "Three goals, all in one day! I always say: good work should be paid. So here is your share.\n\nNo refunds."},
+        {"title": "On the house", "text": "I found this at the bottom of my bag, and I can't remember who it belongs to.\n\nSo now it's yours. You earned it today."},
+        {"title": "My best customer", "text": "Do you know how quiet the forest was today? Everybody who usually chases me was busy chasing you.\n\nThank you. Please keep doing that."}
+      ]
+    },
+    "miner": {
+      "hello": {"title": "Got room by the fire?", "text": "Hey there!\n\nI saw your light from all the way down the tunnel. My pickaxe and I are done with rocks. We would like to hit something that runs away.\n\nCome and say hello!"},
+      "daily": [
+        {"title": "Solid work!", "text": "Three out of three. Solid as rock!\n\nI dug this up behind the stump and thought of you."},
+        {"title": "Pure gold", "text": "Some days you dig and find nothing. And some days you do everything you wanted to do.\n\nToday was a good one. Here!"}
+      ]
+    },
+    "cook": {
+      "hello": {"title": "Something smells good", "text": "Dear neighbour,\n\nsomebody is burning garlic out here, and I came to see who. Don't worry, I only cook the ones that bite.\n\nI brought my own pan. Is there a place left by the fire?"},
+      "daily": [
+        {"title": "A full plate", "text": "A starter, a main course and a dessert: you finished everything today!\n\nHere is a little something extra. Eat well."},
+        {"title": "Compliments to you", "text": "I tell everybody the same thing: a good day needs time, heat and a big pan.\n\nYou did it without the pan. Well done!"}
+      ]
+    },
+    "angler": {
+      "hello": {"title": "They're biting tonight", "text": "Evening.\n\nI came for the fish. But the things in this forest bite much better.\n\nI'll be sitting by your fire. No hurry."},
+      "daily": [
+        {"title": "Good catch", "text": "Three in one day. That's a good catch.\n\nThis was on my hook this morning. I think it's for you."},
+        {"title": "Quiet waters", "text": "Most people pull too early. You waited, and you got all three.\n\nNice and calm. Here."}
+      ]
+    },
+    "nora": {
+      "hello": {"title": "I like your fire", "text": "Hi!\n\nThat fire of yours is nice. It's a bit small, though. I can help with that!\n\nI promise that I'll be careful. Mostly.\n\nSee you there!"},
+      "daily": [
+        {"title": "You're on fire!", "text": "Three goals! In one day! You're on fire!\n\nNot really. I checked. Twice.\n\nThis is for you!"},
+        {"title": "Only a little burnt", "text": "I wanted to give you this right away, but first I had to put it out.\n\nIt still works! You were great today!"}
+      ]
+    },
+    "flint": {
+      "hello": {"title": "I see a light", "text": "Hello?\n\nI have been down here for so long that I forgot which way is up. Then you came by with all that noise.\n\nI followed you to your fire. I hope you don't mind that I float."},
+      "daily": [
+        {"title": "From the deep", "text": "I counted for you today. One. Two. Three.\n\nI had a lot of time to practise counting.\n\nI don't need this any more. Do take it."},
+        {"title": "Keep the light on", "text": "It was dark today, and then you did all three, and it was a little less dark.\n\nThank you for that."}
+      ]
+    },
+    "herbalist": {
+      "hello": {"title": "Mind the mushrooms", "text": "Dear little sprout,\n\nyou stepped on four of my mushrooms in the marsh. I'm not angry. You looked busy.\n\nI'll come and sit with you for a while. You look like you need some tea."},
+      "daily": [
+        {"title": "You are growing", "text": "A little sun, a little rain and three goals in one day. That is how things grow.\n\nThis is for your garden."},
+        {"title": "Drink some water", "text": "You worked hard today, little sprout. Now rest your roots.\n\nI put something in with this letter. It isn't poison. I checked."}
+      ]
+    }
+  },
+  "news": [
+    {"id": "mail", "from": "merchant", "title": "You have mail now!", "text": "Good news from the road!\n\nFrom today I also bring the mail. When somebody new comes to your fire, they'll write to you.\n\nAnd whoever finishes all three goals of a day gets a letter with a gift in it."}
+  ]
+}
