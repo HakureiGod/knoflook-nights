@@ -53,6 +53,7 @@ const ANVIL_NEAR := 4.0
 const HIT_PUSH := 0.9
 const LAST_FEW := 3  # of a wave in the dungeon: arrows show where they are
 const TREASURE_SEEN := 6.0  # metres; from here a hint tells what to do
+const MAP_EVERY := 4  # frames; the small map needs no more
 const CROSS_SECONDS := 0.2  # through a door: this long to dark, and as long to light again
 const CATCH_UP_AT := 3.0  # seconds into the night: goals from before they were in the game
 const HARD_GOLD := 1.5  # times the gold of a normal night
@@ -489,7 +490,7 @@ func _show_map() -> void:
 		return
 	_explored.look(_hero.place)
 	_explored.work()
-	if not _is_in_camp:
+	if not _is_in_camp and Engine.get_process_frames() % MAP_EVERY == 0:
 		_small_map.sheet.show_map(_hero.place, _things_found())
 
 
@@ -531,7 +532,7 @@ func _seen_spots(kind: StringName) -> PackedVector2Array:
 func _seen_treasures() -> PackedVector2Array:
 	var places := PackedVector2Array()
 	for mark: TreasureMap.Mark in _treasure.marks:
-		if _explored.sees(mark.place):
+		if mark.is_known or _explored.sees(mark.place):
 			places.append(mark.place)
 	return places
 

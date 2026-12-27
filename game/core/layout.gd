@@ -13,7 +13,8 @@ const CHEST := &"chest"
 const WEAPON := &"weapon"
 const TREASURE_NEAR := 14.0  # metres; the first X, so there is something to go to at once
 const SHRINE_NEAR := 20.0
-const FROM_START := {DUNGEON: 50.0, WEAPON: 45.0}  # metres
+const FROM_START := {DUNGEON: 38.0, WEAPON: 45.0}  # metres
+const AT_MOST := {DUNGEON: 60.0}  # so that most nights you come across it
 const USUALLY_FROM_START := 26.0
 const FROM_EDGE := 9.0
 const CANDIDATES := 24  # it takes the best of so many places
@@ -67,7 +68,8 @@ func _far_from_all(kind: StringName) -> Vector2:
 	var most := -INF
 	for turn: int in CANDIDATES:
 		var spot := _map.somewhere(FROM_EDGE, _luck)
-		var room := spot.distance_to(Vector2(_map.start)) - float(FROM_START.get(kind, USUALLY_FROM_START))
+		var away := spot.distance_to(Vector2(_map.start))
+		var room := minf(away - float(FROM_START.get(kind, USUALLY_FROM_START)), float(AT_MOST.get(kind, INF)) - away)
 		if room > 0.0:
 			room = INF
 		for thing: Thing in things:

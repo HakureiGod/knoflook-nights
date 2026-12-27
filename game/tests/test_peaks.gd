@@ -108,6 +108,23 @@ func test_a_wall_warns_and_then_comes_from_one_side() -> void:
 			check(place.dot(ways[0]) > 6.0, "from that side")
 
 
+func test_the_edge_of_the_world_is_no_shelter() -> void:
+	var map := GroundMap.from_file("res://data/places/greenwood.json") as WorldMap
+	map.begin(4)
+	var middle := Vector2(map.start)
+	for side: int in 8:
+		var hero := map.nearest_walkable(middle + Vector2.from_angle(side * TAU / 8.0) * 200.0)
+		var horde := Horde.new(_kinds, map, side)
+		horde.set_view(6.75, 0.0257, 11.0, 41.0)
+		var waves := Waves.from_file(FILE, _kinds, side)
+		waves.begin_moment(&"ring", 16, horde, hero)
+		check(waves.diggers.all.size() >= 10, "side %d: most of a ring (%d)" % [side, waves.diggers.all.size()])
+		waves.wall_comes.connect(func(way: Vector2) -> void:
+			var free := 16 - Array(waves._wall_places(way, 16, horde, hero)).filter(horde.is_past_edge).size()
+			check(free >= 11, "side %d: a wall with room to come (%d)" % [side, free]))
+		waves.begin_moment(&"wall", 16, horde, hero)
+
+
 func test_peaks_are_followed_by_a_rest() -> void:
 	var waves := Waves.from_file(FILE, _kinds)
 	check(waves.errors.is_empty(), "the file is right")

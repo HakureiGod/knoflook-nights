@@ -11,6 +11,9 @@ const CATCH_UP := 3.0  # how much faster they come while there are fewer than th
 const WARNING := Flocks.WARNING_SECONDS  # before a wall of them comes
 const RING := 6.0  # metres round the hero
 const RING_GAP := 1.3  # radians, the way out
+const RING_TRIES := 10
+const RING_WIDER := 2.0  # metres
+const WALL_FREE := 0.7  # this part of a wall needs ground to stand on
 const WALL_APART := 1.1  # metres
 const WALL_AHEAD := 10.0  # metres; a wall in the north comes out of the ground here
 ## Whoever keeps walking north would leave everyone behind. So they come out of the ground ahead.
@@ -213,29 +216,57 @@ func begin_moment(moment: StringName, wanted: int, horde: Horde, hero: Vector2) 
 		var gap := _luck.randf() * TAU
 		for number: int in wanted:
 			var angle := gap + RING_GAP / 2.0 + (TAU - RING_GAP) * number / maxi(1, wanted - 1)
-			_dig(horde, hero + Vector2.from_angle(angle) * RING, _simplest())
+			var place := hero + Vector2.from_angle(angle) * RING
+			for turn: int in RING_TRIES:  # at the edge of the world the rest comes closer together
+				if not horde.is_past_edge(place):
+					break
+				angle = gap + RING_GAP / 2.0 + (TAU - RING_GAP) * _luck.randf()
+				place = hero + Vector2.from_angle(angle) * (RING + _luck.randf_range(0.0, RING_WIDER))
+			_dig(horde, place, _simplest())
 		ring_came.emit()
 		return
-	var way: Vector2 = [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT][_luck.randi() % 4]
+	var way := _way_for_wall(horde, hero, wanted)
 	_walls.append({"way": way, "count": wanted, "seconds": WARNING})
 	wall_comes.emit(way)
 
 
+## By luck, but not from outside the world: from there hardly anyone would come.
+func _way_for_wall(horde: Horde, hero: Vector2, wanted: int) -> Vector2:
+	var ways: Array[Vector2] = [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]
+	var first := _luck.randi() % ways.size()
+	var best := ways[first]
+	var most := -1
+	for turn: int in ways.size():
+		var way := ways[(first + turn) % ways.size()]
+		var free := wanted - Array(_wall_places(way, wanted, horde, hero)).filter(horde.is_past_edge).size()
+		if free >= wanted * WALL_FREE:
+			return way
+		if free > most:
+			most = free
+			best = way
+	return best
+
+
 ## Two rows of them, side by side.
+func _wall_places(way: Vector2, wanted: int, horde: Horde, hero: Vector2) -> PackedVector2Array:
+	var places := PackedVector2Array()
+	var away := WALL_AHEAD if way == Vector2.UP else horde.out_of_sight(way) + 0.5
+	var in_row := ceili(wanted / 2.0)
+	for number: int in wanted:
+		var row := number / in_row
+		var beside := (number % in_row - (in_row - 1) / 2.0 + row * 0.5) * WALL_APART
+		places.append(hero + way * (away + row * WALL_APART) + way.orthogonal() * beside)
+	return places
+
+
 func _send_walls(horde: Horde, hero: Vector2) -> void:
 	for wall: Dictionary in _walls:
 		wall.seconds -= Horde.TICK
 		if wall.seconds > 0.0:
 			continue
 		var way: Vector2 = wall.way
-		var is_north := way == Vector2.UP
-		var away := WALL_AHEAD if is_north else horde.out_of_sight(way) + 0.5
-		var in_row := ceili(wall.count / 2.0)
-		for number: int in int(wall.count):
-			var row := number / in_row
-			var beside := (number % in_row - (in_row - 1) / 2.0 + row * 0.5) * WALL_APART
-			var place := hero + way * (away + row * WALL_APART) + way.orthogonal() * beside
-			if is_north:
+		for place: Vector2 in _wall_places(way, wall.count, horde, hero):
+			if way == Vector2.UP:
 				_dig(horde, place, _simplest())
 			elif horde.has_room(place) and horde.crowd() < ceiling:
 				horde.add_at(_simplest(), roundi(health_of(_simplest())), place, Vector2.ZERO)

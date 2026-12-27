@@ -222,6 +222,12 @@ func has_room(place: Vector2) -> bool:
 	return not _wet_at(place.x, place.y)
 
 
+## Whether the world has ended there.
+func is_past_edge(place: Vector2) -> bool:
+	var world := _map as WorldMap
+	return world != null and world.indoors == null and world.edge.beyond_square(floori(place.x), floori(place.y)) > 0.0
+
+
 func is_in_rock(i: int) -> bool:
 	return _map.is_underground() and _wet_at(x[i], z[i])
 

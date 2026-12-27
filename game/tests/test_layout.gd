@@ -49,11 +49,14 @@ func test_everything_is_there_and_you_can_get_to_it() -> void:
 			var map := _world(where, night)
 			var found := _settle(map, night)
 			check_equal(found.has(Layout.DUNGEON), where != &"mine", "%s: a dungeon, but not in the mine" % where)
-			check_equal(found[Layout.TREASURE].size(), 8, "treasures")
-			check_equal(found[Layout.CHEST].size(), 5, "chests")
-			check_equal(found[Spots.SHRINE].size(), 4, "shrines")
+			check_equal(found[Layout.TREASURE].size(), 10, "treasures")
+			check_equal(found[Layout.CHEST].size(), 6, "chests")
+			check_equal(found[Spots.SHRINE].size(), 5, "shrines")
 			check_equal(found[Spots.CAMPFIRE].size(), 4, "campfires")
 			check_equal(found[Layout.WEAPON].size(), 1, "a weapon")
+			if found.has(Layout.DUNGEON):
+				var away := found[Layout.DUNGEON][0].distance_to(Vector2(map.start))
+				check(away > 25.0 and away < 85.0, "%s %d: the dungeon isn't at the end of the world (%.0f metres)" % [where, night, away])
 			var reached := _reached(map)
 			for kind: StringName in found:
 				for place: Vector2 in found[kind]:
@@ -96,9 +99,9 @@ func test_a_night_has_it_all() -> void:
 	while not field._layout.is_done():
 		field._layout.work(100000)
 	check(field._dungeon.is_there(), "the dungeon")
-	check_equal(field._treasure.marks.size(), 8, "every X")
-	check_equal(field._spots.all.size(), 8, "shrines and fires")
-	check_equal(field._chests.lying.size(), 5, "and chests")
+	check_equal(field._treasure.marks.size(), 10, "every X")
+	check_equal(field._spots.all.size(), 9, "shrines and fires")
+	check_equal(field._chests.lying.size(), 6, "and chests")
 	for chest: Chests.Chest in field._chests.lying:
 		check(not chest.is_found, "that no arrow tells about yet")
 	var chest: Chests.Chest = field._chests.lying[0]

@@ -12,6 +12,7 @@ const HOLES := 6  # as many stay open
 
 class Mark:
 	var place: Vector2
+	var is_known: bool = false  ## it is on the map before you were near
 	var dug: int = 0  ## ticks of digging. They stay when you step off
 
 var marks: Array[Mark] = []
@@ -24,6 +25,7 @@ var holes := PackedVector2Array()  ## where they were, the newest last
 func add(place: Vector2) -> void:
 	var mark := Mark.new()
 	mark.place = place
+	mark.is_known = marks.is_empty() and count == 0  # the first one: something to go to at once
 	marks.append(mark)
 	if nearest == null:
 		nearest = mark

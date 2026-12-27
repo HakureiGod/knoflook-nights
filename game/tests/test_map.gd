@@ -79,15 +79,17 @@ func test_only_what_you_found_is_on_it() -> void:
 	var field := await _open_field()
 	var hidden := 0
 	for mark: TreasureMap.Mark in field._treasure.marks:
-		hidden += int(not field._explored.sees(mark.place))
+		hidden += int(not field._explored.sees(mark.place) and not mark.is_known)
 	check(hidden >= 5, "most lie in the fog")
-	check_equal(field._things_found()[&"treasure"].size(), 8 - hidden, "and are not on the map")
+	check_equal(field._things_found()[&"treasure"].size(), 10 - hidden, "and are not on the map")
+	check(field._treasure.marks[0].is_known and field._treasure.marks.filter(func(mark: TreasureMap.Mark) -> bool: return mark.is_known).size() == 1,
+		"only the first X is known from the start")
 	check(not field._things_found().has(&"dungeon"), "nor is the dungeon")
 	field._explored.look(field._dungeon.door())
 	check(field._things_found().has(&"dungeon"), "until you were near")
 	for mark: TreasureMap.Mark in field._treasure.marks:
 		field._explored.look(mark.place)
-	check_equal(field._things_found()[&"treasure"].size(), 8, "all of them")
+	check_equal(field._things_found()[&"treasure"].size(), 10, "all of them")
 	check_equal(field._nearest_of(field._seen_treasures()).size(), 1, "and one arrow")
 	field.free()
 

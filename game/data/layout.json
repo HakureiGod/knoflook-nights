@@ -1,8 +1,8 @@
 {
   "version": 1,
   "dungeon": 1,
-  "shrine": 4,
+  "shrine": 5,
   "campfire": 4,
-  "treasure": 8,
-  "chest": 5
+  "treasure": 10,
+  "chest": 6
 }
