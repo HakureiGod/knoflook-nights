@@ -46,6 +46,8 @@ class Root:
 var kind: int
 var roots: Array[Root] = []
 var most_health: int = 1
+var height: float = 0.0  ## metres above the ground
+var old_height: float = 0.0  ## one tick ago
 
 var _wait: float = 1.5
 var _attacks: int = 0
@@ -70,6 +72,7 @@ func health_part(horde: Horde) -> float:
 
 ## Call it every horde tick. Returns the damage its roots do to the hero, or 0.
 func tick(horde: Horde, hero: Vector2) -> int:
+	old_height = height
 	var damage := 0
 	var has_burst := false
 	for root: Root in roots:

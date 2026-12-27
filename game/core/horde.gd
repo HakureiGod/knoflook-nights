@@ -49,6 +49,7 @@ var count: int = 0
 var standing: int = 0
 var replaces_dead: bool = false
 var speed_part: float = 1.0  ## 1 is the normal speed for everyone
+var boss_weak: float = 1.0  ## times the damage a boss takes now
 var health_part: float = 1.0  ## how much more health than usual new ones have now
 var burrows: Burrows  ## those under the ground
 var webs := Webs.new()
@@ -143,6 +144,7 @@ func clear() -> void:
 	_way_finder.forget()
 	speed_part = 1.0
 	health_part = 1.0
+	boss_weak = 1.0
 	_forget_the_rest()
 	count = 0
 	standing = 0
@@ -502,6 +504,8 @@ func hurt_one(i: int, hero: Vector2, weapon: WeaponKind) -> bool:
 
 ## Takes this much health. weapon: whose work it is, for the result. When the enemy dies, another takes its number. Returns whether it died.
 func wound(i: int, hero: Vector2, damage: int, weapon: StringName = &"", flashes: bool = true) -> bool:
+	if boss_weak != 1.0 and _kinds[kind[i]].is_boss:
+		damage = roundi(damage * boss_weak)
 	if weapon != &"" and not _kinds[kind[i]].stands():
 		hit_by.emit(weapon, mini(damage, health[i]))
 	hurt.emit(Vector2(x[i], z[i]), damage)

@@ -65,7 +65,6 @@ class Ring:
 
 
 var rings: Array[Ring] = []
-var height: float = HIGH  ## metres above the ground
 var lane_from := Vector2.ZERO
 var lane_to := Vector2.ZERO
 
@@ -84,6 +83,7 @@ func _init(new_kind: int, map: GroundMap, luck_seed: int = 1) -> void:
 	super(new_kind)
 	_map = map
 	_luck.seed = luck_seed
+	height = HIGH
 
 
 ## Whether it lies on the ground, where a short weapon reaches it too.

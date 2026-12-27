@@ -212,6 +212,7 @@ var _kinds: Array[EnemyKind] = EnemyKind.load_all()
 var _root_view := RootView.new(_camera)
 var _soul_view := SoulView.new()
 var _bat_view := GiantBatView.new(_camera)
+var _toad_view := GiantToadView.new(_camera)
 var _grove: Grove
 var _mist := Mist.new()
 var _grove_damage: int = 0
@@ -379,6 +380,8 @@ func _process(delta: float) -> void:
 		_sit(delta)
 	elif _health.left > 0:
 		_hero.walk(_way_to_walk(delta), delta)
+		if _boss is GiantToad:
+			_hero.place = (_boss as GiantToad).pull(_hero.place, delta)
 	_camera_shift = _camera_shift.lerp(CAMERA_AT_CAMP if _is_in_camp else Vector3.ZERO, 1.0 - exp(-delta * 3.0))
 	if _sky != null:
 		_camera.look_up(_sky.looks_up())
@@ -947,6 +950,7 @@ func _build_world() -> void:
 	world.add_child(_anvil)
 	world.add_child(_root_view.red_spots)
 	world.add_child(_bat_view.on_ground)
+	world.add_child(_toad_view)
 	world.add_child(_sun_view)
 	_sun_view.use(null)
 	world.add_child(_arsenal)
@@ -1087,6 +1091,7 @@ func _move_horde(delta: float) -> void:
 	_marsh_view.show_marsh(_horde, _kinds, _hero.place)
 	_show_gravekeeper(delta)
 	_show_giant_bat()
+	_toad_view.show_toad(_boss as GiantToad)
 	_hunt_view.show_souls(_hunt.souls, _tick_time / Horde.TICK)
 	_point()
 	if _health.left > 0:
@@ -1279,6 +1284,8 @@ func _look_for_boss() -> void:
 
 
 func _begin_sunrise(colour: Color, wait: float = 0.0) -> void:
+	if _boss != null and _boss.is_away():  # it never comes down again
+		_forget_boss()
 	_sunrise = Sunrise.new(_hero.place.y, wait)
 	_sunrise.burnt.connect(func(place: Vector2, kind: int) -> void:
 		_bursts.add_dead(place, kind)
@@ -1323,6 +1330,7 @@ func _look_for_anvil() -> void:
 
 func _send_boss() -> void:
 	var is_last := _waves.is_last_boss(_boss_due)
+	_horde.take_away_all(_boss_due)  # the stronger one takes its place
 	_boss = _make_boss(_boss_due)
 	_boss_due = -1
 	_anger = 0.0
@@ -1334,7 +1342,7 @@ func _send_boss() -> void:
 		_boss.most_health = _waves.send_boss(_boss.kind, _horde, _hero.place)
 	_boss.warned.connect(func() -> void: _sounds.play(&"rumble", randf_range(0.95, 1.05)))
 	_boss.burst.connect(func() -> void:
-		_sounds.play(&"slam" if is_last or _is_inside else &"break" if _boss is GiantBat else &"roots", randf_range(0.9, 1.1))
+		_sounds.play(&"slam" if is_last or _is_inside or _boss is GiantToad else &"break" if _boss is GiantBat else &"roots", randf_range(0.9, 1.1))
 		_sounds.buzz(60 if is_last else 0)
 		_shake.start(3.0 if is_last else 2.0, 0.25))
 	_root_view.use(_boss)
@@ -1350,7 +1358,26 @@ func _make_boss(kind: int) -> Boss:
 		return _make_gravekeeper(kind)
 	if _waves.is_last_boss(kind):
 		return _make_nightmare(kind)
-	return _make_giant_bat(kind) if _kinds[kind].id == &"giant_bat" else Boss.new(kind)
+	match _kinds[kind].id:
+		&"giant_bat":
+			return _make_giant_bat(kind)
+		&"giant_toad":
+			return _make_giant_toad(kind)
+	return Boss.new(kind)
+
+
+func _make_giant_toad(kind: int) -> GiantToad:
+	var toad := GiantToad.new(kind, _map, randi())
+	toad.frog_kind = EnemyKind.find(_kinds, &"frog")
+	toad.frog_health = roundi(_waves.health_of(toad.frog_kind))
+	toad.leapt.connect(func() -> void: _sounds.play(&"croak", 0.5))
+	toad.licked.connect(func() -> void: _sounds.play(&"whip", 0.75))
+	toad.caught.connect(func() -> void: _sounds.play(&"gather", 0.6))
+	toad.got_stuck.connect(func() -> void:
+		_sounds.play(&"thud", 0.8)
+		_shake.start(2.0, 0.2))
+	toad.spat.connect(func() -> void: _sounds.play(&"spit", 0.8))
+	return toad
 
 
 func _make_giant_bat(kind: int) -> GiantBat:
@@ -1439,6 +1466,7 @@ func _end_boss(place: Vector2) -> void:
 
 func _forget_boss() -> void:
 	_boss = null
+	_horde.boss_weak = 1.0
 	_stats_label.visible = Settings.tests
 	_root_view.use(null)
 	_boss_bar.hide()
@@ -1467,7 +1495,7 @@ func _point() -> void:
 		_boss_bar.show_health(_boss.health_part(_horde))
 		_anger = lerpf(_anger, 1.0 - _boss.health_part(_horde), 0.06)
 		_horde_view.colour_fog(_anger)
-		_horde_view.boss_height = (_boss as Nightmare).height if _boss is Nightmare else (_boss as GiantBat).height if _boss is GiantBat else 0.0
+		_horde_view.boss_height = lerpf(_boss.old_height, _boss.height, clampf(_tick_time / Horde.TICK, 0.0, 1.0))
 	_pointers.follow(_hero.foot(), wanted, feared)
 	var friend := _visitors.pointed_at()
 	_pointers.follow_friends(PackedVector2Array([friend] if friend != Vector2.INF and _knows_friend() else []), _visitors.is_in_a_hurry())

@@ -292,6 +292,26 @@
       "shakes": true
     },
     {
+      "id": "giant_toad",
+      "name": "Grumblewart",
+      "share": 0,
+      "health": 260,
+      "cloves": 40,
+      "damage": 0,
+      "speed": 1,
+      "radius": 1.3,
+      "moves": "hover",
+      "pushed": 0,
+      "is_boss": true,
+      "hops": false,
+      "step_seconds": 1.6,
+      "pictures": ["giant_toad_a", "giant_toad_b"],
+      "other_pictures": ["giant_toad_leap", "giant_toad_lick"],
+      "ready_picture": "giant_toad_ready",
+      "dazed_picture": "giant_toad_stuck",
+      "shakes": true
+    },
+    {
       "id": "nightmare",
       "name": "Nightmare",
       "share": 0,

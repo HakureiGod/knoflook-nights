@@ -33,7 +33,6 @@ signal spat
 
 var small_kind: int  ## what it spits
 var small_health: int = 1
-var height: float = 0.0  ## metres above the ground
 
 var _state := State.FLOAT
 var _since: float = 0.0  # seconds in this state

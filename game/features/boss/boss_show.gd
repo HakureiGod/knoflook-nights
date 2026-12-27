@@ -16,6 +16,8 @@ const LOOKS := {
 		"light": Color(0.15, 0.65, 1.0, 0.13)},
 	&"giant_bat": {"zoom": 5.8, "eyes": Vector2(9.0, -39.0), "aside": 0.0, "size": Vector2(7.0, 4.0), "eye_colour": Color("ff3b30"),
 		"light": Color(0.35, 0.75, 1.0, 0.14)},
+	&"giant_toad": {"zoom": 6.0, "eyes": Vector2(18.0, -46.0), "aside": 0.0, "size": Vector2(9.0, 5.0), "eye_colour": Color("ffb030"),
+		"light": Color(0.25, 0.9, 0.7, 0.13)},
 	&"nightmare": {"zoom": 3.5, "eyes": Vector2(30.0, -108.5), "below": 42.0, "size": Vector2(6.0, 6.0), "eye_colour": Color("ff3b30"),
 		"light": Color(0.6, 0.3, 1.0, 0.16)},
 }

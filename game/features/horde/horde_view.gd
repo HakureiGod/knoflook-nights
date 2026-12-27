@@ -153,7 +153,8 @@ func show_horde(between: float, hero_x: float = -INF) -> void:
 			picture = 1 if air < 0.55 else 2
 		if _others[kind] > 0 and (moods[i] == Flight.SWIM or moods[i] == Flight.DIVE):
 			picture = _picture_count[kind] + int(phase * _others[kind]) % _others[kind]
-			height = SWIM_HEIGHT if moods[i] == Flight.SWIM else Leaps.height(phase)
+			if not _hovers[kind]:
+				height = SWIM_HEIGHT if moods[i] == Flight.SWIM else Leaps.height(phase)
 		if _mirrored[kind] > 0 and hero_x > x[i]:
 			picture += _mirrored[kind]
 		var place := _pictures[_first_picture[kind] + picture]
