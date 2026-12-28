@@ -67,9 +67,12 @@ func test_the_sky_comes_down_once_and_a_tap_makes_it_hurry() -> void:
 	var tree := Engine.get_main_loop() as SceneTree
 	var game: TestField = load("res://features/menus/game.tscn").instantiate()
 	tree.root.add_child(game)
-	await tree.process_frame
+	check(game._sky.is_warming() and game._menu._curtain.color.a == 1.0, "in the dark everything is drawn once")
+	for frame: int in NightSky.WARM_FRAMES + 1:
+		await tree.process_frame
 	var sky := game._sky
-	check(sky != null and sky.part() == 0.0, "it begins with the sky")
+	var waiting := game._layout._waiting.size()
+	check(sky != null and sky.part() < 0.01, "it begins with the sky")
 	check(game._camera.rotation.x > 0.0, "the camera really looks up")
 	var play := game._menu._play
 	check_equal(play.mouse_filter, Control.MOUSE_FILTER_IGNORE, "nothing to press yet")
@@ -80,6 +83,7 @@ func test_the_sky_comes_down_once_and_a_tap_makes_it_hurry() -> void:
 		if game._sky == null:
 			break
 		await tree.process_frame
+		check_equal(game._layout._waiting.size(), waiting, "no heavy work while the camera moves")
 	check(game._sky == null, "it's over")
 	check_equal(play.mouse_filter, Control.MOUSE_FILTER_STOP, "now you can play")
 	check_equal(game._land.extra_above, TestField.CAMP_FURTHER, "and the world is no larger than needed")

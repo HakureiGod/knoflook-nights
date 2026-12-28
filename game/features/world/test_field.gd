@@ -13,7 +13,8 @@ const WAVES := "res://data/waves/%s.json"
 const BUILD_WORK := 9000  # microseconds per frame for the next place, while clouds hide it
 const CAMP_FURTHER := 14.0  # metres of world more than usual, for when the camera flies off
 const FREEZE_SECONDS := 0.07  # the field stands still when the hero is hit
-const CAMP_WORK := 5000  # microseconds per frame for what lies further on
+const SKY_SEES := 34.0  # metres; further on there is mist
+const CAMP_WORK := 3000  # microseconds per frame for what lies further on
 const NIGHT_WORK := 1200
 const HOP_SECONDS := 0.4  # off the stump
 const HOP_HEIGHT := 1.1  # metres
@@ -376,7 +377,8 @@ func _process(delta: float) -> void:
 	if _journey != null and _journey.is_hidden() and _map.has_shallows():
 		_mist.arrive()
 	_mist.blow(delta, _map.has_shallows() and not _is_inside, _is_in_camp, DailyRun.has_rule(DailyRun.FOG) and not _is_inside, _boss != null)
-	_layout.work(CAMP_WORK if _is_in_camp and _hop_left <= 0.0 else NIGHT_WORK)
+	if _sky == null and _journey == null:  # the camera moves then: every slow frame would show
+		_layout.work(CAMP_WORK if _is_in_camp and _hop_left <= 0.0 else NIGHT_WORK)
 	_camera.shift(_shake.tick(delta) * Settings.shake_part())
 	_hurt_edge.show_edge(_health.part(), _screen.world_size(), delta)
 	if _freeze_left > 0.0:
@@ -757,12 +759,14 @@ func _show_tests() -> void:
 ## The menu: a new world, and the garlic sits at its fire.
 ## Only when the game has just been opened.
 func _begin_sky() -> void:
+	_layout.settle_near(SKY_SEES)  # still in the dark; the rest waits until the camera stands still
 	_sky = NightSky.new(_screen.world_size())
 	add_child(_sky)
 	_sky.position = _screen.position  # over the world's picture, pixel for pixel
 	_sky.size = _screen.size
 	_camera.look_up(_sky.looks_up())
 	move_child(_sky, _menu.get_index())  # the menu's dark curtain opens on it
+	_sky.began.connect(_menu.lift_curtain)
 	_sky.landed.connect(_menu.come_in)
 	_sky.tree_exited.connect(func() -> void:
 		_sky = null
@@ -829,7 +833,9 @@ func _may_fly() -> bool:
 ## Behind the clouds, a part per frame.
 func _make_place() -> void:
 	_land.extra_above = CAMP_FURTHER
-	if _land.finish(_hero.place, BUILD_WORK):
+	if _layout.has_near(SKY_SEES):
+		_layout.work(BUILD_WORK)
+	elif _land.finish(_hero.place, BUILD_WORK):
 		_is_making_place = false
 		_journey.is_ready = true
 

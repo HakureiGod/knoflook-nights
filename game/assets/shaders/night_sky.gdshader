@@ -1,4 +1,5 @@
 shader_type canvas_item;
+render_mode blend_disabled;  // it is painted on a sheet of its own, and that one is laid over the world
 // The sky and the mist at the horizon, in game pixels, for a camera that looks up or down. Every row and column
 // is worked out from where the camera looks, so it moves exactly as the world below it does.
 

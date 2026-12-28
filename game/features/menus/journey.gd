@@ -95,8 +95,8 @@ func _process(delta: float) -> void:
 				_clouds.part = _rest
 				arrived.emit()
 				queue_free()
-	(material as ShaderMaterial).set_shader_parameter("looks", _looks())
-	(material as ShaderMaterial).set_shader_parameter("camera_height",
+	_look.set_shader_parameter("looks", _looks())
+	_look.set_shader_parameter("camera_height",
 		sin(FieldCamera.TILT) * FieldCamera.DISTANCE + FieldCamera.LOOK_AT.y + flight().y)
 	_lights.queue_redraw()
 
@@ -152,7 +152,7 @@ func _next(new_stage: int) -> void:
 
 func _use_sky(place: Places.Place) -> void:
 	var is_cave := place.is_underground
-	var look := material as ShaderMaterial
+	var look := _look
 	var colours := CAVE if is_cave else FOG if place.is_misty else OUTSIDE
 	for number: int in 4:
 		look.set_shader_parameter(["top", "middle", "low", "hills"][number], colours[number])

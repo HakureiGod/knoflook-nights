@@ -1,12 +1,16 @@
 class_name NightSky
-extends ColorRect
+extends TextureRect
 ## The first thing you see: the camera looks up at a sky full of stars, then tilts down to the fire. A tap makes
 ## it hurry. The sky is drawn over the world, but only above the horizon, and follows the camera exactly; the
 ## far end of the world disappears in mist.
+##
+## It is painted small, in game pixels, and then enlarged: a phone can't work it out for every pixel of its own.
 
+signal began  ## everything was drawn once, so the dark can go
 signal landed
 
 const SHADER := preload("res://assets/shaders/night_sky.gdshader")
+const WARM_FRAMES := 4  # behind the dark curtain: the camera looks at the fire, so nothing below is new later on
 const HOLD := 1.1  # seconds before it moves
 const TILTS := 3.4
 const NEARLY := 0.55  # seconds before the end the title comes in
@@ -39,44 +43,70 @@ var _pixels := Vector2(216.0, 480.0)
 var _stars: Array[Vector3] = []  # to the side, above the horizon, and its own moment to twinkle
 var _moon: ImageTexture
 var _lights := Control.new()
+var _paper := SubViewport.new()
+var _look := ShaderMaterial.new()
+var _frames: int = 0
 
 
 ## pixels: the size of the world's picture in game pixels.
 func _init(pixels: Vector2i) -> void:
 	_pixels = Vector2(pixels)
-	var look := ShaderMaterial.new()
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_paper.size = pixels
+	_paper.transparent_bg = true
+	_paper.disable_3d = true
+	_paper.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(_paper)
+	var look := _look
 	look.shader = SHADER
 	look.set_shader_parameter("pixels", _pixels)
 	look.set_shader_parameter("focal", _focal())
 	look.set_shader_parameter("camera_height", sin(FieldCamera.TILT) * FieldCamera.DISTANCE + FieldCamera.LOOK_AT.y)
 	for part_of_sky: Array in [["top", TOP], ["middle", MIDDLE], ["low", LOW], ["hills", HILLS]]:
 		look.set_shader_parameter(part_of_sky[0], part_of_sky[1])
-	material = look
+	var back := ColorRect.new()
+	back.size = _pixels
+	back.material = look
+	_paper.add_child(back)
+	texture = _paper.get_texture()
 	var luck := RandomNumberGenerator.new()
 	luck.seed = 5
 	for number: int in STARS:
 		_stars.append(Vector3(luck.randf_range(-WIDE, WIDE), luck.randf_range(STAR_LOW, STAR_HIGH), luck.randf() * TAU))
 	_moon = _make_moon()
 	_lights.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_lights.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_lights.draw.connect(_draw_lights)
-	add_child(_lights)
+	_paper.add_child(_lights)
 
 
 func _process(delta: float) -> void:
+	if is_warming():
+		_frames += 1
+		if not is_warming():
+			began.emit()
+		_look.set_shader_parameter("looks", _looks())
+		_lights.queue_redraw()
+		return
 	_seconds += minf(delta, 0.05) * _speed  # a slow first frame doesn't skip anything
 	if not _is_near and _seconds >= HOLD + TILTS - NEARLY:
 		_is_near = true
 		landed.emit()
 	if _seconds >= HOLD + TILTS:
 		queue_free()
-	(material as ShaderMaterial).set_shader_parameter("looks", _looks())
+	_look.set_shader_parameter("looks", _looks())
 	_lights.queue_redraw()
 
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		_speed = HURRY
+
+
+## True as long as it is still dark.
+func is_warming() -> bool:
+	return _frames < WARM_FRAMES
 
 
 ## How far the camera has come down: 0 is the sky, 1 the fire.
@@ -87,6 +117,8 @@ func part() -> float:
 
 ## How much further up than usual the camera looks, in radians.
 func looks_up() -> float:
+	if is_warming():
+		return 0.0
 	return (FieldCamera.TILT + LOOKS_UP) * (1.0 - part())
 
 
@@ -111,7 +143,6 @@ func _place_of(at: Vector2) -> Vector2:
 
 
 func _draw_lights() -> void:
-	_lights.draw_set_transform(Vector2.ZERO, 0.0, size / _pixels)
 	for number: int in _stars.size():
 		var place := _place_of(Vector2(_stars[number].x, _stars[number].y))
 		if place.y < -2.0:

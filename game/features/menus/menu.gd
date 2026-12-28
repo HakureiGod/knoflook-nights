@@ -155,7 +155,7 @@ func _init() -> void:
 	hide()
 
 
-## waits_for_sky: the title and buttons stay away until come_in().
+## waits_for_sky: it stays dark until lift_curtain(), and the title and buttons stay away until come_in().
 func open(waits_for_sky: bool = false) -> void:
 	show()
 	show_version()
@@ -166,11 +166,19 @@ func open(waits_for_sky: bool = false) -> void:
 	_let_tap(not waits_for_sky)
 	_place(1.0 if waits_for_sky else 0.0)
 	_curtain.color.a = 1.0
+	if bar != null:
+		bar.modulate.a = 0.0  # it lies over the curtain
+	if waits_for_sky:
+		_new_slide().tween_interval(0.01)
+	else:
+		lift_curtain()
+
+
+func lift_curtain() -> void:
 	var slide := _new_slide()
 	slide.tween_interval(DARK_SECONDS)
 	slide.tween_property(_curtain, "color:a", 0.0, FADE_SECONDS)
 	if bar != null:
-		bar.modulate.a = 0.0  # it lies over the curtain
 		slide.parallel().tween_property(bar, "modulate:a", 1.0, FADE_SECONDS)
 
 

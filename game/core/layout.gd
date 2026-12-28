@@ -107,6 +107,16 @@ func work(microseconds: int) -> void:
 			settled.emit(thing.kind, _map.nearest_walkable(_map.open_place(thing.spot, 0.0, ROOM, _luck)))
 
 
+## At once, however long it takes: what lies this near to the hero's fire.
+func settle_near(metres: float) -> void:
+	while has_near(metres):
+		work(1)
+
+
+func has_near(metres: float) -> bool:
+	return not _waiting.is_empty() and _waiting[0].spot.distance_to(Vector2(_map.start)) < metres
+
+
 func _build(thing: Thing) -> void:
 	var reach := DUNGEON_ROOM + floorf(thing.tries / float(WIDER_EVERY))
 	if _map.prepare(Rect2(thing.spot, Vector2.ZERO).grow(reach + DUNGEON_MARGIN)):
