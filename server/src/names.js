@@ -10,19 +10,18 @@ const ANYWHERE = [
 	"fuck", "shit", "bitch", "nigger", "nigga", "faggot", "cunt", "whore", "slut", "penis", "vagina", "porn", "hitler",
 	"nazi", "rapist", "pedo", "retard", "dildo", "blowjob", "handjob", "asshole", "bastard", "wank", "jizz", "tranny",
 	"holocaust", "suicide", "killyourself",
-	"kanker", "tering", "tyfus", "hoer", "neuk", "klootzak", "eikel", "mongool", "flikker", "godver", "kutwijf", "pijpen",
+	"kanker", "tyfus", "hoer", "neuk", "klootzak", "eikel", "mongool", "flikker", "godver", "kutwijf", "pijpen",
 	"verkracht", "zelfmoord",
 ];
 // Too short or too common inside other words, so only as a word of their own.
 const AS_A_WORD = [
 	"ass", "tit", "tits", "cum", "sex", "fag", "dick", "cock", "rape", "coon", "spic", "chink", "dyke", "kys", "anal", "anus",
-	"kut", "lul", "homo", "neger", "nikker", "pik", "slet", "jood", "pussy", "piss", "heil", "kkk",
+	"kut", "lul", "tering", "homo", "neger", "nikker", "pik", "slet", "jood", "pussy", "piss", "heil", "kkk",
 ];
 // Nobody can pretend to be the game.
 const TAKEN = ["admin", "moderator", "knoflooknights", "developer", "server", "official"];
 // Harmless words with a bad one in them.
-const FINE = ["scunthorpe", "wateringcan", "watering", "entering", "centering", "mastering", "fostering", "buttering",
-	"catering", "lettering", "wandering", "torpedo", "schoenmaker", "swank", "schoer", "nigeria"];
+const FINE = ["scunthorpe", "torpedo", "schoenmaker", "swank", "schoer", "nigeria", "therapist"];
 
 const LOOKS_LIKE = {0: "o", 1: "i", 3: "e", 4: "a", 5: "s", 7: "t", 8: "b"};
 
