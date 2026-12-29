@@ -1,6 +1,6 @@
 class_name ListScreen
 extends ColorRect
-## The best players of the daily run or the boss rush: the first fifty, and your own place. Tap somebody to report a
+## The best players of a place, the daily run or the boss rush: the first fifty, and your own place. Tap somebody to report a
 ## rude name.
 
 signal wants_name
@@ -14,6 +14,7 @@ const TAB_HEIGHT := 92.0
 const ROW_HEIGHT := 104.0
 const DONE_HEIGHT := 96.0
 const FACE := 72.0
+const HARD_MARK := 44.0  # the red face beside a hard night
 const IN_SIGHT := 6  # places you see without scrolling
 const SCROLLS := 12.0  # a finger that moved the list further than this didn't tap
 const DARK := Color("1b1624")
@@ -26,7 +27,7 @@ const NO_INTERNET := "The list couldn't come.\nDo you have internet?"
 
 var _sounds: Sounds
 var _online: Online
-var _is_rush: bool = false
+var _which: String = Ranks.DAILY  # one of the lists in Ranks
 var _tab: int = 0  # today or this week, yesterday or all time
 var _path: String = ""  # of the list that shows, or comes
 var _is_waiting: bool = false  # your scores go first
@@ -103,11 +104,13 @@ func _init(sounds: Sounds, online: Online) -> void:
 	hide()
 
 
-func begin(is_rush: bool) -> void:
-	_is_rush = is_rush
-	_title.text = "Boss rush" if is_rush else "Daily run"
-	_tabs[0].text = "This week" if is_rush else "Today"
-	_tabs[1].text = "All time" if is_rush else "Yesterday"
+## which: Ranks.DAILY, Ranks.RUSH or the list of a place.
+func begin(which: String) -> void:
+	_which = which
+	var is_daily := which == Ranks.DAILY
+	_title.text = "Daily run" if is_daily else "Boss rush" if which == Ranks.RUSH else Places.find(which.trim_suffix(Ranks.NIGHT)).name
+	_tabs[0].text = "Today" if is_daily else "This week"
+	_tabs[1].text = "Yesterday" if is_daily else "All time"
 	_turn(0)
 	show()
 
@@ -148,10 +151,10 @@ func _turn(tab: int) -> void:
 
 func _ask() -> void:
 	_is_waiting = false
-	if _is_rush:
-		_path = "%s/%s" % [Ranks.RUSH, "all" if _tab == 1 else "week"]
+	if _tab == 0:
+		_path = Ranks.path_now(_which)
 	else:
-		_path = "%s/%d" % [Ranks.DAILY, Daily.date() - _tab]
+		_path = "%s/%s" % [_which, str(Daily.date() - 1) if _which == Ranks.DAILY else "all"]
 	_online.look_at(_path)
 
 
@@ -169,7 +172,7 @@ func _show_list(path: String, list: Dictionary) -> void:
 			var line := Ranks.read_line(sent)
 			_list.add_child(_make_row(line, you != null and line.id == you.id))
 	if _list.get_child_count() == 0:
-		_say("Nobody was here yesterday." if not _is_rush and _tab == 1 else "Nobody yet.\nYou could be the first!")
+		_say("Nobody was here yesterday." if _which == Ranks.DAILY and _tab == 1 else "Nobody yet.\nYou could be the first!")
 	_fill_foot(you if you != null and you.place > IN_SIGHT else null)
 
 
@@ -211,14 +214,24 @@ func _make_row(line: Ranks.Line, is_you: bool) -> Button:
 	numbers.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	numbers.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	numbers.add_theme_constant_override("separation", -4)
-	var score := _make_word(Night.clock(Ranks.rush_seconds(line.points)) if _is_rush else Purse.with_commas(line.points), 40, LevelCard.GOLD)
+	var big := Purse.with_commas(line.points)
+	var small := ""
+	if _which == Ranks.RUSH:
+		var bosses := Ranks.rush_bosses(line.points)
+		big = Night.clock(Ranks.rush_seconds(line.points))
+		small = "%d boss%s" % [bosses, "" if bosses == 1 else "es"]
+	elif _which != Ranks.DAILY:
+		big = Night.clock(Ranks.night_seconds(line.points))
+		small = "%s killed" % Purse.with_commas(Ranks.night_killed(line.points))
+	var score := _make_word(big, 40, LevelCard.GOLD)
 	score.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	numbers.add_child(score)
-	if _is_rush:
-		var bosses := Ranks.rush_bosses(line.points)
-		var count := _make_word("%d boss%s" % [bosses, "" if bosses == 1 else "es"], 24, GREY)
+	if small != "":
+		var count := _make_word(small, 24, GREY)
 		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		numbers.add_child(count)
+	if line.is_hard:
+		row.add_child(ShopScreen.make_picture("enemies/nightmare", Vector2.ONE * HARD_MARK))
 	row.add_child(numbers)
 	button.button_down.connect(func() -> void: _pressed_at = _scroll.scroll_vertical)
 	button.pressed.connect(func() -> void:

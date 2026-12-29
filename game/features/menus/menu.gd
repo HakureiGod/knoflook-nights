@@ -9,6 +9,7 @@ signal wants_goals
 signal wants_mail
 signal tests_switched
 signal night_switched
+signal wants_list  ## of the best nights in this place
 signal wants_to_travel(step: int)  ## 1: to the next place, -1: to the one before
 
 const MARGIN := 36.0
@@ -20,6 +21,7 @@ const HARD_ON := "Hard: on"
 const HARD_OFF := "Hard: off"
 const HARD_WIDE := 164.0
 const GEAR := 92.0
+const TROPHY := 76.0
 const ABOVE_BAR := 14.0
 const RED := Color("ff5a4d")
 const TAP_SECONDS := 0.6  # at most, between two taps
@@ -47,6 +49,7 @@ var _play: Button
 var _lock := PanelContainer.new()  # instead of Play, where you can't go yet
 var _lock_text: Label
 var _name: Label  # of the place
+var _trophy := Button.new()  # beside it
 var _arrows: Dictionary[int, PlaceArrow] = {}
 var _finger := -1  # of a swipe
 var _finger_from := Vector2.ZERO
@@ -72,7 +75,18 @@ func _init() -> void:
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 44.0
 	_title.add_child(gap)
+	var place_row := HBoxContainer.new()
+	place_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	place_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	place_row.add_theme_constant_override("separation", 18)
 	_name = _add_title("", 46, Color.WHITE)
+	_name.reparent(place_row, false)
+	_name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	place_row.add_child(_trophy)
+	_title.add_child(place_row)
+	_dress_small_button(_trophy, "ui/trophy", TROPHY, 52.0)
+	_trophy.custom_minimum_size = Vector2.ONE * TROPHY
+	_trophy.pressed.connect(wants_list.emit)
 	for step: int in [-1, 1]:
 		var arrow := PlaceArrow.new(step)
 		arrow.size = ARROW
@@ -195,6 +209,7 @@ func show_place(id: StringName) -> void:
 	var place := Places.find(id)
 	var is_open := Places.is_open(id)
 	_name.text = place.name
+	_trophy.visible = is_open and not Memory.is_new  # a new player has enough to look at
 	_play.visible = is_open
 	_lock.visible = not is_open
 	_lock_text.text = place.needs
@@ -335,7 +350,7 @@ func _let_tap(may: bool) -> void:
 
 func _all_buttons() -> Array:
 	var buttons: Array = _buttons.get_children().filter(func(one: Node) -> bool: return one is Button)
-	buttons.append_array([_play, _hard, _gear, _mail])
+	buttons.append_array([_play, _hard, _gear, _mail, _trophy])
 	buttons.append_array(_arrows.values())
 	return buttons
 
@@ -359,13 +374,17 @@ func _add_title(text: String, font_size: int, colour: Color) -> Label:
 
 ## At the top left, with only a picture.
 func _add_small_button(button: Button, picture: String, x: float) -> void:
-	button.focus_mode = Control.FOCUS_NONE
 	button.size = Vector2.ONE * GEAR
 	button.position.x = x
+	_dress_small_button(button, picture, GEAR, 64.0)
+	add_child(button)
+
+
+static func _dress_small_button(button: Button, picture: String, wide: float, icon_wide: float) -> void:
+	button.focus_mode = Control.FOCUS_NONE
 	for state: String in ["normal", "hover"]:
 		button.add_theme_stylebox_override(state, LevelCard.make_box(Color(0.13, 0.12, 0.17), Color.WHITE))
-	var icon := ShopScreen.make_picture(picture, Vector2.ONE * 64.0)
-	icon.position = Vector2.ONE * (GEAR - 64.0) / 2.0
-	icon.size = Vector2.ONE * 64.0
+	var icon := ShopScreen.make_picture(picture, Vector2.ONE * icon_wide)
+	icon.position = Vector2.ONE * (wide - icon_wide) / 2.0
+	icon.size = Vector2.ONE * icon_wide
 	button.add_child(icon)
-	add_child(button)

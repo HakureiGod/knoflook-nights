@@ -188,6 +188,7 @@ var _online := Online.new()
 var _name_screen := NameScreen.new(_sounds, _online)
 var _google_screen := GoogleScreen.new(_sounds, _online)
 var _is_first_sign_in: bool = false
+var _place_path: String = ""  # the list this night belongs to, until you know your place in it
 var _list_screen := ListScreen.new(_sounds, _online)
 var _deal_offer := DealOffer.new()
 var _deals_made := HBoxContainer.new()  # their pictures, under the gold
@@ -729,12 +730,28 @@ func _set_up_menu() -> void:
 		elif Account.name == "":
 			_name_screen.begin(true))
 	_list_screen.wants_name.connect(_name_screen.begin.bind(false))
+	_menu.wants_list.connect(func() -> void:
+		var has_room := _menu.size.y >= CampBar.ROOM
+		_sounds.play(&"choose")
+		_bar.visible = has_room
+		_list_screen.offset_bottom = -CampBar.HEIGHT if has_room else 0.0
+		_list_screen.begin(Ranks.night_list(_place)))
+	_list_screen.closed.connect(func() -> void:
+		if not _daily_screen.visible:
+			_bar.visible = _menu.visible)
 	_daily_screen.wants_list.connect(func(is_rush: bool) -> void:
 		_sounds.play(&"choose")
 		_list_screen.offset_bottom = _daily_screen.offset_bottom
-		_list_screen.begin(is_rush))
+		_list_screen.begin(Ranks.RUSH if is_rush else Ranks.DAILY))
 	_daily_screen.closed.connect(_list_screen.hide)
 	_online.settled.connect(func(_result: Online.Result) -> void: _ask_name())
+	_online.settled.connect(func(result: Online.Result) -> void:
+		if _place_path != "" and _night_end.is_on() and result == Online.Result.DONE:
+			_online.look_at(_place_path))
+	_online.listed.connect(func(path: String, list: Dictionary) -> void:
+		if path == _place_path and list.get("you") is Dictionary:
+			_night_end.show_place(Ranks.read_line(list.you).place, path.begins_with(Ranks.DAILY))
+		_place_path = "")
 	_daily_screen.wants_to_run.connect(_go_on_run)
 	move_child(_clouds, _menu.get_index())
 	_menu.wants_to_play.connect(_set_out)
@@ -777,6 +794,7 @@ func _camp_screens() -> Dictionary[StringName, Control]:
 
 ## From the bar at the campfire: opens it instead of what is open now. What is open already closes.
 func _look_at(what: StringName) -> void:
+	_list_screen.hide()
 	var before := _bar.open
 	var screens := _camp_screens()
 	_sounds.play(&"choose")
@@ -1302,6 +1320,7 @@ func _end_night(title: String, wait: float = NightEnd.FALL_SECONDS) -> void:
 	if counts:
 		if DailyRun.now == null and BossRush.now == null:
 			Memory.remember_night(night, Characters.current().id, _place)
+			Ranks.add_night(_place, night)
 		elif DailyRun.now != null:
 			saved -= _run_result.gold  # that was added right away
 		Memory.add_gold(night.gold)
@@ -1311,6 +1330,10 @@ func _end_night(title: String, wait: float = NightEnd.FALL_SECONDS) -> void:
 	_goal_banner.stop()
 	_night_end.use_gold(saved, Memory.gold)
 	_night_end.use_goals(Goals.tonight + Daily.tonight)
+	var is_in_list := counts and Account.is_on and Account.name != ""
+	_place_path = "" if not is_in_list else Ranks.path_now(
+			Ranks.DAILY if DailyRun.now != null else Ranks.RUSH if BossRush.now != null else Ranks.night_list(_place))
+	_night_end.waits_for_place = is_in_list
 	_night_end.begin(night, best, counts, _level_up.build, _tally, title, wait)
 	_online.sync()  # a new score for the lists
 

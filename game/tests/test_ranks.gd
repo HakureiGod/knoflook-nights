@@ -73,6 +73,30 @@ func test_what_you_did_before() -> void:
 	_end()
 
 
+func _night(seconds: float, killed: int, is_hard: bool = false) -> Night:
+	return Night.from({"seconds": seconds, "killed": killed, "is_hard": is_hard})
+
+
+func test_nights() -> void:
+	_begin()
+	var points := Ranks.night_points(_night(725.4, 1893))
+	check_equal([Ranks.night_seconds(points), Ranks.night_killed(points)], [725, 1893], "there and back")
+	check(Ranks.night_points(_night(61.0, 0)) > Ranks.night_points(_night(60.9, 5000)), "longer always wins")
+	Ranks.add_night(&"mine", _night(300.0, 400, true))
+	check_equal([Account.scores[0].list, int(Account.scores[0].day)], ["mine.1", DAY], "in the list of its place")
+	var line := Ranks.read_line(Account.scores[0])
+	check(line.is_hard and line.look == Wardrobe.key_of(Characters.current()), "a hard one has a mark, beside the look")
+	check_equal([1, 2, 3, 4, 11, 12, 21, 113].map(Ranks.ordinal), ["1st", "2nd", "3rd", "4th", "11th", "12th", "21st", "113th"], "places")
+	Account.scores.clear()
+	Memory.remember_night(_night(500.0, 700), &"nora", &"mine")
+	Account.choose("Clove")
+	check(Account.scores.size() == 1 and int(Account.scores[0].day) == 0 and Account.scores[0].look.begins_with("nora"), "your best from before, with who played")
+	Account.scores.clear()
+	Account.add_old()
+	check(Account.scores.is_empty(), "only once")
+	_end()
+
+
 func test_the_screen() -> void:
 	_begin()
 	var tree := Engine.get_main_loop() as SceneTree
@@ -81,7 +105,7 @@ func test_the_screen() -> void:
 	var screen := ListScreen.new(Sounds.new(), online)
 	tree.root.add_child(online)
 	tree.root.add_child(screen)
-	screen.begin(true)
+	screen.begin(Ranks.RUSH)
 	await tree.process_frame
 	await tree.process_frame
 	check(screen._list.get_child_count() == 3, "no internet, and a button to try again")
@@ -104,6 +128,14 @@ func test_the_screen() -> void:
 	check_equal(screen._foot.get_child_count(), 1, "you are among them")
 	screen._show_list("rush.1/all", {"best": [], "you": null})
 	check_equal(screen._list.get_child_count(), 2, "nobody yet")
+	screen.begin(Ranks.night_list(&"mine"))
+	Account.scores.clear()
+	await tree.process_frame
+	await tree.process_frame
+	check_equal([screen._title.text, screen._path], ["The Old Mine", "mine.1/week"], "a place")
+	screen._show_list("mine.1/week", {"best": [{"place": 1, "id": "x", "name": "Extra", "points": 72500300, "look": "nora///hard"}], "you": null})
+	check_equal(screen._list.get_child_count(), 1, "one night")
+	screen._path = "rush.1/all"
 	online._wanted = "rush.1/all"
 	online._tell_list("rush.1/all", {"best": [], "you": null, "needs_name": true})
 	check(Account.name == "" and Account.needs_name(), "others found the name rude")

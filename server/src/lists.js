@@ -7,8 +7,22 @@ export const SHOWN = 50;
 const DAY = 86_400;
 const DAYS_LATE = 7; // a score may wait on a phone without internet
 const RUSH_BOSS = 100_000; // points for a boss; every second takes one off
+const NIGHT_SECOND = 100_000; // points for a second; every enemy adds one
+const LONGEST_NIGHT = 6 * 3600;
+const KILLS = 100; // in a second, at most
+
+// The longest night wins, and then who beat more enemies. Every place has its own list.
+const NIGHT = {
+	mostPoints: LONGEST_NIGHT * NIGHT_SECOND,
+	isPossible: (points) => points % NIGHT_SECOND <= Math.floor(points / NIGHT_SECOND) * KILLS && points >= NIGHT_SECOND,
+	periods: (day) => day === 0 ? [0] : [0, weekOf(day)],
+	hasOld: true,
+};
 
 const KINDS = {
+	greenwood: NIGHT,
+	mine: NIGHT,
+	marsh: NIGHT,
 	daily: {
 		mostPoints: 20_000,
 		isPossible: () => true,
@@ -22,6 +36,7 @@ const KINDS = {
 			return bosses * RUSH_BOSS - points >= bosses * 5;
 		},
 		periods: (day) => day === 0 ? [0] : [0, weekOf(day)],
+		hasOld: true,
 	},
 };
 
@@ -44,7 +59,7 @@ export function readScore(sent) {
 	if (!kind) return null;
 	const {list, day, points, look} = sent;
 	if (!Number.isInteger(points) || points < 1 || points > kind.mostPoints || !kind.isPossible(points)) return null;
-	const isOld = day === 0 && kind === KINDS.rush; // from before there were lists: nobody knows which day
+	const isOld = day === 0 && kind.hasOld; // from before there were lists: nobody knows on which day
 	// It can be tomorrow already where they live.
 	if (!isOld && (!Number.isInteger(day) || day < today() - DAYS_LATE || day > today() + 1)) return null;
 	if (typeof look !== "string" || !/^[a-z0-9_\/]{1,80}$/.test(look)) return null;

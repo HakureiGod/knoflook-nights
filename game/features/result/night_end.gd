@@ -20,6 +20,7 @@ const FALL_SECONDS := 0.8  # from dying to the result
 const FADE_SECONDS := 0.2
 const DIM := 0.94
 const GUARD_SECONDS := 0.35  # you are still steering: a tap only counts after this
+const SHORT := 1400.0  # a phone this high
 const TIME_SECONDS := 0.7
 const NUMBER_SECONDS := 0.3
 const BARS_SECONDS := 0.6
@@ -28,6 +29,7 @@ const CHARM_SIZE := 58.0
 const GREY := Color("9aa7b8")
 
 var sounds: Sounds
+var waits_for_place: bool = false  ## set it before begin()
 
 var _show: Tween
 var _count: Tween
@@ -85,6 +87,16 @@ func use_goals(goals: Array[Goals.Goal]) -> void:
 	_goals = goals
 
 
+## Your place in the list of all players. It comes later, or never without internet; begin() keeps room for it when
+## waits_for_place is on.
+func show_place(place: int, is_today: bool) -> void:
+	if not is_on() or not waits_for_place:
+		return
+	%Place.text = "You're %s %s!" % [Ranks.ordinal(place), "today" if is_today else "this week"]
+	%Place.modulate.a = 0.0
+	create_tween().set_ignore_time_scale(true).tween_property(%Place, "modulate:a", 1.0, 0.3)
+
+
 ## best: the best night before this one, if any. counts: whether this night can become the best.
 ## title: above the time. wait: the seconds of slow motion before it.
 func begin(night: Night, best: Night, counts: bool, build: Build, tally: Tally, title: String = HELD_OUT,
@@ -95,6 +107,13 @@ func begin(night: Night, best: Night, counts: bool, build: Build, tally: Tally, 
 	if _rush != null:
 		title = RUSH_WON if _rush.is_finished else RUSH_LOST
 	%Title.text = HARD_NIGHT + title if night.is_hard else title
+	var is_short := size.y < SHORT  # then the top is smaller, or it wouldn't fit
+	%Title.add_theme_font_size_override("font_size", 40 if is_short else 48)
+	_time.add_theme_font_size_override("font_size", 80 if is_short else 116)
+	_best_time.add_theme_font_size_override("font_size", 36 if is_short else 44)
+	%AgainButton.custom_minimum_size.y = 108.0 if is_short else 140.0
+	%Place.visible = waits_for_place
+	%Place.text = " "
 	_is_hurried = false
 	_fill(night, best, counts, build, tally)
 	Engine.time_scale = SLOW if wait > 0.0 else 1.0

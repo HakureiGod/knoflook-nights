@@ -22,6 +22,7 @@ static var key: String = ""
 static var gone: Array[String] = []  # keys of players the server still has to forget
 static var scores: Array[Dictionary] = []  # those the server hasn't heard yet: see Ranks
 static var has_old: bool = true  # what you did before you had a name still has to be added to those
+static var has_old_nights: bool = true  # the same, for the lists of the places
 static var was_asked: bool = false
 static var was_refused: bool = false  # the server didn't allow the name
 static var has_google: bool = false  # signed in with Google
@@ -43,6 +44,7 @@ static func load_all() -> void:
 	has_google = bool(saved.get_value("player", "has_google", false))
 	is_signing_in = bool(saved.get_value("player", "is_signing_in", false))
 	has_old = bool(saved.get_value("player", "has_old", true))
+	has_old_nights = bool(saved.get_value("player", "has_old_nights", true))
 	scores.clear()
 	var waiting: Variant = saved.get_value("player", "scores", [])
 	if waiting is Array:
@@ -91,6 +93,10 @@ static func add_old() -> void:
 	if has_old and name != "":
 		has_old = false
 		Ranks.add_old()
+		keep()
+	if has_old_nights and name != "":
+		has_old_nights = false
+		Ranks.add_old_nights()
 		keep()
 
 
@@ -142,6 +148,7 @@ static func is_unknown() -> void:
 		scores.clear()
 		has_google = false
 		has_old = true
+		has_old_nights = true
 	keep()
 
 
@@ -173,6 +180,7 @@ static func leave() -> void:
 	is_signing_in = false
 	scores.clear()
 	has_old = true
+	has_old_nights = true
 	was_asked = true
 	was_refused = false
 	keep()
@@ -198,6 +206,7 @@ static func keep() -> void:
 	saved.set_value("player", "gone", Array(gone, TYPE_NIL, &"", null))
 	saved.set_value("player", "scores", Array(scores, TYPE_NIL, &"", null))
 	saved.set_value("player", "has_old", has_old)
+	saved.set_value("player", "has_old_nights", has_old_nights)
 	saved.set_value("player", "was_asked", was_asked)
 	saved.set_value("player", "was_refused", was_refused)
 	saved.set_value("player", "has_google", has_google)

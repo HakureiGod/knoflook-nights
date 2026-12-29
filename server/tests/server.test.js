@@ -81,6 +81,14 @@ test("the lists", async () => {
 	}
 	assert.equal((await ask("GET", undefined, KEY, "/lists/rush.1/ever"))[0], 404);
 
+	assert.equal(await send(0, "greenwood.1", 600 * 100_000 + 900), 200, "ten minutes, 900 enemies");
+	assert.equal(await send(3, "greenwood.1", 600 * 100_000 + 901), 200);
+	assert.equal(await send(0, "marsh.1", 700 * 100_000 + 5, 0), 200, "from before");
+	assert.deepEqual((await look(0, "greenwood.1/week")).best.map((one) => one.name), ["Clove 3", "Clove 0"], "more enemies");
+	assert.equal((await look(0, "marsh.1/all")).best.length, 1);
+	assert.equal((await look(0, "marsh.1/week")).best.length, 0);
+	for (const points of [50, 10 * 100_000 + 5000, 30_000 * 100_000]) assert.equal(await send(0, "mine.1", points), 422, `${points}`);
+
 	const report = (number, id) => ask("POST", {id}, keys[number], "/reports");
 	assert.equal((await report(1, ids[1]))[0], 422, "not yourself");
 	for (const number of [0, 2, 2]) await report(number, ids[1]);
