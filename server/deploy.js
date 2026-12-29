@@ -1,13 +1,14 @@
 // Puts the server online. GitHub does this at every change to main; it needs CLOUDFLARE_API_TOKEN and
 // CLOUDFLARE_ACCOUNT_ID. What it prints is public, so it never shows names or email addresses.
 import {spawnSync} from "node:child_process";
+import {randomBytes} from "node:crypto";
 import {readFileSync, rmSync, writeFileSync} from "node:fs";
 
 // Something else may have been copied along with them, such as a line break.
 const tokens = (process.env.CLOUDFLARE_API_TOKEN ?? "").match(/[\w-]{40,}/g) ?? [];
 const account = (process.env.CLOUDFLARE_ACCOUNT_ID ?? "").match(/[0-9a-f]{32}/)?.[0];
 let token = tokens[0];
-const FIRST_NAME = "knoflook"; // of the address, when the account has none yet
+const SUBDOMAIN = "knofnights"; // of the account; the game has the whole address in project.godot
 const OWN_CONFIG = "wrangler.deploy.json";
 
 function stop(why) {
@@ -42,18 +43,8 @@ for (token of tokens) {
 	if (![400, 401, 403].includes(address.status)) break;
 }
 if (!address.ok && [400, 401, 403].includes(address.status)) stop(`Cloudflare refuses the key (${address.status}, ${address.codes}).`);
-if (!address.result?.subdomain) {
-	console.log("The account has no address yet: making one.");
-	for (const name of [FIRST_NAME, "knoflook-nights", "knoflooknights"]) {
-		address = await ask("/workers/subdomain", "PUT", {subdomain: name});
-		if (address.ok) break;
-		console.log(`${name}: ${address.status}, ${address.codes}`);
-	}
-	if (!address.ok) stop("Cloudflare gave the account no address.");
-}
-const subdomain = address.result.subdomain;
-// Players can see the address. Another name may be somebody's own, so a person has to look at it first.
-if (!subdomain.startsWith("knoflook")) stop("The account's workers.dev name doesn't start with \"knoflook\". Change it first.");
+// Players can see the address, and Cloudflare may name an account after its owner. So another name stops here, unseen.
+if (address.result?.subdomain !== SUBDOMAIN) stop(`The account's workers.dev name isn't "${SUBDOMAIN}".`);
 
 const config = JSON.parse(readFileSync("wrangler.json", "utf8"));
 const database = config.d1_databases[0];
@@ -75,11 +66,21 @@ try {
 	rmSync(OWN_CONFIG);
 }
 
-const home = `https://${config.name}.${subdomain}.workers.dev`;
+const home = `https://${config.name}.${SUBDOMAIN}.workers.dev`;
 for (let tries = 0; ; tries++) { // a new address takes a while
 	const reply = await fetch(`${home}/me`).catch(() => null);
 	if (reply?.status === 401) break;
 	if (tries === 24) stop(`${home} doesn't answer (${reply?.status}).`);
 	await new Promise((done) => setTimeout(done, 5000));
+}
+
+// Somebody comes and goes again, with the real database.
+const headers = {Authorization: `Bearer ${randomBytes(32).toString("hex")}`};
+const came = await fetch(`${home}/me`, {method: "PUT", headers, body: JSON.stringify({name: "Test Clove"})});
+const player = await came.json();
+const left = await fetch(`${home}/me`, {method: "DELETE", headers});
+const after = await fetch(`${home}/me`, {headers});
+if (player.name !== "Test Clove" || !left.ok || after.status !== 404) {
+	stop(`A test player didn't work (${came.status}, ${left.status}, ${after.status}).`);
 }
 console.log(`The server is online: ${home}`);

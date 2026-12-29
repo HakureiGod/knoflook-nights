@@ -13,6 +13,7 @@ config_version=5
 config/name="Knoflook Nights"
 config/version="0.58.0-alpha"
 config/build=0
+config/server="https://knoflook-nights.knofnights.workers.dev"
 run/main_scene="res://features/menus/game.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 config/quit_on_go_back=false
