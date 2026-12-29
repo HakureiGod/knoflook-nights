@@ -345,6 +345,11 @@ func comes_as_card(one: WeaponKind) -> bool:
 		return level_of(other.id) > 0 and (other.evolves_from == one.id or one.id in other.fuses))
 
 
+## Whether it can evolve or fuse at all.
+func _has_future(one: WeaponKind) -> bool:
+	return _weapons.any(func(other: WeaponKind) -> bool: return other.evolves_from == one.id or one.id in other.fuses)
+
+
 func _possible() -> Array[Card]:
 	var cards: Array[Card] = []
 	var armed := weapons().size()
@@ -353,7 +358,7 @@ func _possible() -> Array[Card]:
 		if next <= one.most_levels() and (next > 1 or (comes_as_card(one) and armed < weapon_slots and one.id not in locked)):
 			var text: String = one.text if next == 1 else one.levels[next - 2].text
 			var card := _card({"id": one.id, "name": one.name, "text": text}, next, next == one.most_levels())
-			card.can_evolve = next == WeaponKind.EVOLVES_AT and not one.is_special()
+			card.can_evolve = next == WeaponKind.EVOLVES_AT and _has_future(one)
 			cards.append(card)
 	var owned := _charms.filter(func(charm: Dictionary) -> bool: return level_of(charm.id) > 0).size()
 	for charm: Dictionary in _charms:

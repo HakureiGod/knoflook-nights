@@ -120,6 +120,16 @@ def main():
         tone(pan, 0.03, seconds, pitch, loud, attack=0.001)
     save("pan", pan, 0.35)
 
+    cut = silence(0.14)
+    hiss(cut, 0, 0.09, 1.0, 0.9, 0.5, swell=True)
+    tone(cut, 0.03, 0.09, note(38), 0.25, to_pitch=note(45), attack=0.002)
+    save("cut", cut, 0.2)
+
+    stab = silence(0.16)
+    hiss(stab, 0, 0.07, 0.9, 0.5, 0.2, swell=True)
+    tone(stab, 0.05, 0.09, note(17), 0.6, to_pitch=note(8), attack=0.001)
+    save("stab", stab, 0.26)
+
     whip = silence(0.14)
     hiss(whip, 0, 0.05, 1.0, 0.1, 0.5)
     tone(whip, 0, 0.1, note(26), 0.5, to_pitch=note(14), attack=0.001)

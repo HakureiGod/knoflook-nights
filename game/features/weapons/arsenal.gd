@@ -6,7 +6,8 @@ extends Node3D
 static var attacks: Dictionary = {
 	&"cloud": GarlicCloud, &"thrown": ThrownWeapon, &"swung": SwungWeapon, &"cast": CastWeapon,
 	&"circling": CirclingWeapon, &"burning": BurningWeapon, &"leaping": LeapingWeapon, &"sizzling": SizzlingCloud,
-	&"exploding": ExplodingWeapon, &"diving": DivingWeapon, &"light": LightWeapon, &"bottle": BottleWeapon}
+	&"exploding": ExplodingWeapon, &"diving": DivingWeapon, &"light": LightWeapon, &"bottle": BottleWeapon,
+	&"cuts": CuttingWeapon, &"stab": StabbingWeapon}
 
 signal struck(sound: StringName)
 signal healed(health: int)

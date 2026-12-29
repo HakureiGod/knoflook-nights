@@ -175,3 +175,46 @@ func test_arsenal_takes_up_and_puts_away() -> void:
 	arsenal.use(Build.new().weapons())
 	check_equal(arsenal._weapons.size(), 1, "a new night starts with the cloud alone")
 	arsenal.free()
+
+
+func test_sword_cuts_twice_close_by() -> void:
+	var horde := _horde([1.5, 5.0])
+	var weapon := CuttingWeapon.new()
+	weapon.use(_kind(&"sword"))
+	weapon.tick(horde, HERO)
+	var once := 1000 - horde.health[0]
+	check(once > 0, "the first cut")
+	for tick: int in roundi(0.6 * Horde.TICKS_PER_SECOND):
+		weapon.tick(horde, HERO)
+	check(1000 - horde.health[0] > once * 1.5 and 1000 - horde.health[0] < once * 2.6, "and one more right after it")
+	check_equal(horde.health[1], 1000, "not the one further on")
+	weapon.free()
+
+
+func test_pike_stabs_where_you_walk() -> void:
+	var horde := _horde([1.5, 3.0, -2.0])
+	var weapon := StabbingWeapon.new()
+	weapon.use(_kind(&"pike"))
+	weapon.tick(horde, HERO + Vector2(0.0, 0.1))
+	horde.health[0] = 1000
+	horde.health[1] = 1000
+	weapon.tick(horde, HERO)
+	check_equal(weapon.direction, Vector2.UP, "you walked up")
+	for tick: int in 60:
+		weapon.tick(horde, HERO)
+	check_equal([horde.health[0], horde.health[1]], [1000, 1000], "nobody there, so it waits")
+	weapon.tick(horde, HERO + Vector2(0.05, 0.0))
+	check(horde.health[0] < 1000 and horde.health[1] < 1000, "through the whole row")
+	check_equal(horde.health[2], 1000, "not behind you")
+	weapon.use(_kind(&"pike").at_level(2))
+	for tick: int in 60:
+		weapon.tick(horde, HERO + Vector2(0.05, 0.0))
+	check(horde.health[2] < 1000, "later that too")
+	weapon.free()
+
+
+func test_only_what_can_evolve_says_so() -> void:
+	for id: StringName in [&"pickaxe", &"sword"]:
+		var build := Build.new(1, id, WeaponKind.EVOLVES_AT - 1)
+		for card: Build.Card in build.next_weapon_levels():
+			check_equal(card.can_evolve, build.evolution_of(id) != null, String(id))

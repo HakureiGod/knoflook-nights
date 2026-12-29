@@ -53,6 +53,7 @@
     }
   },
   "news": [
+    {"id": "blades", "from": "merchant", "title": "Sharp things", "text": "I found a sword and a pike under my cart. No idea who left them there. They're yours: look for them when you level up.\n\nThe sword cuts twice, very close by. The pike stabs where you walk, so walk straight at them. Yes, really."},
     {"id": "nights", "from": "merchant", "title": "How long did you last?", "text": "I started three more lists: one for the forest, one for the mine and one for the marsh.\n\nTap the golden cup next to the name of the place, and you see who held out the longest. A red face means it was a hard night.\n\nYour best nights are already in it. I peeked."},
     {"id": "google", "from": "merchant", "title": "Lost your phone?", "text": "It happened to me once. A mole took it.\n\nThat's why you can now sign in with Google: tap Settings, and then Sign in. Do the same on another phone, and your name and your scores are there too.\n\nYou don't have to. I just like to be careful."},
     {"id": "lists", "from": "merchant", "title": "Who is the best?", "text": "I hear about players from everywhere on my way. So I began to write it down!\n\nTap Daily, and then the golden cup in the corner. There you see how everybody did in today's run. The boss rush has a list too.\n\nChoose a name in the settings, and you're in it. Good luck!"},

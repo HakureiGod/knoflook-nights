@@ -43,7 +43,7 @@ func use(new_kind: WeaponKind) -> void:
 	_plane.size = Vector2.ONE * kind.reach * 2.0
 	_look.set_shader_parameter("reach", kind.reach)
 	_look.set_shader_parameter("width", deg_to_rad(kind.width))
-	_look.set_shader_parameter("both_sides", kind.count > 1)
+	_look.set_shader_parameter("both_sides", _sides() > 1)
 
 
 func tick(horde: Horde, hero: Vector2) -> void:
@@ -81,10 +81,15 @@ func show_weapon(foot: Vector3, between: float) -> void:
 	_look.set_shader_parameter("strength", clampf(1.0 - (age - SWING_SECONDS) / FADE_SECONDS, 0.0, 1.0))
 	if part >= 1.0:
 		return
-	for number: int in mini(kind.count, 2):
+	for number: int in _sides():
 		var angle := _direction + turned + PI * number
 		var at := Vector2.from_angle(angle) * kind.reach * HELD_AT
 		_batch.add(picture_towards(angle), foot + Vector3(at.x, HAND, at.y))
+
+
+## In front, or also behind the hero.
+func _sides() -> int:
+	return mini(kind.count, 2)
 
 
 ## Drawing the trail for the first time takes a moment. Doing that unseen, right after the hero gets the

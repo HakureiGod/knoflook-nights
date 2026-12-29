@@ -67,6 +67,24 @@
         { "text": "Faster, and 12 more damage", "seconds": -0.2, "damage": 12 }
       ]
     },
+    {"id": "sword", "name": "Sword", "text": "Two quick cuts at the nearest enemy", "attack": "cuts", "helped_by": ["damage", "reach", "pace"], "damage": 10, "damage_spread": 1, "seconds": 1.15, "reach": 2.2, "width": 75, "count": 2, "knockback": 0.25, "levels": [
+      {"text": "4 more damage", "damage": 4},
+      {"text": "One more cut", "count": 1},
+      {"text": "Wider cuts", "width": 30},
+      {"text": "Cuts faster", "seconds": -0.2},
+      {"text": "Longer, and 5 more damage", "reach": 0.4, "damage": 5},
+      {"text": "5 more damage", "damage": 5},
+      {"text": "One more cut, and 5 more damage", "count": 1, "damage": 5}
+    ]},
+    {"id": "pike", "name": "Pike", "text": "A long stab in the direction you walk", "attack": "stab", "helped_by": ["damage", "reach", "pace"], "damage": 22, "damage_spread": 2, "seconds": 1.1, "reach": 3.8, "width": 0.55, "count": 1, "knockback": 0.8, "levels": [
+      {"text": "Stabs behind you too", "count": 1},
+      {"text": "7 more damage", "damage": 7},
+      {"text": "A longer pike", "reach": 0.8},
+      {"text": "Stabs faster", "seconds": -0.25},
+      {"text": "Wider, and 7 more damage", "width": 0.15, "damage": 7},
+      {"text": "8 more damage", "damage": 8},
+      {"text": "Faster, and 9 more damage", "seconds": -0.15, "damage": 9}
+    ]},
     {
       "id": "fishing_line",
       "unlocked_by": "evolve",

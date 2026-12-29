@@ -11,11 +11,11 @@ uniform float part = 1.0; // how far the swing is, 0 to 1
 uniform float way = 1.0; // 1 or -1: which way round it goes
 uniform float strength = 1.0;
 uniform bool both_sides = false;
+uniform vec3 warm = vec3(1.0, 0.78, 0.42);
+uniform vec3 bright = vec3(1.0, 0.96, 0.82);
 
 const float PIXELS_PER_METRE = 16.0;
 const float INSIDE = 0.35; // the part of the reach that stays empty round the hero
-const vec3 WARM = vec3(1.0, 0.78, 0.42);
-const vec3 BRIGHT = vec3(1.0, 0.96, 0.82);
 
 varying vec3 place;
 
@@ -37,6 +37,6 @@ void fragment() {
 		discard;
 	}
 	float fresh = 1.0 - (part - along);
-	ALBEDO = away > 0.88 ? BRIGHT : WARM;
+	ALBEDO = away > 0.88 ? bright : warm;
 	ALPHA = strength * fresh * (away > 0.88 ? 1.0 : 0.7 * away);
 }
