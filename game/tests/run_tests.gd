@@ -9,6 +9,9 @@ extends SceneTree
 
 func _initialize() -> void:
 	await process_frame  # let the project finish loading
+	Account.is_on = false  # nobody is asked for a name, and nothing goes to the server
+	Account.file = "user://test_online.cfg"
+	Account.load_all()
 	Daily.is_on = false  # today's goals would make every day another test
 	Settings.use_defaults()  # what somebody chose in the game doesn't matter here
 	var total := 0

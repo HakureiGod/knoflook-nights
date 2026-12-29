@@ -184,6 +184,8 @@ var _set_out_left: float = 0.0  # seconds that the garlic still walks by itself
 var _camera_shift := Vector3.ZERO  # from the hero
 var _pause_screen := PauseScreen.new(_sounds)
 var _settings_screen := SettingsScreen.new(_sounds)
+var _online := Online.new()
+var _name_screen := NameScreen.new(_sounds, _online)
 var _deal_offer := DealOffer.new()
 var _deals_made := HBoxContainer.new()  # their pictures, under the gold
 var _visitors_called: int = 0  # with the test button
@@ -579,6 +581,8 @@ func _nearest_of(places: PackedVector2Array) -> PackedVector2Array:
 func _set_up_pause() -> void:
 	add_child(_pause_screen)
 	add_child(_settings_screen)
+	add_child(_online)
+	add_child(_name_screen)
 	add_child(_plant_screen)
 	add_child(_goals_screen)
 	add_child(_mail_screen)
@@ -639,7 +643,9 @@ func _notification(what: int) -> void:
 			else:
 				_pause()
 		NOTIFICATION_WM_GO_BACK_REQUEST:
-			if _plant_screen.visible:
+			if _name_screen.visible:
+				_name_screen.close()
+			elif _plant_screen.visible:
 				_plant_screen.close()
 			elif _characters_screen.visible:
 				_characters_screen.go_back()
@@ -675,6 +681,7 @@ func _set_up_menu() -> void:
 	_menu.bar = _bar
 	add_child(_bar)  # over the screens it opens
 	move_child(_settings_screen, -1)
+	move_child(_name_screen, -1)
 	_bar.picked.connect(_look_at)
 	_menu.visibility_changed.connect(func() -> void: _bar.visible = _menu.visible)
 	for screen: Control in _camp_screens().values():
@@ -692,6 +699,15 @@ func _set_up_menu() -> void:
 			_begin_run())
 	_daily_screen.wants_to_rush.connect(_go_on_rush)
 	_settings_screen.save_deleted.connect(_delete_save)
+	_settings_screen.account_deleted.connect(func() -> void:
+		Account.leave()
+		_sounds.play(&"poof")
+		_online.sync())
+	_settings_screen.wants_name.connect(_name_screen.begin.bind(false))
+	_name_screen.closed.connect(func() -> void:
+		if not _name_screen.was_first():
+			_settings_screen.begin())
+	_online.settled.connect(func(_result: Online.Result) -> void: _ask_name())
 	_daily_screen.wants_to_run.connect(_go_on_run)
 	move_child(_clouds, _menu.get_index())
 	_menu.wants_to_play.connect(_set_out)
@@ -771,7 +787,8 @@ func _begin_sky() -> void:
 	_sky.tree_exited.connect(func() -> void:
 		_sky = null
 		_camera.look_up(0.0)
-		_land.extra_above = CAMP_FURTHER if _is_in_camp else 0.0)
+		_land.extra_above = CAMP_FURTHER if _is_in_camp else 0.0
+		_ask_name())
 
 
 ## The next world will be one of this place.
@@ -791,6 +808,13 @@ func _go_to_camp(has_sky: bool = false) -> void:
 		_land.extra_above = CAMP_FURTHER
 	_menu.open(has_sky)
 	_menu.show_place(_place)
+	_online.sync()  # and then _ask_name
+
+
+## Once, at the fire. And again when the server didn't allow the name.
+func _ask_name() -> void:
+	if Account.needs_name() and _may_fly():
+		_name_screen.begin(true)
 
 
 ## A swipe, or an arrow: to the fire of the place on that side.
@@ -824,7 +848,7 @@ func _fly(step: int) -> void:
 
 
 func _may_fly() -> bool:
-	for screen: Control in [_settings_screen, _plant_screen, _goals_screen, _book_screen, _characters_screen, _mail_screen, _daily_screen]:
+	for screen: Control in [_name_screen, _settings_screen, _plant_screen, _goals_screen, _book_screen, _characters_screen, _mail_screen, _daily_screen]:
 		if screen.visible:
 			return false
 	return _is_in_camp and _hop_left <= 0.0 and _journey == null and _sky == null and not _run_intro.visible
@@ -2461,6 +2485,7 @@ func _sweep_away() -> void:
 ## From the settings, after they said that they are sure: as if the game was just installed.
 func _delete_save() -> void:
 	Memory.wipe()
+	Account.start_over()
 	Characters.tried = &""
 	_is_fast = false
 	_travel(Places.FIRST)

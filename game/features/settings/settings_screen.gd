@@ -4,6 +4,8 @@ extends Question
 
 signal closed
 signal save_deleted  ## they are sure
+signal wants_name
+signal account_deleted  ## the online one; the save stays
 
 const HAS_MUSIC := false  # its volume shows once there is music
 
@@ -30,9 +32,13 @@ func begin() -> void:
 		_sounds.buzz(40))
 	_add_switch("Screen shake", Settings.shake, func(is_on: bool) -> void: Settings.shake = is_on)
 	_add_switch("Flashes", Settings.flashes, func(is_on: bool) -> void: Settings.flashes = is_on)
+	if can_delete:
+		_add_name()
 	_add_button("Done", 48, true, closed.emit)
 	if can_delete:
 		_add_button("Delete save", 30, false, _ask_to_delete)
+		if Account.key != "":
+			_add_button("Delete online account", 30, false, _ask_to_leave)
 	_open()
 
 
@@ -40,7 +46,7 @@ func _ask_to_delete() -> void:
 	_sounds.play(&"choose")
 	_clear()
 	_add_line("Delete your save?", 56, Menu.RED)
-	_add_line("Everything starts over: your gold and petals, characters, garlic plant, goals, recipes, places, mail and best nights.", 34, Color("c8d3e0"))
+	_add_line("Everything starts over: your name, gold and petals, characters, garlic plant, goals, recipes, places, mail and best nights.", 34, Color("c8d3e0"))
 	_add_line("You can't undo this.", 38, Color.WHITE)
 	_add_button("Keep my save", 52, true, begin)
 	_add_button("Delete everything", 34, false, func() -> void:
@@ -49,10 +55,36 @@ func _ask_to_delete() -> void:
 	_open()
 
 
+func _ask_to_leave() -> void:
+	_sounds.play(&"choose")
+	_clear()
+	_add_line("Delete your online account?", 56, Menu.RED)
+	_add_line("Your name disappears for other players. Your save on this phone stays.", 34, Color("c8d3e0"))
+	_add_line("Without internet, it happens as soon as you're online again.", 30, Color("c8d3e0"))
+	_add_button("Keep it", 52, true, begin)
+	_add_button("Delete online account", 34, false, func() -> void:
+		account_deleted.emit()
+		begin())
+	_open()
+
+
 ## The phone's back button.
 func close() -> void:
 	hide()
 	closed.emit()
+
+
+func _add_name() -> void:
+	var button := Button.new()
+	button.focus_mode = Control.FOCUS_NONE
+	button.custom_minimum_size.y = 84.0
+	button.add_theme_font_size_override("font_size", 38)
+	button.text = Account.name if Account.name != "" else "Choose"
+	button.pressed.connect(func() -> void:
+		_sounds.play(&"choose")
+		hide()
+		wants_name.emit())
+	_add_row("Your name", button)
 
 
 func _add_volume(text: String, volume: int, use: Callable) -> void:
