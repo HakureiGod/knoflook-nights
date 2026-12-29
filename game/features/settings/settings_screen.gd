@@ -59,7 +59,7 @@ func _ask_to_leave() -> void:
 	_sounds.play(&"choose")
 	_clear()
 	_add_line("Delete your online account?", 56, Menu.RED)
-	_add_line("Your name disappears for other players. Your save on this phone stays.", 34, Color("c8d3e0"))
+	_add_line("Your name and your scores disappear from the lists. Your save on this phone stays.", 34, Color("c8d3e0"))
 	_add_line("Without internet, it happens as soon as you're online again.", 30, Color("c8d3e0"))
 	_add_button("Keep it", 52, true, begin)
 	_add_button("Delete online account", 34, false, func() -> void:

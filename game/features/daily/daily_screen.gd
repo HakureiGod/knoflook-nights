@@ -5,6 +5,7 @@ extends ColorRect
 
 signal wants_to_run
 signal wants_to_rush
+signal wants_list(is_rush: bool)  ## of all players
 signal closed
 
 const GUARD_SECONDS := 0.3
@@ -12,6 +13,7 @@ const SIDE := 36.0
 const TOP := 150.0
 const DONE_HEIGHT := 96.0
 const OTHER_HEIGHT := 104.0
+const TROPHY := 84.0
 const DARK := Color("1b1624")
 const GREY := Color("a29cb8")
 const PAPER := Color("2a2338")
@@ -40,7 +42,19 @@ func _init(sounds: Sounds) -> void:
 	head.add_child(_title)
 	_left = _centred("", 30, GREY)
 	head.add_child(_left)
+	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(head)
+	var trophy := _make_button("", PAPER, LevelCard.GOLD, 1.0, func() -> void: wants_list.emit(_is_rush))
+	trophy.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	trophy.offset_left = -SIDE - TROPHY
+	trophy.offset_right = -SIDE
+	trophy.offset_top = 16.0
+	trophy.offset_bottom = 16.0 + TROPHY
+	var cup := ShopScreen.make_picture("ui/trophy", Vector2.ONE * 64.0)
+	cup.position = Vector2.ONE * (TROPHY - 64.0) / 2.0
+	cup.size = Vector2.ONE * 64.0
+	trophy.add_child(cup)
+	add_child(trophy)
 	_scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_scroll.offset_left = SIDE
 	_scroll.offset_right = -SIDE

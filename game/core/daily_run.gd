@@ -143,6 +143,7 @@ static func finish(killed: int, boss_seconds: float, counts: bool) -> Result:
 		kept.is_done = true
 	kept.best = maxi(result.best, result.score)
 	Memory.keep_run(kept, result.gold, result.petals)
+	Ranks.add_daily(now.day, result.score)
 	return result
 
 

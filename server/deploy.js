@@ -78,9 +78,12 @@ for (let tries = 0; ; tries++) { // a new address takes a while
 const headers = {Authorization: `Bearer ${randomBytes(32).toString("hex")}`};
 const came = await fetch(`${home}/me`, {method: "PUT", headers, body: JSON.stringify({name: "Test Clove"})});
 const player = await came.json();
+const day = Math.floor(Date.now() / 86_400_000);
+await fetch(`${home}/me/scores`, {method: "PUT", headers, body: JSON.stringify({list: "daily.9999", day, points: 7, look: "nora//"})});
+const list = await (await fetch(`${home}/lists/daily.9999/${day}`, {headers})).json();
 const left = await fetch(`${home}/me`, {method: "DELETE", headers});
 const after = await fetch(`${home}/me`, {headers});
-if (player.name !== "Test Clove" || !left.ok || after.status !== 404) {
+if (player.name !== "Test Clove" || list.you?.points !== 7 || !left.ok || after.status !== 404) {
 	stop(`A test player didn't work (${came.status}, ${left.status}, ${after.status}).`);
 }
 console.log(`The server is online: ${home}`);

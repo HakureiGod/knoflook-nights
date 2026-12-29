@@ -120,6 +120,7 @@ func finish(seconds: float, counts: bool) -> Result:
 		bests[str(result.total)] = seconds
 		kept.bests = bests
 	Memory.keep_rush(kept, result.petals)
+	Ranks.add_rush(result.total, seconds)
 	return result
 
 

@@ -18,6 +18,8 @@ static var name: String = ""
 static var sent: String = ""  # the name the server has
 static var key: String = ""
 static var gone: Array[String] = []  # keys of players the server still has to forget
+static var scores: Array[Dictionary] = []  # those the server hasn't heard yet: see Ranks
+static var has_old: bool = true  # what you did before you had a name still has to be added to those
 static var was_asked: bool = false
 static var was_refused: bool = false  # the server didn't allow the name
 
@@ -34,6 +36,13 @@ static func load_all() -> void:
 	key = str(saved.get_value("player", "key", ""))
 	was_asked = bool(saved.get_value("player", "was_asked", false))
 	was_refused = bool(saved.get_value("player", "was_refused", false))
+	has_old = bool(saved.get_value("player", "has_old", true))
+	scores.clear()
+	var waiting: Variant = saved.get_value("player", "scores", [])
+	if waiting is Array:
+		for one: Variant in waiting:
+			if one is Dictionary and one.has_all(["list", "day", "points", "look"]):
+				scores.append(one)
 	gone.clear()
 	var keys: Variant = saved.get_value("player", "gone", [])
 	if keys is Array:
@@ -53,7 +62,7 @@ static func needs_name() -> bool:
 
 
 static func has_news() -> bool:
-	return not gone.is_empty() or name != "" and name != sent and not was_refused
+	return not gone.is_empty() or name != "" and not was_refused and (name != sent or not Ranks.next().is_empty())
 
 
 static func choose(text: String) -> void:
@@ -62,20 +71,43 @@ static func choose(text: String) -> void:
 	was_refused = false
 	if key == "":
 		key = Crypto.new().generate_random_bytes(KEY_BYTES).hex_encode()
-	_save()
+	add_old()
+	keep()
+
+
+## Once for every player: their bests from before.
+static func add_old() -> void:
+	if has_old and name != "":
+		has_old = false
+		Ranks.add_old()
+		keep()
 
 
 ## Not now: it stays in the settings.
 static func skip() -> void:
 	was_asked = true
 	was_refused = false
-	_save()
+	keep()
 
 
 ## The server has this name now. Meanwhile you may have chosen another one.
 static func confirm(known: String) -> void:
 	sent = known
-	_save()
+	keep()
+
+
+## The server doesn't know this player any more: it hears the name again first.
+static func is_unknown() -> void:
+	sent = ""
+	keep()
+
+
+## Others found the name rude. It is hidden until there is another one.
+static func must_rename() -> void:
+	name = ""
+	sent = ""
+	was_refused = true
+	keep()
 
 
 ## The name you had before comes back, if there was one.
@@ -84,7 +116,7 @@ static func refuse(refused: String) -> void:
 		return
 	name = sent
 	was_refused = true
-	_save()
+	keep()
 
 
 ## The server has to forget you. You keep your save, and aren't asked again.
@@ -94,29 +126,33 @@ static func leave() -> void:
 	name = ""
 	sent = ""
 	key = ""
+	scores.clear()
+	has_old = true
 	was_asked = true
 	was_refused = false
-	_save()
+	keep()
 
 
 static func has_forgotten(old_key: String) -> void:
 	gone.erase(old_key)
-	_save()
+	keep()
 
 
 ## The save is deleted: as if the game was just installed.
 static func start_over() -> void:
 	leave()
 	was_asked = false
-	_save()
+	keep()
 
 
-static func _save() -> void:
+static func keep() -> void:
 	var saved := ConfigFile.new()
 	saved.set_value("player", "name", name)
 	saved.set_value("player", "sent", sent)
 	saved.set_value("player", "key", key)
 	saved.set_value("player", "gone", Array(gone, TYPE_NIL, &"", null))
+	saved.set_value("player", "scores", Array(scores, TYPE_NIL, &"", null))
+	saved.set_value("player", "has_old", has_old)
 	saved.set_value("player", "was_asked", was_asked)
 	saved.set_value("player", "was_refused", was_refused)
 	var problem := saved.save(file + NEW)

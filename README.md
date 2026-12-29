@@ -27,7 +27,7 @@ The start screen shows the version and build number. The number is the same on t
 ## The server
 
 `server/` is a small Cloudflare Worker with a database, for everything online. It keeps a name, a random number, a
-hash of the phone's secret key and the day somebody joined; no email addresses. The nights work without it.
+hash of the phone's secret key, the day somebody joined and their best scores; no email addresses. The nights work without it.
 From that folder: `npm ci` and `npm test`. GitHub puts it online after the tests, at every change to `main`.
 
 ## Running the game

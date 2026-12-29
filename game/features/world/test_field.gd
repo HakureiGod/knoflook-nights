@@ -186,6 +186,7 @@ var _pause_screen := PauseScreen.new(_sounds)
 var _settings_screen := SettingsScreen.new(_sounds)
 var _online := Online.new()
 var _name_screen := NameScreen.new(_sounds, _online)
+var _list_screen := ListScreen.new(_sounds, _online)
 var _deal_offer := DealOffer.new()
 var _deals_made := HBoxContainer.new()  # their pictures, under the gold
 var _visitors_called: int = 0  # with the test button
@@ -587,6 +588,7 @@ func _set_up_pause() -> void:
 	add_child(_goals_screen)
 	add_child(_mail_screen)
 	add_child(_daily_screen)
+	add_child(_list_screen)  # over the card it opens from
 	add_child(_book_screen)
 	add_child(_characters_screen)
 	%PauseButton.pressed.connect(_pause)
@@ -651,6 +653,8 @@ func _notification(what: int) -> void:
 				_characters_screen.go_back()
 			elif _mail_screen.visible:
 				_mail_screen.go_back()
+			elif _list_screen.visible:
+				_list_screen.go_back()
 			elif _daily_screen.visible:
 				_daily_screen.close()
 			elif _goals_screen.visible:
@@ -705,8 +709,16 @@ func _set_up_menu() -> void:
 		_online.sync())
 	_settings_screen.wants_name.connect(_name_screen.begin.bind(false))
 	_name_screen.closed.connect(func() -> void:
-		if not _name_screen.was_first():
+		if _list_screen.visible:
+			_list_screen.refresh()
+		elif not _name_screen.was_first():
 			_settings_screen.begin())
+	_list_screen.wants_name.connect(_name_screen.begin.bind(false))
+	_daily_screen.wants_list.connect(func(is_rush: bool) -> void:
+		_sounds.play(&"choose")
+		_list_screen.offset_bottom = _daily_screen.offset_bottom
+		_list_screen.begin(is_rush))
+	_daily_screen.closed.connect(_list_screen.hide)
 	_online.settled.connect(func(_result: Online.Result) -> void: _ask_name())
 	_daily_screen.wants_to_run.connect(_go_on_run)
 	move_child(_clouds, _menu.get_index())
@@ -808,6 +820,7 @@ func _go_to_camp(has_sky: bool = false) -> void:
 		_land.extra_above = CAMP_FURTHER
 	_menu.open(has_sky)
 	_menu.show_place(_place)
+	Account.add_old()
 	_online.sync()  # and then _ask_name
 
 
@@ -848,7 +861,7 @@ func _fly(step: int) -> void:
 
 
 func _may_fly() -> bool:
-	for screen: Control in [_name_screen, _settings_screen, _plant_screen, _goals_screen, _book_screen, _characters_screen, _mail_screen, _daily_screen]:
+	for screen: Control in [_name_screen, _list_screen, _settings_screen, _plant_screen, _goals_screen, _book_screen, _characters_screen, _mail_screen, _daily_screen]:
 		if screen.visible:
 			return false
 	return _is_in_camp and _hop_left <= 0.0 and _journey == null and _sky == null and not _run_intro.visible
@@ -1278,6 +1291,7 @@ func _end_night(title: String, wait: float = NightEnd.FALL_SECONDS) -> void:
 	_night_end.use_gold(saved, Memory.gold)
 	_night_end.use_goals(Goals.tonight + Daily.tonight)
 	_night_end.begin(night, best, counts, _level_up.build, _tally, title, wait)
+	_online.sync()  # a new score for the lists
 
 
 ## From the plant: the hero goes on with half the health, and everyone is pushed far away.

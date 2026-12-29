@@ -63,17 +63,17 @@ func test_answers_of_the_server() -> void:
 	(Engine.get_main_loop() as SceneTree).root.add_child(online)
 	online.server = ""
 	Account.choose("Clove")
-	online._about = [HTTPClient.METHOD_PUT, Account.key, "Clove"]
+	online._about = {"what": Online.NAME, "key": Account.key, "name": "Clove"}
 	for no_answer: Array in [[HTTPRequest.RESULT_CANT_CONNECT, 0], [HTTPRequest.RESULT_TIMEOUT, 0], [DONE, 500], [DONE, 429]]:
 		online._hear(no_answer[0], no_answer[1], [], [])
 		check(Account.name == "Clove" and Account.has_news(), "it keeps waiting after %s" % [no_answer])
 	online._hear(DONE, 422, [], [])
 	check(Account.name == "" and Account.needs_name(), "refused")
 	Account.choose("Nora")
-	online._about = [HTTPClient.METHOD_PUT, "an older key", "Clove"]
+	online._about = {"what": Online.NAME, "key": "an older key", "name": "Clove"}
 	online._hear(DONE, 200, [], [])
 	check_equal(Account.sent, "", "an answer about somebody who left")
-	online._about = [HTTPClient.METHOD_PUT, Account.key, "Nora"]
+	online._about = {"what": Online.NAME, "key": Account.key, "name": "Nora"}
 	online._hear(DONE, 200, [], [])
 	check_equal(Account.sent, "Nora", "the server has it")
 	await (Engine.get_main_loop() as SceneTree).process_frame
