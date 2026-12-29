@@ -21,6 +21,14 @@ The start screen shows the version and build number. The number is the same on t
 2. **Settings → Secrets and variables → Actions → New repository secret:** name `ANDROID_SIGNING_KEY`,
    value the one line `password:keystore as base64`. Keep a copy somewhere safe: an app signed with another
    key can't be installed over the old one. Without the secret, only the web page is built.
+3. In the same place, `CLOUDFLARE_API_TOKEN` (Workers Scripts: Edit, D1: Edit, Account Settings: Read) and
+   `CLOUDFLARE_ACCOUNT_ID`, for the server.
+
+## The server
+
+`server/` is a small Cloudflare Worker with a database, for everything online. It keeps a name, a random number, a
+hash of the phone's secret key and the day somebody joined; no email addresses. The nights work without it.
+From that folder: `npm ci` and `npm test`. GitHub puts it online after the tests, at every change to `main`.
 
 ## Running the game
 

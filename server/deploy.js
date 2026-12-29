@@ -1,0 +1,77 @@
+// Puts the server online. GitHub does this at every change to main; it needs CLOUDFLARE_API_TOKEN and
+// CLOUDFLARE_ACCOUNT_ID. What it prints is public, so it never shows names or email addresses.
+import {spawnSync} from "node:child_process";
+import {readFileSync, rmSync, writeFileSync} from "node:fs";
+
+const {CLOUDFLARE_API_TOKEN: token, CLOUDFLARE_ACCOUNT_ID: account} = process.env;
+const FIRST_NAME = "knoflook"; // of the address, when the account has none yet
+const OWN_CONFIG = "wrangler.deploy.json";
+
+function stop(why) {
+	console.log(`::error::${why}`);
+	process.exit(1);
+}
+
+async function ask(path, method = "GET", body = undefined) {
+	const reply = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}${path}`, {
+		method, headers: {Authorization: `Bearer ${token}`, "Content-Type": "application/json"}, body: JSON.stringify(body),
+	});
+	const answer = await reply.json().catch(() => ({}));
+	return {ok: reply.ok && answer.success, status: reply.status, result: answer.result, codes: (answer.errors ?? []).map((e) => e.code)};
+}
+
+function wrangler(...words) {
+	const run = spawnSync("node_modules/.bin/wrangler", [...words, "--config", OWN_CONFIG], {
+		encoding: "utf8", env: {...process.env, WRANGLER_SEND_METRICS: "false", CI: "1"},
+	});
+	const text = (run.stdout + run.stderr).replace(/[^\s"'│]+@[^\s"'│]+/g, "***").replace(/^.*Account.*$/gm, "***");
+	console.log(text);
+	if (run.status !== 0) stop(`wrangler ${words[0]} failed`);
+	return text;
+}
+
+if (!token || !account) stop("The secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are needed. See README.md.");
+
+let address = await ask("/workers/subdomain");
+if (!address.ok && [401, 403].includes(address.status)) stop(`Cloudflare refuses the key (${address.status}, ${address.codes}).`);
+if (!address.result?.subdomain) {
+	console.log("The account has no address yet: making one.");
+	for (const name of [FIRST_NAME, "knoflook-nights", "knoflooknights"]) {
+		address = await ask("/workers/subdomain", "PUT", {subdomain: name});
+		if (address.ok) break;
+		console.log(`${name}: ${address.status}, ${address.codes}`);
+	}
+	if (!address.ok) stop("Cloudflare gave the account no address.");
+}
+const subdomain = address.result.subdomain;
+// Players can see the address. Another name may be somebody's own, so a person has to look at it first.
+if (!subdomain.startsWith("knoflook")) stop("The account's workers.dev name doesn't start with \"knoflook\". Change it first.");
+
+const config = JSON.parse(readFileSync("wrangler.json", "utf8"));
+const database = config.d1_databases[0];
+const found = await ask(`/d1/database?name=${database.database_name}`);
+if (!found.ok) stop(`Cloudflare doesn't show the databases (${found.status}, ${found.codes}). Does the key have D1: Edit?`);
+let id = found.result.find((one) => one.name === database.database_name)?.uuid;
+if (!id) {
+	console.log("Making the database.");
+	const made = await ask("/d1/database", "POST", {name: database.database_name});
+	if (!made.ok) stop(`No database could be made (${made.status}, ${made.codes}).`);
+	id = made.result.uuid;
+}
+database.database_id = id;
+writeFileSync(OWN_CONFIG, JSON.stringify(config));
+try {
+	wrangler("d1", "migrations", "apply", "DB", "--remote");
+	wrangler("deploy");
+} finally {
+	rmSync(OWN_CONFIG);
+}
+
+const home = `https://${config.name}.${subdomain}.workers.dev`;
+for (let tries = 0; ; tries++) { // a new address takes a while
+	const reply = await fetch(`${home}/me`).catch(() => null);
+	if (reply?.status === 401) break;
+	if (tries === 24) stop(`${home} doesn't answer (${reply?.status}).`);
+	await new Promise((done) => setTimeout(done, 5000));
+}
+console.log(`The server is online: ${home}`);

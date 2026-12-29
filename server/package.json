@@ -1,0 +1,12 @@
+{
+  "name": "knoflook-nights-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "deploy": "node deploy.js"
+  },
+  "devDependencies": {
+    "wrangler": "4.177.0"
+  }
+}

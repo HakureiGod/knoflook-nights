@@ -24,3 +24,8 @@ desktop.ini
 .vscode/
 .idea/
 __pycache__/
+
+# The server
+node_modules/
+.wrangler/
+server/wrangler.deploy.json

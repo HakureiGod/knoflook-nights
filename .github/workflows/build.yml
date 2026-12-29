@@ -1,7 +1,7 @@
 name: Build
 
 # Tests every change. On main, passing changes also go online: the web page on GitHub Pages and
-# the Android app as a download. When a test fails, the old versions stay online.
+# the Android app as a download, and the server for everything online. When a test fails, the old versions stay online.
 on:
   push:
   workflow_dispatch:
@@ -24,9 +24,45 @@ jobs:
         working-directory: game
         run: godot --headless --path . -s res://tests/run_tests.gd
 
+  server_test:
+    name: Server tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test
+
+  server:
+    name: Server
+    needs: [test, server_test]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Put it online
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npm run deploy
+
   web:
     name: Web page
-    needs: test
+    needs: [test, server_test]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -68,7 +104,7 @@ jobs:
 
   android:
     name: Android app
-    needs: test
+    needs: [test, server_test]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
