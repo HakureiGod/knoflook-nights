@@ -53,6 +53,7 @@
     }
   },
   "news": [
+    {"id": "google", "from": "merchant", "title": "Lost your phone?", "text": "It happened to me once. A mole took it.\n\nThat's why you can now sign in with Google: tap Settings, and then Sign in. Do the same on another phone, and your name and your scores are there too.\n\nYou don't have to. I just like to be careful."},
     {"id": "lists", "from": "merchant", "title": "Who is the best?", "text": "I hear about players from everywhere on my way. So I began to write it down!\n\nTap Daily, and then the golden cup in the corner. There you see how everybody did in today's run. The boss rush has a list too.\n\nChoose a name in the settings, and you're in it. Good luck!"},
     {"id": "looks", "from": "merchant", "title": "New in my bag: hats!", "text": "Party hats, a pumpkin, even a golden crown! And paint, for whoever wants to be another colour.\n\nI only take golden petals. Tap Heroes, choose somebody, and then Hats and colours.\n\nEvery hat fits everybody. I checked."},
     {"id": "boss_rush", "from": "merchant", "title": "Who is afraid of the bosses?", "text": "Somebody has made a round clearing deep in the forest.\n\nOnce you have reached dawn, every boss you ever beat waits for you there, one after the other. Tap Daily, and then Boss rush.\n\nBeat them all as fast as you can!"},

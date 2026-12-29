@@ -4,6 +4,8 @@ extends RefCounted
 ## key. It has a file of its own, because a name that has to leave the server must also be remembered after the save
 ## is deleted.
 ##
+## Who signs in with Google has the same player on every phone, each with a key of its own.
+##
 ## The phone always goes first. What the server hasn't heard yet waits here until there is internet.
 
 const FILE := "user://online.cfg"
@@ -22,6 +24,8 @@ static var scores: Array[Dictionary] = []  # those the server hasn't heard yet: 
 static var has_old: bool = true  # what you did before you had a name still has to be added to those
 static var was_asked: bool = false
 static var was_refused: bool = false  # the server didn't allow the name
+static var has_google: bool = false  # signed in with Google
+static var is_signing_in: bool = false  # went to the browser for that; the phone may close the game meanwhile
 
 
 static func _static_init() -> void:
@@ -36,6 +40,8 @@ static func load_all() -> void:
 	key = str(saved.get_value("player", "key", ""))
 	was_asked = bool(saved.get_value("player", "was_asked", false))
 	was_refused = bool(saved.get_value("player", "was_refused", false))
+	has_google = bool(saved.get_value("player", "has_google", false))
+	is_signing_in = bool(saved.get_value("player", "is_signing_in", false))
 	has_old = bool(saved.get_value("player", "has_old", true))
 	scores.clear()
 	var waiting: Variant = saved.get_value("player", "scores", [])
@@ -69,10 +75,15 @@ static func choose(text: String) -> void:
 	name = clean(text)
 	was_asked = true
 	was_refused = false
-	if key == "":
-		key = Crypto.new().generate_random_bytes(KEY_BYTES).hex_encode()
+	make_key()
 	add_old()
 	keep()
+
+
+static func make_key() -> void:
+	if key == "":
+		key = Crypto.new().generate_random_bytes(KEY_BYTES).hex_encode()
+		keep()
 
 
 ## Once for every player: their bests from before.
@@ -96,9 +107,41 @@ static func confirm(known: String) -> void:
 	keep()
 
 
+## What the server knows about you: another phone may have changed it. A new name that still waits here goes first.
+static func use(known: String, with_google: bool) -> void:
+	has_google = with_google
+	if name == sent and known != "":
+		name = known
+		sent = known
+		was_asked = true
+		was_refused = false
+	add_old()
+	keep()
+
+
+## Signed in: this is who you are from now on, whatever your name was on this phone.
+static func sign_in(known: String) -> void:
+	name = known
+	sent = known
+	is_signing_in = false
+	use(known, true)
+
+
+static func set_signing_in(is_so: bool) -> void:
+	if is_signing_in != is_so:
+		is_signing_in = is_so
+		keep()
+
+
 ## The server doesn't know this player any more: it hears the name again first.
 static func is_unknown() -> void:
 	sent = ""
+	if has_google:  # deleted on another phone, so not here again by itself
+		name = ""
+		key = ""
+		scores.clear()
+		has_google = false
+		has_old = true
 	keep()
 
 
@@ -126,6 +169,8 @@ static func leave() -> void:
 	name = ""
 	sent = ""
 	key = ""
+	has_google = false
+	is_signing_in = false
 	scores.clear()
 	has_old = true
 	was_asked = true
@@ -155,6 +200,8 @@ static func keep() -> void:
 	saved.set_value("player", "has_old", has_old)
 	saved.set_value("player", "was_asked", was_asked)
 	saved.set_value("player", "was_refused", was_refused)
+	saved.set_value("player", "has_google", has_google)
+	saved.set_value("player", "is_signing_in", is_signing_in)
 	var problem := saved.save(file + NEW)
 	if problem == OK:
 		problem = DirAccess.rename_absolute(file + NEW, file)

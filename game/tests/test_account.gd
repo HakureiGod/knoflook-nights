@@ -117,3 +117,76 @@ func test_the_game_asks_once() -> void:
 	check(not card.visible, "never asked again")
 	game.free()
 	_end()
+
+
+func _say(what: Dictionary) -> PackedByteArray:
+	return JSON.stringify(what).to_utf8_buffer()
+
+
+func test_one_player_on_two_phones() -> void:
+	_begin()
+	Account.choose("Nora")
+	Account.confirm("Nora")
+	Account.use("Nora", true)
+	Account.load_all()
+	check(Account.has_google and not Account.has_news(), "kept")
+	Account.use("Zoë", true)
+	check(Account.name == "Zoë" and not Account.has_news(), "another phone chose another name")
+	Account.choose("Clove")
+	Account.use("Zoë", true)
+	check(Account.name == "Clove" and Account.has_news(), "a name that still waits here goes first")
+	Account.confirm("Clove")
+	Account.is_unknown()
+	check(Account.name == "" and Account.key == "" and not Account.has_google and not Account.has_news(), "deleted on the other phone: not here again by itself")
+	Account.choose("Nora")
+	Account.confirm("Nora")
+	Account.is_unknown()
+	check(Account.name == "Nora" and Account.has_news(), "without Google it only tells the name again")
+	_end()
+
+
+func test_signing_in() -> void:
+	_begin()
+	var tree := Engine.get_main_loop() as SceneTree
+	var game: TestField = load("res://features/menus/game.tscn").instantiate()
+	tree.root.add_child(game)
+	var online := game._online
+	online.server = ""  # tests never go online
+	await tree.process_frame
+	game._sky.free()
+	var card := game._google_screen
+	var pages: Array[String] = []
+	card.opens = func(url: String) -> void: pages.append(url)
+	game._name_screen.hide()
+	game._name_screen.wants_google.emit()
+	check(card.visible and Account.key != "" and not game._may_fly(), "without a name yet")
+	await tree.process_frame
+	check(card._url == "", "no internet: it says so")
+	card.begin()
+	online._hear_google(DONE, 200, [], _say({"url": "https://nights/google/go", "word": "Green Frog"}))
+	check_equal(card._word, "Green Frog", "the words")
+	card._go()
+	check(pages == ["https://nights/google/go"] and Account.is_signing_in, "to the browser")
+	Account.load_all()
+	check(Account.is_signing_in, "also when the phone closes the game")
+	online._hear_google(DONE, 200, [], _say({"result": "waiting"}))
+	online._hear_google(HTTPRequest.RESULT_TIMEOUT, 0, [], [])
+	check(card.visible and card._is_away, "it keeps waiting")
+	online._hear_google(DONE, 200, [], _say({"result": "new"}))
+	check(not card.visible and game._name_screen.visible and not Account.is_signing_in, "nobody yet: choose a name")
+	game._name_screen.hide()
+
+	game._settings_screen.wants_google.emit()
+	online._hear_google(DONE, 200, [], _say({"url": "https://nights/google/go", "word": "Red Owl"}))
+	card._go()
+	online._hear_google(DONE, 200, [], _say({"result": "other"}))
+	check(card.visible and not card._is_away and not Account.has_google, "another account: nothing changes")
+	card.begin()
+	online._hear_google(DONE, 200, [], _say({"url": "https://nights/google/go", "word": "Red Owl"}))
+	card._go()
+	online._hear_google(DONE, 200, [], _say({"result": "done", "name": "Nora"}))
+	check(Account.name == "Nora" and Account.has_google and not Account.has_news() and not Account.needs_name(), "welcome back")
+	card.close()
+	check(game._settings_screen.visible, "and back to the settings")
+	game.free()
+	_end()

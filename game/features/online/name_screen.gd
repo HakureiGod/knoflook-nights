@@ -3,6 +3,7 @@ extends Question
 ## What other players call you. It stands high on the screen, because the phone's keyboard covers the lower half.
 
 signal closed
+signal wants_google  ## they have a name already, on another phone
 
 const TOP := 150.0
 const FADE_SECONDS := 0.25
@@ -55,6 +56,8 @@ func _ask(text: String, problem: String) -> void:
 	_list.add_child(_field)
 	_add_line(problem if problem != "" else FORM, 30, Menu.RED if problem != "" else GREY)
 	_add_button("That's me", 52, true, _choose)
+	if _is_first and Account.name == "" and not Account.was_refused:
+		_add_button("I have one: sign in", 32, false, wants_google.emit)
 	_add_button("Not now" if _is_first else "Back", 32, false, close)
 	_open()
 

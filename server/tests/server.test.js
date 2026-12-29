@@ -1,48 +1,23 @@
-// The whole server, with a real (empty) database on this computer.
 import assert from "node:assert/strict";
-import {spawn, spawnSync} from "node:child_process";
 import {createHash} from "node:crypto";
-import {mkdtempSync, rmSync} from "node:fs";
-import {tmpdir} from "node:os";
-import {join} from "node:path";
 import {after, before, test} from "node:test";
+import {LocalServer} from "./local_server.js";
 
-const PORT = 8799;
-const HOME = `http://127.0.0.1:${PORT}`;
 const KEY = "a1".repeat(32);
-const folder = mkdtempSync(join(tmpdir(), "nights-server-"));
-const wrangler = join(import.meta.dirname, "../node_modules/.bin/wrangler");
-const options = {cwd: join(import.meta.dirname, ".."), env: {...process.env, WRANGLER_SEND_METRICS: "false", CI: "1"}};
-let server;
+const server = new LocalServer(8799);
+const HOME = server.home;
+const ask = (method, body, key = KEY, path = "/me") => server.ask(method, body, key, path);
 
 before(async () => {
-	const made = spawnSync(wrangler, ["d1", "migrations", "apply", "DB", "--local", "--persist-to", folder], options);
-	assert.equal(made.status, 0, String(made.stderr));
 	// A crowd in a list of its own: Extra 1 is the best, and Extra 60, with the key "f...", the last.
 	const last = createHash("sha256").update("f".repeat(64)).digest("hex");
 	const crowd = Array.from({length: 60}, (_, number) => number + 1).map((number) =>
 		`INSERT INTO players (id, key_hash, name, joined) VALUES ('x${number}', '${number === 60 ? last : number}', 'Extra ${number}', 1);`
 		+ `INSERT INTO scores VALUES ('daily.9', 20000, 'x${number}', ${number > 58 ? 100 : 1000 - number}, 'nora//', ${number});`);
-	const filled = spawnSync(wrangler, ["d1", "execute", "DB", "--local", "--persist-to", folder, "--command", crowd.join("")], options);
-	assert.equal(filled.status, 0, String(filled.stderr));
-	server = spawn(wrangler, ["dev", "--local", "--port", PORT, "--persist-to", folder], {...options, detached: true, stdio: "ignore"});
-	for (let tries = 0; tries < 100; tries++) {
-		if (await fetch(HOME).then((r) => r.ok, () => false)) return;
-		await new Promise((done) => setTimeout(done, 300));
-	}
-	throw new Error("the server didn't start");
+	await server.start(crowd.join(""));
 });
 
-after(() => {
-	process.kill(-server.pid);
-	rmSync(folder, {recursive: true, force: true});
-});
-
-async function ask(method, body, key = KEY, path = "/me") {
-	const headers = key ? {Authorization: `Bearer ${key}`} : {};
-	const reply = await fetch(HOME + path, {method, headers, body: typeof body === "object" ? JSON.stringify(body) : body});
-	return [reply.status, await reply.json()];
-}
+after(() => server.stop());
 
 test("a player comes, changes their name and leaves", async () => {
 	assert.equal((await ask("GET"))[0], 404);
@@ -50,7 +25,7 @@ test("a player comes, changes their name and leaves", async () => {
 	assert.equal(status, 200);
 	assert.equal(player.name, "Sir Clove");
 	const [, same] = await ask("PUT", {name: "Nora"});
-	assert.deepEqual(same, {id: player.id, name: "Nora"}, "the same player");
+	assert.deepEqual(same, {id: player.id, name: "Nora", google: false}, "the same player");
 	assert.deepEqual(await ask("GET"), [200, same]);
 	assert.equal((await ask("DELETE"))[0], 200);
 	assert.equal((await ask("DELETE"))[0], 200, "twice is fine");

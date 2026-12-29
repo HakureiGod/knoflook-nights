@@ -186,6 +186,8 @@ var _pause_screen := PauseScreen.new(_sounds)
 var _settings_screen := SettingsScreen.new(_sounds)
 var _online := Online.new()
 var _name_screen := NameScreen.new(_sounds, _online)
+var _google_screen := GoogleScreen.new(_sounds, _online)
+var _is_first_sign_in: bool = false
 var _list_screen := ListScreen.new(_sounds, _online)
 var _deal_offer := DealOffer.new()
 var _deals_made := HBoxContainer.new()  # their pictures, under the gold
@@ -584,6 +586,7 @@ func _set_up_pause() -> void:
 	add_child(_settings_screen)
 	add_child(_online)
 	add_child(_name_screen)
+	add_child(_google_screen)
 	add_child(_plant_screen)
 	add_child(_goals_screen)
 	add_child(_mail_screen)
@@ -645,7 +648,9 @@ func _notification(what: int) -> void:
 			else:
 				_pause()
 		NOTIFICATION_WM_GO_BACK_REQUEST:
-			if _name_screen.visible:
+			if _google_screen.visible:
+				_google_screen.close()
+			elif _name_screen.visible:
 				_name_screen.close()
 			elif _plant_screen.visible:
 				_plant_screen.close()
@@ -686,6 +691,7 @@ func _set_up_menu() -> void:
 	add_child(_bar)  # over the screens it opens
 	move_child(_settings_screen, -1)
 	move_child(_name_screen, -1)
+	move_child(_google_screen, -1)
 	_bar.picked.connect(_look_at)
 	_menu.visibility_changed.connect(func() -> void: _bar.visible = _menu.visible)
 	for screen: Control in _camp_screens().values():
@@ -713,6 +719,15 @@ func _set_up_menu() -> void:
 			_list_screen.refresh()
 		elif not _name_screen.was_first():
 			_settings_screen.begin())
+	_settings_screen.wants_google.connect(_sign_in.bind(false))
+	_name_screen.wants_google.connect(_sign_in.bind(true))
+	_google_screen.wants_name.connect(func() -> void: _name_screen.begin(_is_first_sign_in))
+	_google_screen.closed.connect(func() -> void:
+		_online.sync()
+		if not _is_first_sign_in:
+			_settings_screen.begin()
+		elif Account.name == "":
+			_name_screen.begin(true))
 	_list_screen.wants_name.connect(_name_screen.begin.bind(false))
 	_daily_screen.wants_list.connect(func(is_rush: bool) -> void:
 		_sounds.play(&"choose")
@@ -824,6 +839,12 @@ func _go_to_camp(has_sky: bool = false) -> void:
 	_online.sync()  # and then _ask_name
 
 
+## is_first: from the first question for a name, instead of the settings.
+func _sign_in(is_first: bool) -> void:
+	_is_first_sign_in = is_first
+	_google_screen.begin()
+
+
 ## Once, at the fire. And again when the server didn't allow the name.
 func _ask_name() -> void:
 	if Account.needs_name() and _may_fly():
@@ -861,7 +882,7 @@ func _fly(step: int) -> void:
 
 
 func _may_fly() -> bool:
-	for screen: Control in [_name_screen, _list_screen, _settings_screen, _plant_screen, _goals_screen, _book_screen, _characters_screen, _mail_screen, _daily_screen]:
+	for screen: Control in [_google_screen, _name_screen, _list_screen, _settings_screen, _plant_screen, _goals_screen, _book_screen, _characters_screen, _mail_screen, _daily_screen]:
 		if screen.visible:
 			return false
 	return _is_in_camp and _hop_left <= 0.0 and _journey == null and _sky == null and not _run_intro.visible

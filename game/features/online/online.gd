@@ -3,11 +3,18 @@ extends Node
 ## Talks to the server, one question at a time. Without internet nothing happens, and it tries again later.
 
 signal settled(result: Result)  ## there is nothing left to tell, or no way to tell it now
+signal invited(url: String, word: String)  ## where to sign in with Google, and the words that page shows too; "" when it can't
+signal signed_in(how: StringName)  ## see SIGN_INS
 signal listed(path: String, list: Dictionary)  ## of all players; {} when it couldn't come
 
 const LEAVE := &"leave"
 const NAME := &"name"
 const SCORE := &"score"
+const WHO := &"who"  # another phone may have changed the name
+
+## How a visit to Google went. new: this account has no player yet, so choose a name. other: the player on this phone
+## already has another account. none: there was no visit.
+const SIGN_INS: Array[StringName] = [&"waiting", &"done", &"new", &"other", &"failed", &"none"]
 
 enum Result {DONE, REFUSED, LATER}
 
@@ -22,6 +29,9 @@ var _about: Dictionary = {}  # the question that is on its way: what, key, and t
 var _lists := HTTPRequest.new()  # so looking doesn't wait for telling
 var _wanted: String = ""  # the list that is on its way
 var _reports := HTTPRequest.new()
+var _google := HTTPRequest.new()
+var _google_key: String = ""  # whose visit it is about
+var _has_looked: bool = false  # who you are, once each time the game starts
 
 
 func _init() -> void:
@@ -34,18 +44,27 @@ func _init() -> void:
 	add_child(_lists)
 	_reports.timeout = TIMEOUT
 	add_child(_reports)
+	_google.timeout = TIMEOUT
+	_google.request_completed.connect(_hear_google)
+	add_child(_google)
 
 
 ## Tells the server what it doesn't know yet.
 func sync() -> void:
 	if _is_busy or not Account.is_on or not is_inside_tree():
 		return
-	if not Account.has_news():
+	if Account.is_signing_in and not _has_looked and server != "":  # the phone closed the game during the visit
+		_has_looked = true
+		ask_google()
+	var wants_to_know := Account.has_google and not _has_looked
+	if not Account.has_news() and not wants_to_know:
 		_settle(Result.DONE)
 	elif server == "":
 		_settle(Result.LATER)
 	elif not Account.gone.is_empty():
 		_ask({"what": LEAVE, "key": Account.gone[0]}, HTTPClient.METHOD_DELETE, "/me")
+	elif wants_to_know:
+		_ask({"what": WHO, "key": Account.key}, HTTPClient.METHOD_GET, "/me")
 	elif Account.name != Account.sent:
 		_ask({"what": NAME, "key": Account.key, "name": Account.name}, HTTPClient.METHOD_PUT, "/me", {"name": Account.name})
 	else:
@@ -69,6 +88,23 @@ func report(id: String) -> void:
 		_reports.request(server + "/reports", _headers(Account.key), HTTPClient.METHOD_POST, JSON.stringify({"id": id}))
 
 
+## An address for signing in with Google. It works for ten minutes.
+func invite() -> void:
+	Account.make_key()
+	_google.cancel_request()
+	_google_key = Account.key
+	if server == "" or _google.request(server + "/google", _headers(Account.key), HTTPClient.METHOD_POST) != OK:
+		invited.emit.call_deferred("", "")
+
+
+## How the visit to Google went.
+func ask_google() -> void:
+	_google.cancel_request()
+	_google_key = Account.key
+	if server == "" or _google.request(server + "/google", _headers(Account.key)) != OK:
+		signed_in.emit.call_deferred(&"waiting")
+
+
 func _ask(about: Dictionary, method: HTTPClient.Method, path: String, body: Dictionary = {}) -> void:
 	_is_busy = true
 	_about = about
@@ -81,10 +117,11 @@ static func _headers(key: String) -> PackedStringArray:
 	return PackedStringArray(["Authorization: Bearer " + key, "Content-Type: application/json"])
 
 
-func _hear(result: int, status: int, _headers_back: PackedStringArray, _body: PackedByteArray) -> void:
+func _hear(result: int, status: int, _headers_back: PackedStringArray, body: PackedByteArray) -> void:
 	_is_busy = false
 	var is_mine: bool = _about.key == Account.key  # or else you have left meanwhile
-	if result == HTTPRequest.RESULT_SUCCESS and status == 404 and _about.what == SCORE and is_mine:
+	if result == HTTPRequest.RESULT_SUCCESS and status == 404 and _about.what in [SCORE, WHO] and is_mine:
+		_has_looked = true
 		Account.is_unknown()
 		_settle(Result.LATER)
 		return
@@ -98,12 +135,41 @@ func _hear(result: int, status: int, _headers_back: PackedStringArray, _body: Pa
 			Ranks.has_told(_about.score)  # also when it isn't a possible one: that never changes
 		NAME when is_mine and status == 200:
 			Account.confirm(_about.name)
+			Account.use(_about.name, _read(body).get("google", false) == true)
+		WHO when is_mine and status == 200:
+			_has_looked = true
+			Account.use(str(_read(body).get("name", "")), _read(body).get("google", false) == true)
 		NAME when is_mine:
 			Account.refuse(_about.name)
 			if Account.was_refused:
 				_settle(Result.REFUSED)
 				return
 	sync()
+
+
+func _hear_google(result: int, status: int, _headers_back: PackedStringArray, body: PackedByteArray) -> void:
+	if _google_key != Account.key:
+		return
+	var sent := _read(body) if result == HTTPRequest.RESULT_SUCCESS and status == 200 else {}
+	if sent.has("url"):
+		invited.emit(str(sent.url), str(sent.get("word", "")))
+		return
+	if not sent.has("result"):
+		invited.emit("", "")
+		signed_in.emit(&"waiting")  # no answer; ask again
+		return
+	var how := StringName(str(sent.result))
+	if how == &"done":
+		Account.sign_in(str(sent.get("name", "")))
+		_has_looked = true
+	elif how != &"waiting":
+		Account.set_signing_in(false)
+	signed_in.emit(how if how in SIGN_INS else &"failed")
+
+
+static func _read(body: PackedByteArray) -> Dictionary:
+	var sent: Variant = JSON.parse_string(body.get_string_from_utf8()) if not body.is_empty() else null
+	return sent if sent is Dictionary else {}
 
 
 func _hear_list(result: int, status: int, _headers_back: PackedStringArray, body: PackedByteArray) -> void:

@@ -1,18 +1,21 @@
 // The server of Knoflook Nights. A player is a name and a secret key that only their phone has; there is no email
-// address and no password.
+// address and no password. Who signs in with Google can have more phones, each with its own key (see google.js).
 //
 //   GET    /    is it there?
 //   PUT    /me  {"name": "..."}  a new player, or another name. The same key is always the same player, so a phone
 //               that got no answer can simply ask again.
-//   GET    /me  your name
+//   GET    /me  your name, and whether you signed in with Google
 //   DELETE /me  forgets you, with your scores
 //   PUT    /me/scores   {"list": "rush.1", "day": 20800, "points": 499750, "look": "garlic_kid//"}  only your best stays
 //   GET    /lists/rush.1/all, /lists/rush.1/week, /lists/daily.1/20800   the best players, and your own place
 //   POST   /reports     {"id": "..."}  that player has a rude name
+//   POST   /google      an address to open in the browser, to sign in
+//   GET    /google      {"result": "done", "name": "..."}  how that went: waiting, done, new (choose a name), other, failed, none
 //
-// All but the first need "Authorization: Bearer <key>".
+// All but the first, and the pages of Google, need "Authorization: Bearer <key>".
 
 import {clean} from "./names.js";
+import {begin, browse, cleanUp, forget, hasGoogle, result} from "./google.js";
 import {SHOWN, readPath, readScore} from "./lists.js";
 
 const ENOUGH_REPORTS = 3;
@@ -45,22 +48,23 @@ async function answer(request, env) {
 	if (request.method === "OPTIONS") return new Response(null, {status: 204, headers: HEADERS});
 	if (path === "/" && request.method === "GET") return say(200, {game: "Knoflook Nights"});
 	const what = `${request.method} ${path.startsWith("/lists/") ? "/lists" : path}`;
-	if (!["/me", "/me/scores", "/reports"].includes(path) && !path.startsWith("/lists/")) return say(404, {error: "unknown"});
+	if (!["/me", "/me/scores", "/reports", "/google"].includes(path) && !/^\/(lists|google)\//.test(path)) return say(404, {error: "unknown"});
 
 	const from = request.headers.get("CF-Connecting-IP") ?? "nobody"; // only to count, never kept
 	if (!(await env.REQUESTS.limit({key: from})).success) return say(429, {error: "too_often"});
+	if (path.startsWith("/google/")) return browse(request, env);
 	const key = (request.headers.get("Authorization") ?? "").replace(/^Bearer /, "");
 	if (what === "GET /lists" && key === "") return show(env, path, null); // without a name you can look
 	if (!KEY.test(key)) return say(401, {error: "no_key"});
 	const hash = await hashOf(key);
 	if (what === "PUT /me") return rename(request, env, hash, from);
 
-	const me = await env.DB.prepare("SELECT id, name, is_hidden FROM players WHERE key_hash = ?").bind(hash).first();
+	const me = await find(env, hash);
 	switch (what) {
 		case "GET /me":
-			return me ? say(200, {id: me.id, name: me.name}) : say(404, {error: "nobody"});
+			return me ? say(200, about(me)) : say(404, {error: "nobody"});
 		case "DELETE /me":
-			if (me) await forget(env, me.id);
+			if (me) await env.DB.batch(forget(env, me.id)); // on all their phones
 			return say(200, {});
 		case "GET /lists":
 			return show(env, path, me);
@@ -68,6 +72,10 @@ async function answer(request, env) {
 			return me ? keepScore(request, env, me) : say(404, {error: "nobody"});
 		case "POST /reports":
 			return me ? report(request, env, me) : say(404, {error: "nobody"});
+		case "POST /google":
+			return hasGoogle(env) ? say(200, await begin(request, env, hash)) : say(503, {error: "no_google"});
+		case "GET /google":
+			return say(200, {result: await result(env, hash), name: me?.name ?? ""});
 		default:
 			return say(405, {error: "unknown"});
 	}
@@ -84,14 +92,13 @@ async function read(request) {
 	}
 }
 
-async function forget(env, id) {
-	await env.DB.batch([
-		env.DB.prepare("DELETE FROM scores WHERE player_id = ?").bind(id),
-		env.DB.prepare("DELETE FROM reports WHERE player_id = ?").bind(id),
-		env.DB.prepare("DELETE FROM reports WHERE by_id = ?").bind(id),
-		env.DB.prepare("DELETE FROM players WHERE id = ?").bind(id),
-	]);
+/** The player with this phone. */
+function find(env, hash) {
+	return env.DB.prepare("SELECT id, name, is_hidden, google FROM players "
+		+ "WHERE key_hash = ?1 OR id = (SELECT player_id FROM phones WHERE key_hash = ?1)").bind(hash).first();
 }
+
+const about = (me) => ({id: me.id, name: me.name, google: Boolean(me.google)});
 
 async function keepScore(request, env, me) {
 	const sent = await read(request);
@@ -151,7 +158,7 @@ async function rename(request, env, hash, from) {
 	const name = clean(sent.name);
 	if (name === null) return say(422, {error: "name"});
 
-	const known = await env.DB.prepare("SELECT id, name, is_hidden FROM players WHERE key_hash = ?").bind(hash).first();
+	const known = await find(env, hash);
 	if (known) {
 		if (known.name === name && known.is_hidden) return say(422, {error: "name"});
 		if (known.name !== name) {
@@ -160,13 +167,19 @@ async function rename(request, env, hash, from) {
 				env.DB.prepare("DELETE FROM reports WHERE player_id = ?").bind(known.id),
 			]);
 		}
-		return say(200, {id: known.id, name});
+		return say(200, about({...known, name}));
 	}
 	if (!(await env.NEW_PLAYERS.limit({key: from})).success) return say(429, {error: "too_often"});
-	const made = await env.DB.prepare("INSERT INTO players (id, key_hash, name, joined) VALUES (?, ?, ?, ?) "
-		+ "ON CONFLICT (key_hash) DO UPDATE SET name = excluded.name RETURNING id, name")
-		.bind(crypto.randomUUID(), hash, name, Math.floor(Date.now() / DAY)).first();
-	return say(200, made);
+	// Whoever was at Google just before gets it along with the name.
+	const [, {results: [made]}] = await env.DB.batch([
+		cleanUp(env),
+		env.DB.prepare("INSERT INTO players (id, key_hash, name, joined, google) VALUES (?1, ?2, ?3, ?4, "
+			+ "(SELECT google FROM signins WHERE key_hash = ?2 AND google NOT IN (SELECT google FROM players WHERE google IS NOT NULL))) "
+			+ "ON CONFLICT (key_hash) DO UPDATE SET name = excluded.name RETURNING id, name, google")
+			.bind(crypto.randomUUID(), hash, name, Math.floor(Date.now() / DAY)),
+		env.DB.prepare("DELETE FROM signins WHERE key_hash = ? AND result = 'new'").bind(hash),
+	]);
+	return say(200, about(made));
 }
 
 async function hashOf(key) {

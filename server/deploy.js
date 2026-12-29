@@ -8,8 +8,15 @@ import {readFileSync, rmSync, writeFileSync} from "node:fs";
 const tokens = (process.env.CLOUDFLARE_API_TOKEN ?? "").match(/[\w-]{40,}/g) ?? [];
 const account = (process.env.CLOUDFLARE_ACCOUNT_ID ?? "").match(/[0-9a-f]{32}/)?.[0];
 let token = tokens[0];
+// For signing in with Google; without them everything else still works.
+const google = {
+	GOOGLE_CLIENT_ID: (process.env.GOOGLE_CLIENT_ID ?? "").match(/[\w-]+\.apps\.googleusercontent\.com/)?.[0],
+	GOOGLE_CLIENT_SECRET: (process.env.GOOGLE_CLIENT_SECRET ?? "").match(/[\w-]{20,}/)?.[0],
+};
+const hasGoogle = Boolean(google.GOOGLE_CLIENT_ID && google.GOOGLE_CLIENT_SECRET);
 const SUBDOMAIN = "knofnights"; // of the account; the game has the whole address in project.godot
 const OWN_CONFIG = "wrangler.deploy.json";
+const OWN_SECRETS = "secrets.deploy.json";
 
 function stop(why) {
 	console.log(`::error::${why}`);
@@ -61,9 +68,11 @@ database.database_id = id;
 writeFileSync(OWN_CONFIG, JSON.stringify(config));
 try {
 	wrangler("d1", "migrations", "apply", "DB", "--remote");
-	wrangler("deploy");
+	if (hasGoogle) writeFileSync(OWN_SECRETS, JSON.stringify(google));
+	wrangler("deploy", ...(hasGoogle ? ["--secrets-file", OWN_SECRETS] : []));
 } finally {
 	rmSync(OWN_CONFIG);
+	rmSync(OWN_SECRETS, {force: true});
 }
 
 const home = `https://${config.name}.${SUBDOMAIN}.workers.dev`;
@@ -87,3 +96,28 @@ if (player.name !== "Test Clove" || list.you?.points !== 7 || !left.ok || after.
 	stop(`A test player didn't work (${came.status}, ${left.status}, ${after.status}).`);
 }
 console.log(`The server is online: ${home}`);
+
+if (!hasGoogle) {
+	console.log("::warning::Signing in with Google is off: GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET aren't both there.");
+	process.exit();
+}
+// Does Google know this game, its address and its secret? It says so without anybody signing in.
+const visit = await fetch(`${home}/google`, {method: "POST", headers});
+if (!visit.ok) stop(`The server can't begin a sign-in (${visit.status}).`);
+const {url} = await visit.json();
+const away = await fetch(url, {method: "POST", headers: {Origin: home}, redirect: "manual"});
+const there = away.headers.get("Location");
+if (away.status !== 303 || !there) stop(`The server doesn't go to Google (${away.status}).`);
+const first = await fetch(there, {redirect: "manual"});
+const problem = new URL(first.headers.get("Location") ?? there, there).searchParams.get("authError");
+if (problem) {
+	const why = Buffer.from(problem, "base64").toString().match(/redirect_uri_mismatch|invalid_client|deleted_client|[a-z]+_[a-z_]+/)?.[0];
+	stop(`Google refuses the game: ${why}. The address it has to know is ${home}/google/back`);
+}
+const tried = await fetch("https://oauth2.googleapis.com/token", {method: "POST", body: new URLSearchParams({
+	client_id: google.GOOGLE_CLIENT_ID, client_secret: google.GOOGLE_CLIENT_SECRET, code: "nobody", grant_type: "authorization_code",
+	redirect_uri: `${home}/google/back`,
+})});
+const {error} = await tried.json();
+if (error !== "invalid_grant") stop(`Google refuses the secret: ${error}.`); // a wrong code is what it should complain about
+console.log("Google knows the game.");

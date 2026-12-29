@@ -23,11 +23,14 @@ The start screen shows the version and build number. The number is the same on t
    key can't be installed over the old one. Without the secret, only the web page is built.
 3. In the same place, `CLOUDFLARE_API_TOKEN` (Workers Scripts: Edit, D1: Edit, Account Settings: Read) and
    `CLOUDFLARE_ACCOUNT_ID`, for the server.
+4. `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, for signing in with Google: an OAuth client of the type "Web application"
+   that has `https://knoflook-nights.knofnights.workers.dev/google/back` as its redirect address.
 
 ## The server
 
 `server/` is a small Cloudflare Worker with a database, for everything online. It keeps a name, a random number, a
-hash of the phone's secret key, the day somebody joined and their best scores; no email addresses. The nights work without it.
+hash of the phone's secret key, the day somebody joined and their best scores; no email addresses. For who
+signs in with Google it also keeps the number of that account, and nothing else about it. The nights work without it.
 From that folder: `npm ci` and `npm test`. GitHub puts it online after the tests, at every change to `main`.
 
 ## Running the game
