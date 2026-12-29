@@ -3,7 +3,10 @@
 import {spawnSync} from "node:child_process";
 import {readFileSync, rmSync, writeFileSync} from "node:fs";
 
-const {CLOUDFLARE_API_TOKEN: token, CLOUDFLARE_ACCOUNT_ID: account} = process.env;
+// Something else may have been copied along with them, such as a line break.
+const tokens = (process.env.CLOUDFLARE_API_TOKEN ?? "").match(/[\w-]{40,}/g) ?? [];
+const account = (process.env.CLOUDFLARE_ACCOUNT_ID ?? "").match(/[0-9a-f]{32}/)?.[0];
+let token = tokens[0];
 const FIRST_NAME = "knoflook"; // of the address, when the account has none yet
 const OWN_CONFIG = "wrangler.deploy.json";
 
@@ -22,7 +25,7 @@ async function ask(path, method = "GET", body = undefined) {
 
 function wrangler(...words) {
 	const run = spawnSync("node_modules/.bin/wrangler", [...words, "--config", OWN_CONFIG], {
-		encoding: "utf8", env: {...process.env, WRANGLER_SEND_METRICS: "false", CI: "1"},
+		encoding: "utf8", env: {...process.env, CLOUDFLARE_API_TOKEN: token, CLOUDFLARE_ACCOUNT_ID: account, WRANGLER_SEND_METRICS: "false", CI: "1"},
 	});
 	const text = (run.stdout + run.stderr).replace(/[^\s"'│]+@[^\s"'│]+/g, "***").replace(/^.*Account.*$/gm, "***");
 	console.log(text);
@@ -32,8 +35,13 @@ function wrangler(...words) {
 
 if (!token || !account) stop("The secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are needed. See README.md.");
 
-let address = await ask("/workers/subdomain");
-if (!address.ok && [401, 403].includes(address.status)) stop(`Cloudflare refuses the key (${address.status}, ${address.codes}).`);
+console.log(`Possible keys in CLOUDFLARE_API_TOKEN: ${tokens.length}`);
+let address;
+for (token of tokens) {
+	address = await ask("/workers/subdomain");
+	if (![400, 401, 403].includes(address.status)) break;
+}
+if (!address.ok && [400, 401, 403].includes(address.status)) stop(`Cloudflare refuses the key (${address.status}, ${address.codes}).`);
 if (!address.result?.subdomain) {
 	console.log("The account has no address yet: making one.");
 	for (const name of [FIRST_NAME, "knoflook-nights", "knoflooknights"]) {

@@ -3,7 +3,7 @@
 export const SHORTEST = 3;
 export const LONGEST = 14;
 
-const LETTERS = /^[A-Za-z0-9 _.\-]+$/;
+const LETTERS = /^[A-Za-z0-9À-ÖØ-öø-ÿ _.\-]+$/;
 
 // Not allowed anywhere in a name, also when it is written in another way ("5h1t").
 const ANYWHERE = [
@@ -28,13 +28,13 @@ const LOOKS_LIKE = {0: "o", 1: "i", 3: "e", 4: "a", 5: "s", 7: "t", 8: "b"};
 /** The name without extra spaces, or null when it isn't allowed. */
 export function clean(name) {
 	if (typeof name !== "string") return null;
-	const neat = name.trim().replace(/ +/g, " ");
-	if (neat.length < SHORTEST || neat.length > LONGEST || !LETTERS.test(neat) || !/[A-Za-z0-9]/.test(neat)) return null;
+	const neat = name.normalize("NFC").trim().replace(/ +/g, " ");
+	if (neat.length < SHORTEST || neat.length > LONGEST || !LETTERS.test(neat) || !/[A-Za-z0-9À-ÿ]/.test(neat)) return null;
 	return isRude(neat) ? null : neat;
 }
 
 function isRude(name) {
-	const plain = name.toLowerCase().replace(/[0134578]/g, (one) => LOOKS_LIKE[one]);
+	const plain = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[0134578]/g, (one) => LOOKS_LIKE[one]);
 	const words = plain.split(/[^a-z]+/).filter(Boolean);
 	if (words.some((word) => AS_A_WORD.includes(word) || AS_A_WORD.includes(shorten(word)))) return true;
 	let whole = words.join("");
