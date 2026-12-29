@@ -1,7 +1,7 @@
 class_name FieldCamera
 extends Camera3D
-## Looks down at the hero from an angle, with perspective and without turning. Pictures at the hero's
-## distance are shown at exactly their own size: one art pixel is one game pixel.
+## Looks down at the hero from an angle, with perspective and without turning. The ground gets
+## smaller further away; standing pictures don't: one art pixel is always one game pixel (sprite.gdshader).
 ##
 ## Chosen in Milestone 0 over a camera without perspective (that version is in Git, 0.0.6-alpha).
 

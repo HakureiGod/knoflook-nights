@@ -2,8 +2,10 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled;
 // Flat pictures standing in the 3D world, always facing the camera, many in one go (MultiMesh).
 //
-// Each one is placed on whole game pixels, so its own pixels stay square. The whole picture has the
-// distance of its foot: whoever stands further back is drawn behind, without sorting.
+// Each one is placed on whole game pixels and keeps its own size, however far away it is: one pixel of the
+// picture is always one game pixel. Only what the camera flies right past grows. How high it is above the ground is
+// in such pixels too, so what floats above somebody stays there. The whole picture has the distance of its foot:
+// whoever stands further back is drawn behind, without sorting.
 // One that is scaled in its MultiMesh is that much bigger.
 // INSTANCE_CUSTOM: where the picture is in the sheet, in pixels (x, y, width, height). With FLASH added
 // to the width it is drawn white, except for its outline, for enemies that are hit. With FLASH added to
@@ -29,6 +31,8 @@ const float WAVE_WIDE = 9.0;  // pixels, from its light front to the end of its 
 const vec3 WAVE_FRONT = vec3(0.90, 1.0, 0.76);
 const vec3 WAVE_GREEN = vec3(0.42, 0.88, 0.36);
 const float PIXELS_PER_METRE = 16.0;
+const float FLOWN_PAST = 0.5;  // much nearer than anything in a night: from there on it grows
+const float DEEP = 3.0;  // metres; lower than this is another floor, below the ground
 const float FLASH = 1024.0;
 const float CLEAR = 1.0;  // how much of its own colour that is
 const float OUT_OF_ROCK = 4.5;  // metres nearer
@@ -68,15 +72,17 @@ void vertex() {
 	float in_rock = floor(INSTANCE_CUSTOM.y / FLASH);
 	is_ghost = step(1.5, in_rock);
 	foot = MODEL_MATRIX[3].xyz;
-	vec4 clip = PROJECTION_MATRIX * VIEW_MATRIX * vec4(foot, 1.0);
+	float high = foot.y > -DEEP ? foot.y : 0.0;  // above the ground
+	vec4 clip = PROJECTION_MATRIX * VIEW_MATRIX * vec4(foot.x, foot.y - high, foot.z, 1.0);
 	vec4 hero_clip = PROJECTION_MATRIX * VIEW_MATRIX * vec4(hero_position, 1.0);
 	// One metre in game pixels at this distance (the same trick works without perspective).
 	float metre = PROJECTION_MATRIX[1][1] / clip.w * VIEWPORT_SIZE.y * 0.5;
+	metre = sign(metre) * PIXELS_PER_METRE * max(1.0, abs(metre) / PIXELS_PER_METRE - FLOWN_PAST);
 	float grown = length(MODEL_MATRIX[0].xyz);
 	vec2 pixels = max(vec2(1.0), round(size * grown * abs(metre) / PIXELS_PER_METRE));
 	vec2 up = vec2(1.0, sign(metre));
 
-	vec2 middle = clip.xy / clip.w * 0.5 * VIEWPORT_SIZE;
+	vec2 middle = clip.xy / clip.w * 0.5 * VIEWPORT_SIZE + vec2(0.0, high * metre * VIEW_MATRIX[1].y);
 	float below = size.x > GIANT ? round(GIANT_BELOW * abs(metre) / PIXELS_PER_METRE) : 0.0;
 	under = 0.0;
 	if (wade_area.w > 0.0 && foot.y < WADES_BELOW) {

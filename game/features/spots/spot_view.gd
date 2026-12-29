@@ -5,7 +5,7 @@ extends SpriteBatch
 
 const ART := "res://assets/art/spots/"
 const FIRE_ART := "res://assets/art/visitors/"
-const MOST := 40
+const MOST := 80
 const LIGHTS := 4  # pictures
 const LIGHTS_PER_SECOND := 5.0
 const FIRES := 3
@@ -21,13 +21,14 @@ const TURNS_PER_SECOND := 0.55
 const ENDS := 5.0  # seconds; the lights blink then
 const BLUE := Color("2ce8f5")
 const ORANGE := Color("ff9a3c")
-const SEEN := 22.0  # metres
+const SEEN := 40.0  # metres from the hero; past the top of the screen
 
 var circles := Node2D.new()
 
 var _spots: Spots
 var _camera: Camera3D
 var _seconds: float = 0.0
+var _hero := Vector3.ZERO
 
 
 func _init(camera: Camera3D) -> void:
@@ -52,6 +53,7 @@ func use(spots: Spots) -> void:
 ## Call it once a frame.
 func show_spots(hero: Vector3, delta: float) -> void:
 	_seconds += delta
+	_hero = hero
 	multimesh.visible_instance_count = 0
 	for spot: Spots.Spot in _seen(hero):
 		if spot.kind == Spots.SHRINE:
@@ -101,7 +103,7 @@ func _seen(hero: Vector3) -> Array[Spots.Spot]:
 func _draw_circles() -> void:
 	if _spots == null:
 		return
-	for spot: Spots.Spot in _spots.near:
+	for spot: Spots.Spot in _seen(_hero):
 		var foot := Vector3(spot.place.x, 0.0, spot.place.y)
 		if spot.is_used or _camera.is_position_behind(foot):
 			continue
