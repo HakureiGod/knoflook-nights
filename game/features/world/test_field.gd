@@ -5,9 +5,7 @@ extends Control
 
 const KEEP_PURSE_EVERY := 60.0  # seconds; also whenever you leave the app
 const FIRE_REACH := 5.5  # metres; its light
-const BURN_TO_TRY := 60  # the test button for spots takes this health with a campfire
 const DEAL_ICON := 44.0
-const GOLD_TO_TRY := 60  # the test button for visitors gives this with a merchant
 const PLACE := "res://data/places/%s.json"
 const WAVES := "res://data/waves/%s.json"
 const BUILD_WORK := 9000  # microseconds per frame for the next place, while clouds hide it
@@ -67,24 +65,10 @@ const OUTSIDE_SAFE := 1.5  # seconds, coming out of the dungeon
 @onready var _screen: RetroScreen = %RetroScreen
 @onready var _steering: Steering = %Steering
 @onready var _version: Label = %Version
-@onready var _light_button: Button = %LightButton
-@onready var _back_button: Button = %BackButton
 @onready var _stats_label: Label = %Stats
-@onready var _foe_button: Button = %FoeButton
-@onready var _weapon_button: Button = %WeaponButton
-@onready var _chest_button: Button = %ChestButton
-@onready var _find_button: Button = %FindButton
-@onready var _visitor_button: Button = %VisitorButton
-@onready var _spot_button: Button = %SpotButton
 @onready var _clock: Label = %Clock
 @onready var _gold: Label = %Gold
-@onready var _new_night_button: Button = %NewNightButton
-@onready var _minute_button: Button = %MinuteButton
-@onready var _level_button: Button = %LevelButton
-@onready var _dawn_button: Button = %DawnButton
-@onready var _sound_button: Button = %SoundButton
 @onready var _night_end: NightEnd = %NightEnd
-@onready var _measure_button: Button = %MeasureButton
 @onready var _report_panel: Control = %ReportPanel
 @onready var _report: Label = %Report
 @onready var _copy_button: Button = %CopyButton
@@ -109,6 +93,8 @@ var _coins := Cloves.new()  # they move just like cloves
 var _coin_view := CoinView.new(_coins)
 var _arsenal := Arsenal.new()
 var _charm_work := CharmWork.new()
+var _test_tools := TestTools.new(self)
+var _test_screen := TestScreen.new(_test_tools, _sounds)
 var _health := Health.new()
 var _lives_left: int = 0  # how often the hero can still get up tonight
 var _picks_weapon: bool = false  # a second one, as soon as the night has begun
@@ -133,8 +119,6 @@ var _eaten: int = 0  # the health that the last food gave
 var _numbers := DamageNumbers.new(_camera)
 var _bomb: Bomb  # null while there is none
 var _bomb_ring := BombRing.new()
-var _finds_tried: int = 0
-var _dungeons_called: int = 0  # with the test button
 var _chest_view := ChestView.new()
 var _visitors := Visitors.new()
 var _visitor_view := VisitorView.new()
@@ -151,7 +135,6 @@ var _crossing: float = 0.0  # seconds until it is dark; the field waits
 var _curtain := ColorRect.new()
 var _wave_text := WaveText.new()
 var _power_line := PowerLine.new()
-var _spots_called: int = 0  # with the test button
 var _shake := Shake.new()
 var _hurt_edge := HurtEdge.new()
 var _freeze_left: float = 0.0
@@ -193,7 +176,6 @@ var _place_path: String = ""  # the list this night belongs to, until you know y
 var _list_screen := ListScreen.new(_sounds, _online)
 var _deal_offer := DealOffer.new()
 var _deals_made := HBoxContainer.new()  # their pictures, under the gold
-var _visitors_called: int = 0  # with the test button
 var _things_bought: int = 0
 var _pointers := Pointers.new(_camera)
 var _boss: Boss  # null while there is none
@@ -218,7 +200,6 @@ var _mine_view := MineView.new()
 var _marsh_view := MarshView.new()
 var _wisps: Wisps  # null outside the marsh
 var _wisp_view := WispView.new()
-var _wisps_called: int = 0
 var _carts: Carts = null  # only in a mine
 var _cart_damage: int = 0
 var _kinds: Array[EnemyKind] = EnemyKind.load_all()
@@ -242,8 +223,6 @@ var _fusion_show := FusionShow.new(_sounds)
 var _may_evolve_all: bool = false  # after a "Not now" at the Anvil, chests may use up its weapons
 var _kept: Array[StringName] = []  # weapons that chests leave alone for the Anvil
 var _declined: Array[StringName] = []  # fusions; the Anvil asks again after the hero has walked away
-var _chests_tried: int = 0
-var _foes_called: int = 0
 var _bursts: Bursts
 var _hero_looks: Dictionary[StringName, int] = {}  # the numbers of their pictures in _bursts
 var _killed: int = 0
@@ -355,14 +334,12 @@ func _ready() -> void:
 	_night_end.again.connect(_begin_night)
 	_night_end.left.connect(_leave)
 	_build_world()
-	_light_button.pressed.connect(_switch_light)
-	_back_button.pressed.connect(_leave)
 	_screen.resized_world.connect(_fit)
 	_fit(_screen.world_size())
 	_light = NightLight.sky(0.0)
 	NightLight.apply(_light)
 	_follow_hero()
-	_set_up_horde_buttons()
+	_set_up_tests()
 	_show_tests()
 	if opens_menu:
 		_travel(Memory.place if Places.is_open(Memory.place) else Places.FIRST)
@@ -595,6 +572,7 @@ func _set_up_pause() -> void:
 	add_child(_daily_screen)
 	add_child(_list_screen)  # over the card it opens from
 	add_child(_book_screen)
+	add_child(_test_screen)
 	add_child(_characters_screen)
 	%PauseButton.pressed.connect(_pause)
 	_pause_screen.counting.connect(func() -> void: _steering.process_mode = Node.PROCESS_MODE_ALWAYS)
@@ -672,6 +650,8 @@ func _notification(what: int) -> void:
 				_settings_screen.close()
 			elif _map_screen.visible:
 				_map_screen.close()
+			elif _test_screen.visible:
+				_test_screen.close()
 			elif _is_in_camp:
 				get_tree().quit()
 			elif _pause_screen.is_counting():
@@ -814,8 +794,7 @@ func _look_at(what: StringName) -> void:
 func _show_tests() -> void:
 	_version.text = GameVersion.text() if Settings.tests else ""
 	_stats_label.visible = Settings.tests
-	for row: Control in [%NightButtons, _foe_button.get_parent(), _back_button.get_parent(), _visitor_button.get_parent()]:
-		row.visible = Settings.tests
+	%TestsButton.visible = Settings.tests
 
 
 ## The menu: a new world, and the garlic sits at its fire.
@@ -1262,6 +1241,8 @@ func _make_grove() -> void:
 ## Slimes hurt by touching. Not in a test crowd: there the hero has to stay for the measuring.
 func _touch_hero() -> void:
 	_health.tick()
+	if _test_tools.never_hurt:
+		_health.keep_safe(0.2)
 	var roots := _boss.tick(_horde, _hero.place) if _boss != null else 0  # also while nothing can hurt
 	roots = maxi(roots, _grove_damage)
 	_grove_damage = 0
@@ -1513,7 +1494,7 @@ func _send_boss() -> void:
 	_root_view.use(_boss)
 	_boss_bar.begin(EnemyKind.load_all()[_boss.kind].name)
 	_stats_label.visible = Settings.tests and not is_last  # it would cover the giant face
-	_boss_bar.reparent(%NightButtons.get_parent())  # at the top it would cover their faces
+	_boss_bar.reparent(%Bottom)  # at the top it would cover their faces
 	_boss_bar.get_parent().move_child(_boss_bar, 0)
 	_level_up.go_on()
 
@@ -2234,189 +2215,27 @@ func _add_part(part: StringName, milliseconds: float) -> void:
 		_measure.stats.add_part(part, milliseconds)
 
 
-func _set_up_horde_buttons() -> void:
-	for button: Button in [_foe_button, _weapon_button, _chest_button, _spot_button, _visitor_button, %DungeonButton,
-			_find_button, _minute_button, _dawn_button, _level_button]:
-		button.pressed.connect(func() -> void: _is_test_night = true)
-	_foe_button.pressed.connect(_call_foe)
-	_weapon_button.pressed.connect(_give_weapon)
-	_chest_button.pressed.connect(_drop_chest)
-	_spot_button.pressed.connect(func() -> void:
-		if _health.left <= 0 or _waves == null or _is_inside:
+func _set_up_tests() -> void:
+	%TestsButton.pressed.connect(func() -> void:
+		if not _may_pause():
 			return
-		if _wisps != null and _wisps_called <= _spots_called:  # in the marsh first a wisp, every other time
-			_wisps.call_one(_hero.place, _wisps_called % 2 == 1)
-			_wisps_called += 1
-			return
-		var is_fire := _spots_called % 2 == 1
-		_spots_called += 1
-		var luck := RandomNumberGenerator.new()
-		luck.randomize()
-		_spots.put(Spots.CAMPFIRE if is_fire else Spots.SHRINE, _map.open_place(_hero.place, 4.0, 6.0, luck))
-		if is_fire:
-			_health.left = maxi(mini(20, _health.left), _health.left - BURN_TO_TRY))
-	_visitor_button.pressed.connect(func() -> void:
-		if _waves != null and _is_free() and not _is_inside:
-			var kinds := _visitors.kinds
-			_visitors.invite(_hero.place, _map, kinds[_visitors_called % kinds.size()].id)
-			if _visitors.guest.kind.does == &"shop":
-				_earn(GOLD_TO_TRY)
-			_visitors_called += 1)
-	%DungeonButton.pressed.connect(func() -> void:
-		if _waves == null or _health.left <= 0 or _is_inside or _crossing > 0.0 or _map.is_underground():
-			return
-		var is_first := not _dungeon.is_there()
-		if not is_first:
-			_use_dungeon()  # another one
-			_map.build(Rect2i(), Rect2i())
-		_dungeon.look = _dungeon.looks[_dungeons_called % _dungeon.looks.size()]
-		_dungeons_called += 1
-		_layout.forget(Layout.DUNGEON)
-		_sounds.play(&"thud", 0.7)
-		if not _dungeon.look_for_place(_hero.place, Vector2(12.0, 20.0), 200):
-			_dungeon.look_for_place(_hero.place, Vector2(20.0, 40.0), 400))
-	_find_button.pressed.connect(func() -> void:
-		var kinds: Array[StringName] = [Finds.FOOD, Finds.MAGNET, Finds.BOMB]
-		var weapons := Hidden.in_place(_place)  # some places hide none
-		if not weapons.is_empty():
-			var wanted := Hidden.wanted(_place)
-			kinds.push_front(wanted.id if wanted != null else weapons[-1].id)
-		_finds.drop(kinds[_finds_tried % kinds.size()], _map.nearest_walkable(_hero.place + Vector2(2.5, 0.0)))
-		_finds_tried += 1)
-	_sound_button.pressed.connect(func() -> void:
-		_sounds.is_on = not _sounds.is_on
-		_sound_button.text = "Mute" if _sounds.is_on else "Sound")
-	_new_night_button.pressed.connect(_begin_night)
-	_minute_button.pressed.connect(func() -> void:
-		if _waves != null:
-			_waves.seconds += 60.0)
-	_dawn_button.pressed.connect(_go_to_dawn)
-	_level_button.pressed.connect(func() -> void:
-		var build := _level_up.build
-		_gather(ceili((build.needed() - build.gathered) / build.boost(&"cloves"))))
+		_measure.stop()
+		get_tree().paused = true
+		_steering.release()
+		_test_screen.begin())
+	_test_screen.closed.connect(func() -> void:
+		get_tree().paused = false
+		_last_frame_usec = 0)
 	add_child(_measure)
 	_measure.size_wanted.connect(_set_horde_size)
 	_measure.finished.connect(func(report: String) -> void:
 		_report.text = report
 		_copy_button.text = "Copy"
 		_report_panel.show())
-	_measure_button.pressed.connect(_measure.start)
 	_copy_button.pressed.connect(func() -> void:
 		DisplayServer.clipboard_set(_report.text)
 		_copy_button.text = "Copied")
 	_close_button.pressed.connect(_report_panel.hide)
-
-
-## In a dungeon: straight to its mini-boss. Outside it calls the new enemies in turn: the boss, a flock that flies over, one that stays, a ghoul, a slime king,
-## a small Treant, awake and asleep, a ring and a wall.
-## The test button, one after the other: everybody who lives in the mine, and a cart. After those come the usual ones.
-func _call_in_mine(turn: int) -> bool:
-	const LIVE_HERE: Array[StringName] = [&"mole", &"rock_slime", &"spider", &"ghost_miner"]
-	if turn == 0:
-		if _boss == null and _boss_due < 0:
-			_waves.call_boss(0)
-	elif turn <= LIVE_HERE.size():
-		var foe := EnemyKind.find(_kinds, LIVE_HERE[turn - 1])
-		for number: int in 3:
-			_horde.add(foe, roundi(_waves.health_of(foe)), _hero.place, _hero.heading)
-	elif turn == 5:
-		_waves.flocks.call_flock(true)
-	elif turn == 6:
-		var near: Rails.Line = null
-		for line: Rails.Line in _carts.lines:
-			if near == null or line.distance_to(_hero.place) < near.distance_to(_hero.place):
-				near = line
-		if near != null:
-			_carts.send(near)
-	else:
-		return false
-	return true
-
-
-## The same in the marsh. A bog ghoul needs water near the hero to come up from.
-func _call_in_marsh(turn: int) -> bool:
-	const LIVE_HERE: Array[StringName] = [&"frog", &"leech", &"mushroom", &"bog_ghoul"]
-	if turn < LIVE_HERE.size():
-		var foe := EnemyKind.find(_kinds, LIVE_HERE[turn])
-		for number: int in 3:
-			_waves.send(foe, _horde, _hero.place, _hero.heading)
-	elif turn == 4:
-		_waves.flocks.call_flock(true)
-	elif turn == 5 and _boss == null and _boss_due < 0:
-		_waves.call_boss(0)
-	else:
-		return false
-	return true
-
-
-func _call_foe() -> void:
-	if _waves == null or BossRush.now != null:
-		return
-	if _is_inside:
-		if _dungeon.fight.state <= DungeonFight.FIGHTING:
-			_horde.clear()
-			_dungeon.fight.skip_to_boss()
-		return
-	if _carts != null and _call_in_mine(_foes_called % 9) or _place == Places.MARSH and _call_in_marsh(_foes_called % 9):
-		_foes_called += 1
-		return
-	var turn := _foes_called % 9
-	if turn > 6:
-		_waves.begin_moment(&"ring" if turn == 7 else &"wall", 16, _horde, _hero.place)
-	elif turn == 0:
-		if _boss == null:
-			_waves.call_boss(0)
-	elif turn < 3:
-		_waves.flocks.call_flock(turn == 2)
-	elif turn > 4 and _grove != null:
-		_grove.send(_horde, _hero.place, _hero.heading, _waves, turn == 6)
-	else:
-		var kinds := EnemyKind.load_all()
-		var foe := EnemyKind.find(kinds, &"ghoul" if turn == 3 else &"slime_king")
-		_horde.add(foe, roundi(kinds[foe].health * _waves.health_part()), _hero.place, _hero.heading)
-	_foes_called += 1
-
-
-## Straight to the last fight, past everything before it.
-func _go_to_dawn() -> void:
-	if _waves == null or _is_dawn or BossRush.now != null:
-		return
-	for boss: Waves.BossTime in _waves.bosses.slice(0, -1):
-		boss.is_called = true
-	_waves.seconds = maxf(_waves.seconds, _waves.bosses[-1].at)
-
-
-## A chest beside the hero, with one, three and five upgrades in turn. In a dungeon first its unique thing.
-func _drop_chest() -> void:
-	if _waves == null:
-		return
-	if _is_inside and _level_up.build.level_of(Finds.GRAVE_CANDLE) == 0:
-		_finds.drop(Finds.GRAVE_CANDLE, _map.nearest_walkable(_hero.place + Vector2(2.5, 0.0)))
-		return
-	_chests.drop(_map.nearest_walkable(_hero.place + Vector2(2.5, 0.0)), [1, 3, 5][_chests_tried % 3])
-	_chests_tried += 1
-
-
-## The next weapon the hero doesn't have yet, to try it right away. After that, each tap makes one ready to
-## evolve in the next chest.
-func _give_weapon() -> void:
-	var build := _level_up.build
-	var kinds := WeaponKind.load_all()
-	for kind: WeaponKind in kinds:
-		if build.level_of(kind.id) == 0 and build.comes_as_card(kind):
-			build.choose(kind.id)
-			_use_build()
-			return
-	for kind: WeaponKind in kinds:
-		if kind.evolves_from == &"" or build.level_of(kind.id) > 0 or kind.evolves_from in build.ready_to_evolve() \
-				or not build.comes_as_card(WeaponKind.find(kinds, kind.evolves_from)):
-			continue
-		while build.level_of(kind.evolves_from) < WeaponKind.EVOLVES_AT:
-			build.choose(kind.evolves_from)
-		if build.level_of(kind.needs) == 0:
-			build.choose(kind.needs)
-		_use_build()
-		return
 
 
 func _begin_night() -> void:
@@ -2699,6 +2518,7 @@ func _start_over(in_parts: bool = false) -> void:
 	_killed = 0
 	_tally = Tally.new()
 	_is_test_night = false
+	_test_tools.never_hurt = false
 	_run_result = null
 	_rush_result = null
 	_rush_wait = RUSH_AFTER_BOSS
@@ -2788,8 +2608,3 @@ func _follow_hero() -> void:
 		_camera.follow(Vector3(middle.x, 0.0, middle.y))
 		return
 	_camera.follow(_hero.foot() + _camera_shift + flight)
-
-
-func _switch_light() -> void:
-	_is_day = not _is_day
-	_light_button.text = "Night" if _is_day else "Day"

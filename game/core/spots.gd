@@ -105,11 +105,23 @@ func _fill(spot: Spot, is_inside: bool) -> void:
 	if spot.charge >= 1.0:
 		spot.is_used = true
 		spot.is_filling = false
-		power = _powers[_luck.randi() % _powers.size()]
-		power_left = power.seconds
-		powered.emit(spot)
+		_begin_power(_powers[_luck.randi() % _powers.size()], spot)
 	elif int(spot.charge * CHARGE_SECONDS) > int(before * CHARGE_SECONDS) or before == 0.0:
 		counted.emit(spot)
+
+
+func _begin_power(next: Power, spot: Spot) -> void:
+	power = next
+	power_left = power.seconds
+	powered.emit(spot)
+
+
+## This power at once, without a shrine: only to try it.
+func give(wanted: Power, place: Vector2) -> void:
+	var spot := Spot.new()
+	spot.kind = SHRINE
+	spot.place = place
+	_begin_power(wanted, spot)
 
 
 func _burn(spot: Spot, heals: bool) -> void:

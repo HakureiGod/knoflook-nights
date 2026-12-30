@@ -246,6 +246,23 @@ func choose(id: StringName) -> void:
 		_levels[id] = level_of(id) + 1
 
 
+## Straight to this level, 0 to take it away, whatever the slots say: only to try things. A charm's boost goes with it.
+func set_level(id: StringName, wanted: int) -> void:
+	for charm: Dictionary in _charms:
+		if StringName(charm.id) == id:
+			var what := StringName(charm.boosts)
+			_boosts[what] = _boosts.get(what, 0.0) + _worth(charm, wanted) - _worth(charm, level_of(id))
+	if wanted > 0:
+		_levels[id] = wanted
+	else:
+		_levels.erase(id)
+
+
+## What a charm gives at a level, all together.
+func _worth(charm: Dictionary, at: int) -> float:
+	return charm.part + charm.get("more", charm.part) * (at - 1) if at > 0 else 0.0
+
+
 ## Takes up something unique, and returns what it is.
 func take_treasure(id: StringName) -> Card:
 	_levels[id] = 1
