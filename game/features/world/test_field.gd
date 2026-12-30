@@ -2756,7 +2756,9 @@ func _use_plant() -> void:
 		_level_up.build.weapon_slots = rule.weapons
 	_health.mending = gifts.get(&"mending", 0.0)
 	_level_up.build.lasting = gifts
-	_level_up.build.rerolls = int(gifts.get(&"reroll", 0.0))
+	_level_up.build.rerolls = Build.REROLLS + int(gifts.get(&"reroll", 0.0))
+	_level_up.build.skips = Build.SKIPS + int(gifts.get(&"skip", 0.0))
+	_level_up.build.banishes = Build.BANISHES + int(gifts.get(&"banish", 0.0))
 	_level_up.build.card_count = Build.CARDS + int(gifts.get(&"cards", 0.0))
 	_lives_left = int(gifts.get(&"revive", 0.0))
 	_picks_weapon = gifts.has(&"second_weapon")

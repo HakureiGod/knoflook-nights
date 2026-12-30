@@ -33,7 +33,7 @@ func foot_at() -> Vector3:
 
 
 func _number() -> int:
-	return mini(Plant.size(), MOST)
+	return ceili(float(Plant.size()) / Plant.ids().size() * MOST)
 
 
 func _name(number: int) -> StringName:

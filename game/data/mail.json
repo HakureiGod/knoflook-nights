@@ -53,6 +53,7 @@
     }
   },
   "news": [
+    {"id": "banish", "from": "merchant", "title": "Don't like your cards?", "text": "Three new buttons for when you level up.\n\nNew: other cards. Skip: no card, thank you. Banish: tap a card, and you won't see it again all night.\n\nYou only have a few of each, but your garlic plant can give you more. It has a new stalk."},
     {"id": "club", "from": "merchant", "title": "For the brave", "text": "Somebody lost a shield in Greenwood. When your arrow points at nothing you know, go and look. It stops a whole hit now and then.\n\nAnd the Treant is sitting on a big club. Beat it, and the club is yours. If you already did: look at your cards."},
     {"id": "blades", "from": "merchant", "title": "Sharp things", "text": "I found a sword and a pike under my cart. No idea who left them there. They're yours: look for them when you level up.\n\nThe sword cuts twice, very close by. The pike stabs where you walk, so walk straight at them. Yes, really."},
     {"id": "nights", "from": "merchant", "title": "How long did you last?", "text": "I started three more lists: one for the forest, one for the mine and one for the marsh.\n\nTap the golden cup next to the name of the place, and you see who held out the longest. A red face means it was a hard night.\n\nYour best nights are already in it. I peeked."},

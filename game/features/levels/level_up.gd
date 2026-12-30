@@ -53,6 +53,10 @@ func _init(cards: LevelCards, bar: ProgressBar, label: Label, sounds: Sounds) ->
 	_cards.swapped.connect(func() -> void:
 		_offered = build.swap(_offered)
 		_show_cards())
+	_cards.skipped.connect(func() -> void:
+		build.skips -= 1
+		_skip())
+	_cards.banished.connect(_banish)
 	_bar_fill = _bar.get_theme_stylebox("fill").duplicate()
 	_bar_colour = _bar_fill.bg_color
 	_bar.add_theme_stylebox_override("fill", _bar_fill)
@@ -157,7 +161,14 @@ func _offer() -> void:
 
 
 func _show_cards() -> void:
-	_cards.show_cards("Level %d" % (build.level - _to_choose + 1), _offered, build.rerolls)
+	_cards.show_cards("Level %d" % (build.level - _to_choose + 1), _offered, build)
+
+
+func _banish(id: StringName) -> void:
+	var number := _offered.find_custom(func(card: Build.Card) -> bool: return card.id == id)
+	var before := _offered.size()
+	_offered = build.banish(id, _offered)
+	_cards.put(number, _offered[number] if _offered.size() == before else null, build)
 
 
 ## A weapon to begin the night with. Only when nothing else is going on.
@@ -184,6 +195,15 @@ func _release(id: StringName) -> void:
 	_show_bar()
 	_sounds.play(&"power")
 	_sounds.buzz(50)
+	_next_or_go_on()
+
+
+func _skip() -> void:
+	_to_choose -= 1
+	_next_or_go_on()
+
+
+func _next_or_go_on() -> void:
 	if _to_choose > 0:
 		_offer()
 		return

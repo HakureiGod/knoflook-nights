@@ -9,6 +9,8 @@ const ICONS := "res://assets/art/icons/"
 const SIZE := Vector2(640.0, 240.0)
 const DEAL_SECONDS := 0.2
 const TURN_SECONDS := 0.08  # half a turn
+const VANISH_SECONDS := 0.24
+const THREAT := Color("ff5a4d")
 const FROM_BELOW := 900.0
 const NAME_SIZE := 38
 const TEXT_SIZE := 30
@@ -19,15 +21,18 @@ const GOLD := Color("ffd541")
 const BACK := Color("2b4a3a")
 
 var id: StringName
+var can_be_banished: bool = false  ## not what fills in when there is nothing else
 
 var _card := Button.new()
 var _back := Panel.new()
 var _shine := ColorRect.new()
+var _threat := Panel.new()  # a red edge
 var _icon: TextureRect
 
 
 func _init(card: Build.Card) -> void:
 	id = card.id
+	can_be_banished = card.level > 0
 	custom_minimum_size = SIZE
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_card.size = SIZE
@@ -48,6 +53,9 @@ func _init(card: Build.Card) -> void:
 	_back.add_child(garlic)
 	_shine.color = Color(1.0, 0.97, 0.85, 0.0)
 	_cover(_shine)
+	_threat.add_theme_stylebox_override("panel", make_box(Color(1.0, 0.2, 0.2, 0.12), THREAT))
+	_cover(_threat)
+	_threat.hide()
 
 
 ## wait: seconds before this card is dealt.
@@ -83,6 +91,21 @@ func drop() -> void:
 	fall.tween_property(_card, "position:y", FROM_BELOW, 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	fall.tween_property(_card, "rotation", 0.12, 0.25)
 	fall.tween_property(_card, "modulate:a", 0.0, 0.2)
+
+
+## Whether a tap sends cards away now. One that can't be sent away turns grey.
+func show_threat(is_on: bool) -> void:
+	_threat.visible = is_on and can_be_banished
+	_card.modulate = Color(0.45, 0.45, 0.5) if is_on and not can_be_banished else Color.WHITE
+
+
+## Sent away: it flashes red and shrinks to nothing.
+func vanish() -> void:
+	_shine.color = Color(THREAT, 0.8)
+	var go := create_tween()
+	go.tween_property(_card, "scale", Vector2(1.05, 1.05), 0.06)
+	go.tween_property(_card, "scale", Vector2(1.1, 0.0), VANISH_SECONDS - 0.06).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	go.parallel().tween_property(_card, "modulate:a", 0.0, VANISH_SECONDS - 0.06)
 
 
 func _add_front(card: Build.Card) -> void:

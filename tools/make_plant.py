@@ -140,6 +140,40 @@ ICONS = {
 .wwwwwwwwwwwwww.
 ..wwwwwwwwwwww..
 ................""",
+    "banish": """
+..wwwwwwwwwwww..
+.wwwwwwwwwwwwww.
+.wrrwwwwwwwwrrw.
+.wrrrwwwwwwrrrw.
+.wwrrrwwwwrrrww.
+.wwwrrrwwrrrwww.
+.wwwwrrrrrrwwww.
+.wwwwwrrrrwwwww.
+.wwwwwrrrrwwwww.
+.wwwwrrrrrrwwww.
+.wwwrrrwwrrrwww.
+.wwrrrwwwwrrrww.
+.wrrrwwwwwwrrrw.
+.wrrwwwwwwwwrrw.
+.wwwwwwwwwwwwww.
+..wwwwwwwwwwww..""",
+    "skip": """
+................
+................
+.yy.....yy......
+.yyyy...yyyy....
+.yyyyy..yyyyy...
+.yyyyyy.yyyyyy..
+.yyyyyyyyyyyyyy.
+.yyyyyyyyyyyyyyy
+.ooooooooooooooo
+.oooooooooooooo.
+.oooooo.oooooo..
+.ooooo..ooooo...
+.oooo...oooo....
+.oo.....oo......
+................
+................""",
     "revive": """
 .......gg..gg...
 ......gggggg....

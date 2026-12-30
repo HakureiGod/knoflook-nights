@@ -10,10 +10,10 @@ signal closed
 const GUARD_SECONDS := 0.3
 const SIDE := 36.0
 const PIXEL := 6.0  # the stalks are drawn in squares of this size
-const KNOT := 86.0
-const BIG_KNOT := 108.0  # at the end of a path
-const BESIDE := 49.0  # from the stalk to the middle of a knot
-const ICON := 54.0
+const KNOT := 74.0
+const BIG_KNOT := 100.0  # at the end of a path
+const BESIDE := 40.0  # from the stalk to the middle of a knot
+const ICON := 48.0
 const BIG_ICON := 72.0
 const TOP := 206.0  # where the names of the paths are
 const PANEL := 172.0
@@ -85,7 +85,8 @@ func _init(sounds: Sounds) -> void:
 	_bulb.size = BULB
 	add_child(_bulb)
 	for number: int in Plant.paths.size():
-		var word := _centred(Plant.paths[number].name, 38, LevelCard.GOLD)
+		var word := _centred(Plant.paths[number].name, 30, LevelCard.GOLD)
+		word.autowrap_mode = TextServer.AUTOWRAP_OFF
 		add_child(word)
 		_names.append(word)
 		for upgrade: Plant.Upgrade in Plant.paths[number].upgrades:
@@ -336,8 +337,8 @@ func _place_all() -> void:
 	var root := _root()
 	_bulb.position = root - Vector2(BULB.x / 2.0, BULB.y * 0.3)
 	for number: int in _names.size():
-		_names[number].size = Vector2(wide / 3.0, 50.0)
-		_names[number].position = Vector2(_line_of(number) - wide / 6.0, TOP)
+		_names[number].size = Vector2(wide / 4.0, 50.0)
+		_names[number].position = Vector2(_line_of(number) - wide / 8.0, TOP)
 	for knot: Knot in _knots:
 		var upgrades := Plant.paths[knot.path].upgrades
 		var number := upgrades.find(knot.upgrade)
@@ -360,7 +361,7 @@ func _root() -> Vector2:
 
 
 func _line_of(path: int) -> float:
-	return size.x * (0.5 + 0.325 * (path - (Plant.paths.size() - 1) / 2.0))
+	return size.x * (0.5 + 0.24 * (path - (Plant.paths.size() - 1) / 2.0))
 
 
 ## Every stalk bends from the bulb to its own line and then goes straight up, past its knots.

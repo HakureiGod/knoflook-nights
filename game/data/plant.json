@@ -25,11 +25,17 @@
       {"id": "pickup_1", "name": "Long Leaves", "text": "Cloves come from 20% further away", "icon": "icons/lucky_lure", "boosts": "pickup", "part": 0.2, "price": 25},
       {"id": "gold_1", "name": "Golden Peel", "text": "10% more gold", "icon": "chests/coin", "boosts": "gold", "part": 0.1, "price": 60},
       {"id": "pickup_2", "name": "Long Leaves 2", "text": "Cloves come from 20% further away", "icon": "icons/lucky_lure", "boosts": "pickup", "part": 0.2, "price": 110},
-      {"id": "reroll_1", "name": "Fresh Cards", "text": "Ask for new cards, once a night", "icon": "plant/reroll", "boosts": "reroll", "part": 1, "price": 200},
       {"id": "gold_2", "name": "Golden Peel 2", "text": "10% more gold", "icon": "chests/coin", "boosts": "gold", "part": 0.1, "price": 340},
       {"id": "chests_1", "name": "Full Chests", "text": "More upgrades in chests, more often", "icon": "chests/chest", "boosts": "chests", "part": 1, "price": 520},
+      {"id": "merchant", "name": "Old Friend", "text": "A merchant comes early, at half price", "icon": "visitors/merchant_cap", "boosts": "merchant", "part": 1, "price": 1070, "big": true}
+    ] },
+    { "name": "Cards", "upgrades": [
+      {"id": "skip_1", "name": "No Thanks", "text": "Skip two more level-ups a night", "icon": "plant/skip", "boosts": "skip", "part": 2, "price": 30},
+      {"id": "banish_1", "name": "Go Away", "text": "Banish one more card a night", "icon": "plant/banish", "boosts": "banish", "part": 1, "price": 80},
+      {"id": "reroll_1", "name": "Fresh Cards", "text": "Ask for new cards once more", "icon": "plant/reroll", "boosts": "reroll", "part": 1, "price": 200},
+      {"id": "skip_2", "name": "No Thanks 2", "text": "Skip two more level-ups a night", "icon": "plant/skip", "boosts": "skip", "part": 2, "price": 350},
+      {"id": "banish_2", "name": "Go Away 2", "text": "Banish one more card a night", "icon": "plant/banish", "boosts": "banish", "part": 1, "price": 500},
       {"id": "reroll_2", "name": "Fresh Cards 2", "text": "Ask for new cards once more", "icon": "plant/reroll", "boosts": "reroll", "part": 1, "price": 720},
-      {"id": "merchant", "name": "Old Friend", "text": "A merchant comes early, at half price", "icon": "visitors/merchant_cap", "boosts": "merchant", "part": 1, "price": 1070, "big": true},
       {"id": "fourth_card", "name": "Four Leaves", "text": "A fourth card at every level-up", "icon": "plant/card", "boosts": "cards", "part": 1, "price": 1780, "big": true}
     ] }
   ]

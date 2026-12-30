@@ -71,7 +71,7 @@ func test_every_upgrade_does_something() -> void:
 		for upgrade: Plant.Upgrade in path.upgrades:
 			check(upgrade.id not in seen, "one of a kind: %s" % upgrade.id)
 			seen.append(upgrade.id)
-			check(upgrade.boosts in [&"damage", &"pace", &"reach", &"health", &"walking", &"level_heal", &"pickup", &"gold", &"reroll", &"chests", &"merchant", &"cards", &"revive", &"second_weapon"], "known: %s" % upgrade.boosts)
+			check(upgrade.boosts in [&"damage", &"pace", &"reach", &"health", &"walking", &"level_heal", &"pickup", &"gold", &"reroll", &"skip", &"banish", &"chests", &"merchant", &"cards", &"revive", &"second_weapon"], "known: %s" % upgrade.boosts)
 			check(ResourceLoader.exists("res://assets/art/" + upgrade.icon + ".png"), "has a picture: %s" % upgrade.icon)
 			check(upgrade.price > 0 and upgrade.part > 0.0, "price and part")
 

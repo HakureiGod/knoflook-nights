@@ -145,3 +145,61 @@ func _works_with(build: Build, id: StringName) -> Array[StringName]:
 		if card.id == id:
 			return card.works_with
 	return []
+
+
+func test_a_banished_card_stays_away() -> void:
+	var build := Build.new(4)
+	var cards := build.offer()
+	var gone := cards[1].id
+	var fresh := build.banish(gone, cards)
+	check_equal([fresh.size(), fresh[0].id, fresh[2].id], [3, cards[0].id, cards[2].id], "the others keep their place")
+	check(fresh[1].id not in cards.map(func(card: Build.Card) -> StringName: return card.id), "with another one between them")
+	check_equal(build.banishes, Build.BANISHES - 1, "costs one")
+	for turn: int in 60:
+		check(not build.offer().any(func(card: Build.Card) -> bool: return card.id == gone), "never again")
+	check(not build.improve(20).any(func(card: Build.Card) -> bool: return card.id == gone), "not from a chest either")
+
+
+func test_banishing_until_nothing_is_left() -> void:
+	var build := Build.new(4)
+	var cards := build.offer()
+	for turn: int in 60:
+		var there := cards.filter(func(card: Build.Card) -> bool: return card.level > 0)
+		if there.is_empty():
+			break
+		cards = build.banish(there[0].id, cards)
+	check_equal(cards.map(func(card: Build.Card) -> StringName: return card.id), [&"garlic_power"], "only the one that fills in")
+
+
+func test_the_buttons_under_the_cards() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var field: TestField = load("res://features/world/test_field.tscn").instantiate()
+	tree.root.add_child(field)
+	await tree.process_frame
+	var level_up := field._level_up
+	var cards := level_up._cards
+	check_equal([level_up.build.rerolls, level_up.build.skips, level_up.build.banishes], [2, 3, 2], "every night")
+	level_up.give(2)
+	level_up._begin_choice()
+	cards._open_since = -10000
+	cards._switch_banishing()
+	var first := cards._list.get_child(0) as LevelCard
+	var gone := first.id
+	check(first._threat.visible and cards._swap.disabled, "a red edge")
+	cards._switch_banishing()
+	check(not first._threat.visible and not cards._swap.disabled, "changed your mind")
+	cards._switch_banishing()
+	cards._tap(first)
+	await tree.create_timer(0.4).timeout
+	check(gone in level_up.build.banished and cards._list.get_child_count() == 3, "one went, one came")
+	check(level_up.is_busy() and level_up._to_choose == 2, "and you still choose")
+	cards._open_since = -10000
+	cards._take_none()
+	await tree.create_timer(0.4).timeout
+	check_equal([level_up.build.skips, level_up._to_choose, cards.visible], [2, 1, true], "on to the next level")
+	cards._open_since = -10000
+	cards._take_none()
+	await tree.create_timer(0.4).timeout
+	check(not level_up.is_busy() and not cards.visible and not tree.paused, "and then back into the night")
+	field.free()
+	tree.paused = false

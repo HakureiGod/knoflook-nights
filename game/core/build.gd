@@ -7,6 +7,9 @@ extends RefCounted
 
 const CHARM_FILE := "res://data/charms.json"
 const CARDS := 3
+const REROLLS := 2  # every night, and more with the garlic plant
+const SKIPS := 3
+const BANISHES := 2
 const WEAPON_SLOTS := 4
 const CHARM_SLOTS := 4
 const MOST_CHARM_LEVEL := 5
@@ -45,7 +48,10 @@ var deals: Array[Deal] = []  ## made with the stranger this night
 var weapon_slots: int = WEAPON_SLOTS  ## a daily run can have fewer
 var card_count: int = CARDS  ## at every level-up
 var gold_part: float = 1.0  ## a hard night pays more
-var rerolls: int = 0  ## how often the cards can still be swapped tonight
+var rerolls: int = REROLLS  ## how often the cards can still be swapped tonight
+var skips: int = SKIPS  ## how often you can still take none
+var banishes: int = BANISHES  ## how many cards you can still send away
+var banished: Array[StringName] = []  ## what stays away for the rest of the night, also from chests
 var lasting: Dictionary = {}  ## what the garlic plant gives, every night: what to which part
 
 var _lent: StringName = &""  # what a shrine boosts for a while
@@ -168,6 +174,23 @@ func swap(old: Array[Card]) -> Array[Card]:
 	if fresh.size() < card_count:
 		fresh.append(_card(_extra, 0))
 	return fresh.slice(0, card_count)
+
+
+## Sends one of these cards away for the rest of the night. Another one takes its place, as long as there are others.
+func banish(id: StringName, cards: Array[Card]) -> Array[Card]:
+	banishes -= 1
+	banished.append(id)
+	var shown := cards.map(func(card: Card) -> StringName: return card.id)
+	var others := _possible().filter(func(card: Card) -> bool: return card.id not in shown)
+	var left: Array[Card] = []
+	for card: Card in cards:
+		if card.id != id:
+			left.append(card)
+		elif not others.is_empty():
+			left.append(others[_luck.randi() % others.size()])
+		elif StringName(_extra.id) not in shown:
+			left.append(_card(_extra, 0))
+	return left
 
 
 ## The weapons the hero doesn't have yet, to begin the night with one of them.
@@ -354,6 +377,8 @@ func _possible() -> Array[Card]:
 	var cards: Array[Card] = []
 	var armed := weapons().size()
 	for one: WeaponKind in _weapons:
+		if one.id in banished:
+			continue
 		var next := level_of(one.id) + 1
 		if next <= one.most_levels() and (next > 1 or (comes_as_card(one) and armed < weapon_slots and one.id not in locked)):
 			var text: String = one.text if next == 1 else one.levels[next - 2].text
@@ -362,6 +387,8 @@ func _possible() -> Array[Card]:
 			cards.append(card)
 	var owned := _charms.filter(func(charm: Dictionary) -> bool: return level_of(charm.id) > 0).size()
 	for charm: Dictionary in _charms:
+		if StringName(charm.id) in banished:
+			continue
 		var next := level_of(charm.id) + 1
 		if next <= MOST_CHARM_LEVEL and (next > 1 or owned < CHARM_SLOTS):
 			cards.append(_card(charm, next, next == MOST_CHARM_LEVEL))
