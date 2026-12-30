@@ -141,6 +141,12 @@ def main():
     hiss(shield, 0, 0.03, 0.8, 0.9, 0.6)
     save("shield", shield, 0.4)
 
+    clank = silence(0.12)  # a knight walks by, softly
+    tone(clank, 0, 0.1, note(19), 0.6, attack=0.001, shape="bell")
+    tone(clank, 0.012, 0.08, note(19) * 2.76, 0.3, attack=0.001)
+    hiss(clank, 0, 0.04, 0.6, 0.5, 0.8)
+    save("clank", clank, 0.07)
+
     ready = silence(0.16)
     tone(ready, 0, 0.14, note(38), 0.5, attack=0.004, shape="bell")
     save("ready", ready, 0.1)
@@ -180,6 +186,49 @@ def main():
     for number in range(16):
         tone(chest, 0.2 + number * 0.055, 0.12, note(luck.choice([31, 33, 36, 38, 40])), 0.22, attack=0.001)
     save("chest", chest, 0.6)
+
+    brighter = silence(0.4)  # the light in a chest becomes a better one: a quick run up
+    for number, steps in enumerate([7, 12, 16, 19]):
+        tone(brighter, number * 0.035, 0.26, note(steps), 0.7, attack=0.002, shape="bell")
+    tone(brighter, 0, 0.22, note(-5), 0.8, to_pitch=note(7), attack=0.004, shape="retro")
+    save("brighter", brighter, 0.45)
+
+    suck = silence(0.5)  # everything is drawn into the chest, and then a breath
+    tone(suck, 0, 0.44, note(-17), 0.7, to_pitch=note(19), attack=0.2, shape="retro")
+    hiss(suck, 0, 0.42, 1.4, 0.97, 0.5, swell=True)
+    save("suck", suck, 0.4)
+
+    burst = silence(1.5)  # a chest bursts open: a deep hit, a wide chord and a rain of coins
+    tone(burst, 0, 0.5, note(-9), 1.6, to_pitch=note(-29), attack=0.001)
+    hiss(burst, 0, 0.45, 1.8, 0.3, 0.93)
+    for number, steps in enumerate([0, 4, 7, 12, 16, 19, 24]):
+        tone(burst, 0.01 + number * 0.012, 1.2, note(steps), 0.5, shape="bell")
+        tone(burst, 0.01 + number * 0.012, 0.35, note(steps), 0.16, shape="retro")
+    luck = random.Random(12)
+    for number in range(22):
+        tone(burst, 0.18 + number * 0.05, 0.12, note(luck.choice([31, 33, 36, 38, 40, 43])), 0.2, attack=0.001)
+    save("burst", burst, 0.65)
+
+    tick = silence(0.04)  # the wheel of a prize turns
+    tone(tick, 0, 0.035, note(24), 1.0, to_pitch=note(19), attack=0.001)
+    save("tick", tick, 0.14)
+
+    prize = silence(0.6)  # it stops: a knock and a bell, higher for every next one
+    tone(prize, 0, 0.14, note(-12), 1.1, to_pitch=note(-24), attack=0.001)
+    hiss(prize, 0, 0.05, 0.8, 0.4, 0.8)
+    for steps, loud in ((7, 1.0), (14, 0.5), (19, 0.35)):
+        tone(prize, 0.005, 0.5, note(steps), loud, attack=0.002, shape="bell")
+    save("prize", prize, 0.5)
+
+    jackpot = silence(1.7)  # three calls up and one long chord
+    for number, chord in enumerate([(0, 4, 7), (5, 9, 12), (7, 11, 14)]):
+        for steps in chord:
+            tone(jackpot, number * 0.13, 0.2, note(steps), 0.5, attack=0.002, shape="retro")
+            tone(jackpot, number * 0.13, 0.3, note(steps + 12), 0.3, attack=0.002, shape="bell")
+    for steps in (0, 7, 12, 16, 19, 24):
+        tone(jackpot, 0.42, 1.2, note(steps), 0.5, attack=0.003, shape="bell")
+        tone(jackpot, 0.42, 0.6, note(steps), 0.22, attack=0.003, shape="retro")
+    save("jackpot", jackpot, 0.55)
 
     item = silence(0.5)  # played higher for every next one
     tone(item, 0, 0.48, note(7), 1.0, attack=0.002, shape="bell")

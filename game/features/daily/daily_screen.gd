@@ -164,7 +164,7 @@ func _fill_rush() -> void:
 		_list.add_child(_centred("Beat %d more in your nights to meet them here" % missing, 28, GREY))
 	var who := Characters.current()
 	_add_card(who.picture, "Play as %s" % _with_the(who.name), "Your garlic plant helps")
-	_add_card("icons/garlic_power", "%d level-ups" % BossRush.levels(), "Before every fight. After it you get some health back", null, true)
+	_add_card("icons/garlic_power", "%d level-ups" % BossRush.levels(), "Before every fight. After it you get some health back", [], true)
 	var is_paid := BossRush.has_paid(known.size())
 	var best := BossRush.best_of(known.size())
 	_add_prize("%d gold a boss" % BossRush.gold(), "Best time: %s" % Night.clock(best) if best > 0.0 else "The first time you beat them all gives",
@@ -183,9 +183,11 @@ func _fill(plan: DailyRun.Plan) -> void:
 	var last := kinds[EnemyKind.find(kinds, DailyRun.boss_of(plan.place))]
 	_add_card("enemies/" + last.last_picture(), Places.find(plan.place).name, "5 minutes, and then %s comes" % _with_the(last.name))
 	var who := Characters.find(plan.hero)
-	var weapon := WeaponKind.find(WeaponKind.load_all(), who.weapon)
-	_add_card(who.picture, "Play as %s" % _with_the(who.name), who.text, weapon)
-	_add_card(plan.rule.icon, plan.rule.name, plan.rule.text, null, true)
+	var weapons: Array[WeaponKind] = []
+	for id: StringName in who.weapons():
+		weapons.append(WeaponKind.find(WeaponKind.load_all(), id))
+	_add_card(who.picture, "Play as %s" % _with_the(who.name), who.text, weapons)
+	_add_card(plan.rule.icon, plan.rule.name, plan.rule.text, [], true)
 	_add_reward()
 	_list.add_child(_centred("You score for every enemy, and more for a quick boss fight. Your garlic plant doesn't help here.", 26, GREY))
 
@@ -194,7 +196,7 @@ static func _with_the(called: String) -> String:
 	return called if called in ["Nora", "Garlic Kid", "Echowing", "Grumblewart"] else "the " + called
 
 
-func _add_card(picture: String, title: String, text: String, weapon: WeaponKind = null, is_rule: bool = false) -> void:
+func _add_card(picture: String, title: String, text: String, weapons: Array[WeaponKind] = [], is_rule: bool = false) -> void:
 	var row := _add_row(LevelCard.GOLD if is_rule else EDGE)
 	row.add_child(ShopScreen.make_picture(picture, Vector2.ONE * 112.0))
 	var words := VBoxContainer.new()
@@ -204,12 +206,13 @@ func _add_card(picture: String, title: String, text: String, weapon: WeaponKind 
 	words.add_theme_constant_override("separation", 2)
 	words.add_child(LevelCard.make_line(title, 38, LevelCard.GOLD if is_rule else Color.WHITE))
 	words.add_child(LevelCard.make_line(text, 28, Color("cfc8e0")))
-	if weapon != null:
+	if not weapons.is_empty():
 		var line := HBoxContainer.new()
 		line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		line.add_theme_constant_override("separation", 12)
-		line.add_child(LevelCard.make_icon(weapon.id, 44.0))
-		var called := LevelCard.make_line("Starts with %s" % weapon.name, 28, Color.WHITE)
+		for weapon: WeaponKind in weapons:
+			line.add_child(LevelCard.make_icon(weapon.id, 44.0))
+		var called := LevelCard.make_line("Starts with %s" % " and ".join(weapons.map(func(one: WeaponKind) -> String: return one.name)), 28, Color.WHITE)
 		called.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		called.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		line.add_child(called)

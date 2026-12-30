@@ -8,6 +8,8 @@
       "text": "Food heals twice as much", "boosts": {"food": 1.0}},
     {"id": "angler", "name": "Angler", "picture": "heroes/angler", "weapon": "fishing_line", "level": 4, "price": 300,
       "text": "Chests hold three or five upgrades more often", "boosts": {"chest_luck": 0.6}},
+    {"id": "knight", "name": "Knight", "picture": "heroes/knight", "weapon": "sword", "also": "shield", "price": 500, "is_heavy": true,
+      "text": "Hits hurt 15% less, but walks 10% slower", "boosts": {"harm": -0.15, "walking": -0.1}},
     {"id": "nora", "name": "Nora", "picture": "heroes/nora", "frames": 4, "weapon": "fireball", "level": 3,
       "text": "Everything she sets on fire burns 50% longer", "boosts": {"burning": 0.5}},
     {"id": "flint", "name": "Lost Miner", "picture": "heroes/flint", "frames": 4, "floats": true, "weapon": "lantern",

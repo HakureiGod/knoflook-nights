@@ -174,8 +174,10 @@ func _fill_card() -> void:
 	else:
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 18)
-		row.add_child(LevelCard.make_icon(one.weapon, 64.0))
-		var starts := LevelCard.make_line("Starts with the %s%s" % [_name_of(one.weapon), ", level %d" % one.level if one.level > 1 else ""], 32, TEXT)
+		for weapon: StringName in one.weapons():
+			row.add_child(LevelCard.make_icon(weapon, 64.0))
+		var names := " and the ".join(one.weapons().map(_name_of))
+		var starts := LevelCard.make_line("Starts with the %s%s" % [names, ", level %d" % one.level if one.level > 1 else ""], 32, TEXT)
 		starts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		starts.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(starts)

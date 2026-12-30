@@ -121,6 +121,37 @@ func test_changing_places_at_the_fire() -> void:
 	_end()
 
 
+func test_the_knight() -> void:
+	_begin(600)
+	var knight := Characters.find(&"knight")
+	check(not Characters.has_come(knight), "not yet")
+	Goals.count(&"found_shield")
+	check(Characters.buy(knight) and Memory.gold == 100, "whoever finds the Shield can buy the Knight")
+	Characters.choose(knight)
+	var tree := Engine.get_main_loop() as SceneTree
+	var field: TestField = load("res://features/menus/game.tscn").instantiate()
+	tree.root.add_child(field)
+	await tree.process_frame
+	field._begin_night()
+	var build := field._level_up.build
+	check_equal([build.level_of(&"sword"), build.level_of(&"shield"), build.weapons().size()], [1, 1, 2], "two weapons at once")
+	check_near(build.boost(&"harm"), 0.85, 0.001, "hits hurt less")
+	check_near(field._hero.speed, Hero.SPEED * 0.9, 0.001, "but the armour is heavy")
+	var steps := [0]
+	field._hero.stepped.connect(func() -> void: steps[0] += 1)
+	for frame: int in 120:
+		field._hero.walk(Vector2.LEFT, 1.0 / 60.0)
+	check(steps[0] in [3, 4, 5], "you hear every hop: %d" % steps[0])
+	field._hero.become(&"kid")
+	steps[0] = 0
+	for frame: int in 120:
+		field._hero.walk(Vector2.LEFT, 1.0 / 60.0)
+	check_equal(steps[0], 0, "the others are quiet")
+	field.free()
+	tree.paused = false
+	_end()
+
+
 func test_fast_forward() -> void:
 	var tree := Engine.get_main_loop() as SceneTree
 	var field: TestField = load("res://features/menus/game.tscn").instantiate()

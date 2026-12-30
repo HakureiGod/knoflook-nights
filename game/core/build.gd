@@ -68,8 +68,10 @@ var _gold_offered: int = 0
 var _luck := RandomNumberGenerator.new()
 
 
-func _init(luck_seed: int = 1, start_weapon: StringName = START_WEAPON, start_level: int = 1) -> void:
+func _init(luck_seed: int = 1, start_weapon: StringName = START_WEAPON, start_level: int = 1, also: StringName = &"") -> void:
 	_levels[start_weapon] = start_level
+	if also != &"":
+		_levels[also] = 1
 	_luck.seed = luck_seed
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(CHARM_FILE))
 	_charms = data.charms

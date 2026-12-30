@@ -100,7 +100,7 @@ func test_everything_done() -> void:
 		if not goal.is_secret:
 			Goals.count(goal.counts, goal.need)
 	check(Goals.is_all_done() and Goals.closest().is_empty(), "without the secret ones")
-	check_equal(Memory.gold, 1860, "all the gold")
+	check_equal(Memory.gold, 1800, "all the gold")
 	var menu := Menu.new()
 	menu.show_goal()
 	check(not menu._next_goal.visible, "the menu has nothing left to show")

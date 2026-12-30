@@ -2,10 +2,13 @@ class_name Hero
 extends Node3D
 ## The garlic you play: walking, and how it looks while doing so.
 
+signal stepped  ## a heavy one came down from a hop
+
 const SPEED := 4.0  # metres per second
 const QUICKNESS := 40.0  # how fast it starts, stops and turns, in metres per second, per second
 const HOPS_PER_SECOND := 3.0
 const HOP_HEIGHT := 0.16
+const HEAVY := Vector2(0.75, 0.6)  # times the hops per second and their height, in armour
 const WAVE_SECONDS := 0.55
 const FLASH_SECONDS := 0.12
 const BLINKS_PER_SECOND := 9.0
@@ -35,6 +38,7 @@ var _walked: float = 0.0
 var _batch: SpriteBatch
 var _lift: float = 0.0  # metres above the ground
 var _hop: float = 0.0
+var _hops: int = 0  # since it began to walk
 var _wave_left: float = 0.0
 var _flash_left: float = 0.0
 var _blink_left: float = 0.0
@@ -125,7 +129,13 @@ func walk(wanted: Vector2, delta: float) -> void:
 		if absf(wanted.x) > 0.1:
 			_turn(wanted.x)
 	_wave_left = maxf(0.0, _wave_left - delta)
-	_hop = 0.0 if Characters.find(_look).frames > 0 or Characters.find(_look).floats else absf(sin(_walked * HOPS_PER_SECOND * PI)) * HOP_HEIGHT
+	var who := Characters.find(_look)
+	var weight := HEAVY if who.is_heavy else Vector2.ONE
+	var hops := _walked * HOPS_PER_SECOND * weight.x
+	_hop = 0.0 if who.frames > 0 or who.floats else absf(sin(hops * PI)) * HOP_HEIGHT * weight.y
+	if who.is_heavy and int(hops) > _hops:
+		stepped.emit()
+	_hops = int(hops)
 	_flash_left = maxf(0.0, _flash_left - delta)
 	_blink_left = maxf(0.0, _blink_left - delta)
 	_batch.visible = fmod(_blink_left * BLINKS_PER_SECOND, 1.0) < 0.5

@@ -44,6 +44,13 @@
         {"title": "Keep the light on", "text": "It was dark today, and then you did all three, and it was a little less dark.\n\nThank you for that."}
       ]
     },
+    "knight": {
+      "hello": {"title": "To the bearer of the Shield", "text": "Greetings!\n\nYou have found my Shield in the forest. I put it down for a moment to look for my Sword, and then I had only a Sword.\n\nKeep it, I have another one. But I would like to fight beside it again. May I sit by your fire?"},
+      "daily": [
+        {"title": "Bravely done", "text": "Three deeds in one day! In my country they would sing about it.\n\nI can't sing with this helmet on. So please take this instead."},
+        {"title": "A word of honour", "text": "I promised to polish my armour today, but I watched you instead.\n\nIt was worth the rust. This is for you!"}
+      ]
+    },
     "herbalist": {
       "hello": {"title": "Mind the mushrooms", "text": "Dear little sprout,\n\nyou stepped on four of my mushrooms in the marsh. I'm not angry. You looked busy.\n\nI'll come and sit with you for a while. You look like you need some tea."},
       "daily": [
@@ -60,6 +67,7 @@
     {"up_to": 0, "title": "A week of garlic", "text": "The week is over, and you came {place} in {list}.\n\nI have something for everybody who was there. A new week has begun, so go and climb!"}
   ],
   "news": [
+    {"id": "knight", "from": "merchant", "title": "Clank, clank, clank", "text": "Did you hear that? There is a Knight in Greenwood, looking for a lost Shield.\n\nWhoever finds the Shield there will meet the owner. The Knight starts the night with two weapons at once!\n\nAnd I had all my chests repaired. They open with a much bigger bang now."},
     {"id": "prizes", "from": "merchant", "title": "Now there are prizes!", "text": "Every Monday I look at the lists of the week: the three places and the boss rush.\n\nThe best get golden petals, up to thirty, and there is something for everybody else too. Only your best place counts. The first three also get a medal beside their name.\n\nSign in with Google in the settings, or I don't know where to bring it."},
     {"id": "evolved", "from": "merchant", "title": "Four new secrets", "text": "The Sword, the Pike, the Shield and the Club can now become something bigger.\n\nThey each need one of the new charms. Which one? Your recipe book has four new pages with a riddle on each."},
     {"id": "charms", "from": "merchant", "title": "Ten new charms", "text": "Fresh in my bag, and on your cards from tonight:\n\nLucky Clover, Onion Skin, Heavy Boots, Walking Stick, Garlic Tea, Thorny Rose, Honey Jar, Magnifying Glass, Cracked Egg and Twin Clove.\n\nYou can still carry only four. Choose well!"},

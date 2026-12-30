@@ -13,14 +13,20 @@ class Character:
 	var name: String
 	var picture: String  ## in assets/art, without .png; looks to the left
 	var weapon: StringName
+	var also: StringName  ## a second weapon, or &""
 	var level: int = 1  ## of that weapon
 	var text: String  ## the special
 	var boosts: Dictionary = {}  ## for Build.lasting
 	var price: int  ## 0: theirs is a goal so hard that they come for free
 	var frames: int = 0  ## of standing and of running, in a folder named like the picture; 0: the one picture hops.
 		## A ghost has one row for both
+	var is_heavy: bool  ## hops slower and lower, and you hear it
 	var floats: bool  ## a ghost, which hovers instead of hopping
 	var is_coming: bool  ## in the list, but not in the game yet
+
+
+	func weapons() -> Array[StringName]:
+		return [weapon] if also == &"" else [weapon, also]
 
 
 	## How high a ghost is after this many seconds, in metres.
@@ -86,6 +92,8 @@ static func _load_all() -> Array[Character]:
 		one.name = entry.name
 		one.picture = entry.picture
 		one.weapon = StringName(entry.get("weapon", ""))
+		one.also = StringName(entry.get("also", ""))
+		one.is_heavy = entry.get("is_heavy", false)
 		one.level = int(entry.get("level", 1))
 		one.text = entry.get("text", "")
 		for what: String in entry.get("boosts", {}):

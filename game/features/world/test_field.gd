@@ -1016,6 +1016,7 @@ func _build_world() -> void:
 	_land = Land.new(_map, _camera)
 	world.add_child(_land)
 	_hero = Hero.new(_map)
+	_hero.stepped.connect(func() -> void: _sounds.play(&"clank", randf_range(0.92, 1.08)))
 	world.add_child(_hero)
 	world.add_child(_gate)
 	var kinds := EnemyKind.load_all()
@@ -2545,7 +2546,7 @@ func _start_over(in_parts: bool = false) -> void:
 func _use_character() -> void:
 	var one := Characters.current()
 	_change_clothes()
-	_level_up.start_over(Build.new(randi(), one.weapon, one.level))
+	_level_up.start_over(Build.new(randi(), one.weapon, one.level, one.also))
 	_lock_weapons()
 	_use_plant()
 

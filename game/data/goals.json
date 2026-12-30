@@ -11,7 +11,7 @@
     {"id": "time_6", "text": "Hold out for 6 minutes", "counts": "seconds", "need": 360, "icon": "visitors/fire_0", "is_most": true, "is_clock": true, "gold": 60},
     {"id": "evolve", "text": "Evolve a weapon", "counts": "evolved", "need": 1, "icon": "icons/golden_aioli", "character": "angler", "name": "Angler"},
     {"id": "treant", "text": "Beat the Treant", "counts": "treant", "need": 1, "icon": "enemies/treant", "gold": 100},
-    {"id": "shield", "text": "Find the Shield in Greenwood", "counts": "found_shield", "need": 1, "icon": "icons/shield", "is_most": true, "gold": 60, "after": "evolve"},
+    {"id": "shield", "text": "Find the Shield in Greenwood", "counts": "found_shield", "need": 1, "icon": "icons/shield", "is_most": true, "character": "knight", "name": "Knight", "after": "evolve"},
     {"id": "gravekeeper", "text": "Beat the Gravekeeper", "counts": "gravekeeper", "need": 1, "icon": "enemies/gravekeeper", "gold": 120},
     {"id": "killed_5000", "text": "Beat 5,000 enemies", "counts": "killed", "need": 5000, "icon": "enemies/slime_king_ground", "gold": 150},
     {"id": "fuse", "text": "Fuse two weapons", "counts": "fused", "need": 1, "icon": "icons/garlic_sizzler", "gold": 200},

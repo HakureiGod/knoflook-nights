@@ -2,7 +2,8 @@ class_name Dress
 extends RefCounted
 ## Paints somebody in another colour and puts a hat on them. The hats are pictures of their own in assets/art/hats,
 ## looking to the left; the middle of their bottom row goes to the "hat" place in data/looks.json. Who has something on
-## their head already takes it off first: "bare" are the shades of the plain garlic, "cut" the rows of a helmet.
+## their head already takes it off first: "bare" are the shades of the plain garlic, "bare_picture"
+## is a picture without it, "cut" the rows of a helmet.
 
 const HATS := "res://assets/art/hats/"
 const PLAIN := "heroes/garlic_blue_left"
@@ -29,7 +30,8 @@ static func picture(one: Characters.Character, frame: String = "", outfit: Wardr
 static func _draw(one: Characters.Character, frame: String, outfit: Wardrobe.Outfit) -> Image:
 	var how: Dictionary = Wardrobe.people[String(one.id)]
 	var is_bare: bool = outfit.hat != &"" and not how.get("bare", {}).is_empty()
-	var image := (load(ShopScreen.ART + (PLAIN if is_bare else one.picture + frame) + ".png") as Texture2D).get_image()
+	var drawn: String = PLAIN if is_bare else how.bare_picture if outfit.hat != &"" and how.has("bare_picture") else one.picture + frame
+	var image := (load(ShopScreen.ART + drawn + ".png") as Texture2D).get_image()
 	image.convert(Image.FORMAT_RGBA8)
 	if is_bare:
 		_repaint(image, _colours(how.bare.keys()), _colours(how.bare.values()))

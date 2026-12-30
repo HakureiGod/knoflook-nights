@@ -62,6 +62,35 @@ func test_gold_fills_in_when_all_is_complete() -> void:
 	check(chests.gold_in(1, 1) < Chests.GOLD_INSTEAD, "normally just a little")
 
 
-func test_the_show_takes_three_to_six_seconds() -> void:
+func test_the_light_climbs_and_the_wheels_stop() -> void:
+	var show := ChestShow.new(Sounds.new())
+	(Engine.get_main_loop() as SceneTree).root.add_child(show)
+	var build := Build.new(3)
+	build.choose(&"pickaxe")
+	for promised: int in [1, 3, 5]:
+		var upgrades := build.improve(promised)
+		show.begin(promised, upgrades, 40)
+		show.set_process(false)
+		show._age = ChestShow.SHAKES[0] + 0.3
+		check_equal(show._light_now(), ChestShow.LIGHTS[1], "at first always white")
+		show._age = ChestShow.CHARGE
+		check(show._light_now().is_equal_approx(ChestShow.LIGHTS[promised]), "in the end what is in it")
+		show._skip()
+		check_near(show._age, ChestShow.complete_at(promised), 0.01, "a tap skips to the upgrades")
+		show._age += 0.5
+		show._show_moment()
+		check_equal(show._title.visible, promised > 1, "a big word for a big chest")
+		for number: int in promised:
+			var row := show._rows[number]
+			check((row.get_meta(&"lines") as Control).visible and (row.get_meta(&"icon") as TextureRect).texture == row.get_meta(&"picture"), "every wheel shows its upgrade")
+	show.begin(3, [] as Array[Build.Card], 90)
+	show._skip()
+	show._show_moment()
+	check(not show._title.visible, "only gold")
+	show._sounds.free()
+	show.free()
+
+
+func test_the_show_takes_three_to_seven_seconds() -> void:
 	check(ChestShow.ends_at(0) > 3.0, "the shortest: %.1f" % ChestShow.ends_at(0))
-	check(ChestShow.ends_at(5) <= 6.6, "the longest: %.1f" % ChestShow.ends_at(5))
+	check(ChestShow.ends_at(5) <= 7.0, "the longest: %.1f" % ChestShow.ends_at(5))

@@ -48,6 +48,16 @@
       ],
       "bare": {"285cc4": "2fae96", "143464": "0f4f4a", "0c3862": "1a7468", "1b1e30": "10292a"}
     },
+    "knight": {
+      "hat": {"": [14, 8]},
+      "shades": ["a8b4ca", "e4ebf6", "6c7894"],
+      "colours": [
+        {"id": "knight_black", "name": "Black armour", "price": 5, "to": ["4a4e64", "8288a0", "2c2e40"]},
+        {"id": "knight_red", "name": "Red armour", "price": 8, "to": ["b8344a", "ee7a80", "701c38"]},
+        {"id": "knight_gold", "name": "Golden armour", "price": 20, "to": ["eeb032", "fff0a0", "a86c1c"]}
+      ],
+      "bare_picture": "heroes/knight_bare"
+    },
     "nora": {
       "hat": {"": [18, 9], "still_left": [23, 9], "still_right": [25, 9], "run_left": [25, 9], "run_right": [33, 9]},
       "shades": ["bc4a9b", "793a80", "b3b9d1", "8b93af", "6d758d", "dae0ea"],
