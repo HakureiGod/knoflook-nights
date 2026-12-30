@@ -24,7 +24,7 @@ const CAVE_ATTEMPTS := 16
 const GROUND_PART := 0.35  # the part of a hop spent on the ground
 
 const PARKED: Array[StringName] = [&"count", &"standing", &"x", &"z", &"old_x", &"old_z", &"kind", &"phase", &"health",
-	&"flash", &"aim_x", &"aim_z", &"mood", &"timer", &"bored_again", &"burnt_again", &"bitten_again", &"swooped_again", &"run_over_again", &"shoved_again", &"_dazed_until", &"_lit_again", &"_hurt_again", &"_slow_until", &"_slow_part",
+	&"flash", &"aim_x", &"aim_z", &"mood", &"timer", &"bored_again", &"burnt_again", &"bitten_again", &"swooped_again", &"run_over_again", &"shoved_again", &"mooned_again", &"_dazed_until", &"_lit_again", &"_hurt_again", &"_slow_until", &"_slow_part",
 	&"_burns_until", &"_burns_next", &"_burns_for", &"_burns_by", &"_ill_until", &"_ill_next", &"_ill_for", &"_ill_by", &"_ill_left",
 	&"_push_x", &"_push_z", &"rising"]
 
@@ -88,6 +88,7 @@ var bitten_again := PackedInt32Array()  ## for a monster that leaps
 var swooped_again := PackedInt32Array()  ## for a bird that dives
 var run_over_again := PackedInt32Array()  ## for a mine cart
 var shoved_again := PackedInt32Array()  ## for a shield
+var mooned_again := PackedInt32Array()  ## for a flying crescent
 
 var is_indoors: bool = false  ## walls all round: nobody is left behind, or comes from out of sight
 var _born: Array[Dictionary] = []  # halves of those that split: kind, place, way
@@ -228,7 +229,7 @@ func add(new_kind: int, new_health: int, hero: Vector2, hero_direction: Vector2)
 func _make_room(room: int) -> void:
 	for list: PackedFloat32Array in [x, z, old_x, old_z, phase, flash, aim_x, aim_z, timer, _push_x, _push_z, rising, _slow_part]:
 		list.resize(room)
-	for list: PackedInt32Array in [kind, health, mood, _hurt_again, bored_again, burnt_again, bitten_again, swooped_again, run_over_again, shoved_again, _dazed_until, _lit_again, _slow_until,
+	for list: PackedInt32Array in [kind, health, mood, _hurt_again, bored_again, burnt_again, bitten_again, swooped_again, run_over_again, shoved_again, mooned_again, _dazed_until, _lit_again, _slow_until,
 			_burns_until, _burns_next, _burns_for, _burns_by, _ill_until, _ill_next, _ill_for, _ill_by, _ill_left, _next, _square]:
 		list.resize(room)
 
@@ -331,7 +332,7 @@ func _remove(i: int) -> void:
 	standing -= int(_kinds[kind[i]].stands())
 	for list: PackedFloat32Array in [x, z, old_x, old_z, phase, flash, aim_x, aim_z, timer, _push_x, _push_z, rising, _slow_part]:
 		list[i] = list[count]
-	for list: PackedInt32Array in [kind, health, mood, _hurt_again, bored_again, burnt_again, bitten_again, swooped_again, run_over_again, shoved_again, _dazed_until, _lit_again, _slow_until,
+	for list: PackedInt32Array in [kind, health, mood, _hurt_again, bored_again, burnt_again, bitten_again, swooped_again, run_over_again, shoved_again, mooned_again, _dazed_until, _lit_again, _slow_until,
 			_burns_until, _burns_next, _burns_for, _burns_by, _ill_until, _ill_next, _ill_for, _ill_by, _ill_left]:
 		list[i] = list[count]
 
@@ -474,6 +475,14 @@ func ignite(place: Vector2, weapon: WeaponKind) -> void:
 		if stands(i) or Vector2(x[i], z[i]).distance_to(place) >= weapon.splash + radius_of(i):
 			continue
 		_set_on_fire(i, weapon)
+
+
+## Sets everyone on fire on the way from the hero to this place, up to weapon.width metres beside it.
+func ignite_line(hero: Vector2, to: Vector2, weapon: WeaponKind) -> void:
+	for i: int in count:
+		var place := Vector2(x[i], z[i])
+		if not stands(i) and place.distance_to(Geometry2D.get_closest_point_to_segment(place, hero, to)) <= weapon.width + radius_of(i):
+			_set_on_fire(i, weapon)
 
 
 ## For weapon.burn_seconds. New fire takes the place of old, unless the old one is hotter: then that goes on for longer.
@@ -754,6 +763,7 @@ func _begin(i: int, new_kind: int, new_health: int, hero: Vector2, hero_directio
 	swooped_again[i] = 0
 	run_over_again[i] = 0
 	shoved_again[i] = 0
+	mooned_again[i] = 0
 	_dazed_until[i] = 0
 	_lit_again[i] = 0
 	_slow_until[i] = 0

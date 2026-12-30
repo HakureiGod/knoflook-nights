@@ -384,6 +384,105 @@
         { "text": "Throws faster", "seconds": -0.25 },
         { "text": "A bigger splash, and 11 more damage", "splash": 0.4, "damage": 11 }
       ]
+    },
+    {
+      "id": "moonblade",
+      "from": "sword",
+      "needs": "lucky_clover",
+      "name": "Moonblade",
+      "text": "Every cut sends a crescent through everyone",
+      "riddle": "It needs something green that you only find with luck",
+      "attack": "moon",
+      "helped_by": ["damage", "reach", "pace", "again"],
+      "damage": 26,
+      "damage_spread": 3,
+      "seconds": 1.0,
+      "reach": 2.8,
+      "width": 105,
+      "count": 3,
+      "knockback": 0.3,
+      "spit_reach": 9.0,
+      "spit_part": 0.7,
+      "splash": 0.9,
+      "levels": [
+        {"text": "10 more damage", "damage": 10},
+        {"text": "Bigger crescents", "splash": 0.3},
+        {"text": "Cuts faster", "seconds": -0.2},
+        {"text": "One more cut, and 6 more damage", "count": 1, "damage": 6}
+      ]
+    },
+    {
+      "id": "castle_wall",
+      "from": "shield",
+      "needs": "onion_skin",
+      "name": "Castle Wall",
+      "text": "Four big shields that stop a hit every 5 seconds",
+      "riddle": "It needs something with many layers that makes you cry",
+      "attack": "guard",
+      "helped_by": ["damage", "reach", "pace", "push"],
+      "damage": 32,
+      "damage_spread": 3,
+      "seconds": 1.7,
+      "reach": 2.0,
+      "splash": 0.8,
+      "count": 4,
+      "knockback": 1.8,
+      "block_seconds": 5,
+      "levels": [
+        {"text": "12 more damage", "damage": 12},
+        {"text": "A wider circle", "reach": 0.4},
+        {"text": "Stops a hit again sooner", "block_seconds": -1},
+        {"text": "Circles faster, and 14 more damage", "seconds": -0.3, "damage": 14}
+      ]
+    },
+    {
+      "id": "earthshaker",
+      "from": "club",
+      "needs": "heavy_boots",
+      "name": "Earthshaker",
+      "text": "Three shock waves, each wider than the last",
+      "riddle": "It needs something to stamp your feet with",
+      "attack": "quake",
+      "helped_by": ["damage", "reach", "pace", "push", "again"],
+      "damage": 50,
+      "damage_spread": 5,
+      "seconds": 1.8,
+      "reach": 2.8,
+      "splash": 4.6,
+      "count": 3,
+      "knockback": 0.6,
+      "stun_seconds": 1.2,
+      "levels": [
+        {"text": "28 more damage", "damage": 28},
+        {"text": "Wider waves", "splash": 0.5},
+        {"text": "Stuns longer", "stun_seconds": 0.4},
+        {"text": "Faster, and 14 more damage", "seconds": -0.2, "damage": 14}
+      ]
+    },
+    {
+      "id": "dragon_lance",
+      "from": "pike",
+      "needs": "walking_stick",
+      "name": "Dragon Lance",
+      "text": "A very long stab that sets everyone on fire",
+      "riddle": "It needs something old people lean on when they go out",
+      "attack": "lance",
+      "helped_by": ["damage", "reach", "pace", "staying", "push", "again"],
+      "damage": 46,
+      "damage_spread": 4,
+      "seconds": 0.8,
+      "reach": 5.8,
+      "width": 0.85,
+      "count": 2,
+      "knockback": 0.8,
+      "burn_seconds": 3,
+      "burn_part": 0.3,
+      "levels": [
+        {"text": "16 more damage", "damage": 16},
+        {"text": "Longer and wider", "reach": 0.7, "width": 0.15},
+        {"text": "The fire burns longer", "burn_seconds": 1.5},
+        {"text": "Faster, and 12 more damage", "seconds": -0.12, "damage": 12}
+      ]
     }
   ],
   "fusions": [

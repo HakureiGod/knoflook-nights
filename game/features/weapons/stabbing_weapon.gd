@@ -12,11 +12,11 @@ const HELD := 0.35  # the part of the reach where the point is before and after 
 const BUTT := 0.5  # metres behind the hand
 const POINT := 0.5  # metres of steel
 const DARK := Color("18142a")
-const WOOD := Color("b87a48")
-const WOOD_LIT := Color("e0a870")
-const STEEL := Color("c8d8e8")
 const SHINE := Color("ffffff")
 
+var wood := Color("b87a48")
+var wood_lit := Color("e0a870")
+var steel := Color("c8d8e8")
 var direction := Vector2.RIGHT  ## where you walked last
 
 var _wait: float = 0.0
@@ -49,7 +49,7 @@ func tick(horde: Horde, hero: Vector2) -> void:
 	_age = 0.0
 	_stabbed = direction
 	for way: Vector2 in _ways(direction):
-		Strikes.line(horde, hero, hero + way * kind.reach, kind)
+		_stab(horde, hero, hero + way * kind.reach)
 	struck.emit(&"stab")
 
 
@@ -66,6 +66,10 @@ func show_weapon(foot: Vector3, between: float) -> void:
 
 func _ways(ahead: Vector2) -> PackedVector2Array:
 	return PackedVector2Array([ahead, -ahead] if kind.count > 1 else [ahead])
+
+
+func _stab(horde: Horde, hero: Vector2, to: Vector2) -> void:
+	Strikes.line(horde, hero, to, kind)
 
 
 ## Things that break only count when you are close to them.
@@ -97,9 +101,15 @@ func _draw_stab() -> void:
 			for beside: float in [-4.0, 4.0]:
 				_drawing.draw_line((from + side * beside).round(), (neck + side * beside).round(), Color(SHINE, 0.45 * _out), 1.0)
 		_drawing.draw_line(butt, neck, DARK, 4.0)
-		_drawing.draw_line(butt, neck, WOOD, 2.0)
-		_drawing.draw_line(butt, neck, WOOD_LIT, 1.0)
+		_drawing.draw_line(butt, neck, wood, 2.0)
+		_drawing.draw_line(butt, neck, wood_lit, 1.0)
 		var along := (tip - neck).normalized()
 		_drawing.draw_colored_polygon(PackedVector2Array([neck + side * 4.0 - along, tip + along * 3.0, neck - side * 4.0 - along]), DARK)
-		_drawing.draw_colored_polygon(PackedVector2Array([neck + side * 2.6, tip + along, neck - side * 2.6]), STEEL)
+		_drawing.draw_colored_polygon(PackedVector2Array([neck + side * 2.6, tip + along, neck - side * 2.6]), steel)
 		_drawing.draw_line(neck, tip, SHINE, 1.0)
+		_draw_point(tip, along)
+
+
+## What burns at the point, for a lance.
+func _draw_point(_tip: Vector2, _along: Vector2) -> void:
+	pass

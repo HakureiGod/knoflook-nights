@@ -52,10 +52,7 @@ func tick(horde: Horde, hero: Vector2) -> void:
 	_age += Horde.TICK
 	if not _has_hit and _age >= UP_SECONDS + DOWN_SECONDS:
 		_has_hit = true
-		horde.daze(hero, kind.splash, kind.stun_seconds)  # first, or the pushed ones are out of reach
-		horde.hurt_at(hero, kind, hero)
-		_ring.start(Vector3(hero.x, 0.0, hero.y), kind.splash)
-		struck.emit(&"smash")
+		_smash(horde, hero)
 	if _wait > 0.0 or not _has_hit:
 		return
 	var found := nearest(horde, hero, 1)
@@ -67,6 +64,13 @@ func tick(horde: Horde, hero: Vector2) -> void:
 	_has_hit = false
 	_side = 1.0 if horde.x[found[0]] >= hero.x else -1.0
 	struck.emit(&"swing")
+
+
+func _smash(horde: Horde, hero: Vector2) -> void:
+	horde.daze(hero, kind.splash, kind.stun_seconds)  # first, or the pushed ones are out of reach
+	horde.hurt_at(hero, kind, hero)
+	_ring.start(Vector3(hero.x, 0.0, hero.y), kind.splash)
+	struck.emit(&"smash")
 
 
 func show_weapon(foot: Vector3, between: float) -> void:
