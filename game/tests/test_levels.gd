@@ -204,3 +204,24 @@ func test_the_buttons_under_the_cards() -> void:
 	check(not level_up.is_busy() and not cards.visible and not tree.paused, "and then back into the night")
 	field.free()
 	tree.paused = false
+
+
+func test_what_you_carry_is_on_the_screen() -> void:
+	var bar := CarriedBar.new()
+	var build := Build.new(1)
+	bar.show_build(build)
+	check_equal(bar.get_child_count(), Build.WEAPON_SLOTS + Build.CHARM_SLOTS + 1, "a place for everything, and a gap")
+	var words := func() -> Array:
+		return bar.find_children("*", "Label", true, false).map(func(word: Label) -> String: return word.text)
+	check_equal(words.call(), ["1"], "only the first weapon")
+	var charm: StringName = build._charms[0].id
+	build.set_level(charm, 3)
+	build.set_level(Build.START_WEAPON, 2)
+	bar.show_build(build)
+	check_equal(words.call(), ["2", "3"], "a charm too, and a better weapon")
+	var before := bar.get_child(0)
+	bar.show_build(build)
+	check(bar.get_child(0) == before, "nothing new, nothing made again")
+	for part: Control in [bar] + bar.find_children("*", "Control", true, false):
+		check(part.mouse_filter == Control.MOUSE_FILTER_IGNORE, "you can steer on it")
+	bar.free()

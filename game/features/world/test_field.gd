@@ -202,6 +202,7 @@ var _boss_show := BossShow.new(_sounds)
 var _boss_fall: BossFall
 var _lantern_view: LanternView
 var _boss_bar := BossBar.new()
+var _carried_bar := CarriedBar.new()
 var _soil_view := SoilView.new()
 var _mine_view := MineView.new()
 var _marsh_view := MarshView.new()
@@ -291,6 +292,7 @@ func _ready() -> void:
 	%Stats.add_sibling(_power_line)
 	_evolve_hint.add_sibling(_anvil_hint)
 	_anvil_hint.add_sibling(_boss_bar)
+	%Bottom.add_child(_carried_bar)
 	add_child(_fusion_offer)
 	add_child(_shop_screen)
 	add_child(_deal_offer)
@@ -2264,6 +2266,7 @@ func _kept_for_anvil() -> Array[StringName]:
 
 func _use_build() -> void:
 	_arsenal.use(_level_up.build.weapons())
+	_carried_bar.show_build(_level_up.build)
 	_count_goal(&"weapons", _level_up.build.weapons().size())
 	_hero.speed = Hero.SPEED * _level_up.build.boost(&"walking")
 	_health.mending = _level_up.build.extra(&"mending")
