@@ -11,6 +11,8 @@ extends GroundMap
 ## A recipe with shallows is a marsh: water you can wade through round every pond, and in pools between them.
 ##
 ## A recipe with caves is the inside of a mountain (Caves): rock everywhere, except where you can walk.
+##
+## A recipe with built is a village: houses and more in fixed places, and always the same world.
 
 const BLOCK := 16  # squares on each side
 const KEPT := 13  # blocks from the hero; further ones are forgotten
@@ -30,12 +32,19 @@ const FOREST_BUSHES := 0.6  # and how many of the low ones a bush; at its foot t
 const LOW_BEFORE := 3  # squares below open ground where no tree may hide it
 const BUSH := "u"
 const MOST_KEPT := 4000  # squares
+const ROAD_HALF := 1.0  # metres
 const POOL_EDGE := 0.1  # how fast pools end near a crossing
 const CAMP_DRY := 9.5  # squares round the start without water, in a marsh
 const FREE_START := 4.0  # squares round the start without trees
 const FREE_CAMP := Rect2i(-5, -3, 11, 7)  # nor here, from the start: they would hide the plant or the notice board
 const FREE_ROAD := Rect2i(-5, -52, 13, 36)  # nor here: the camera flies this way to the gate of the mine
 const FREE_BOOK := Rect2i(-4, 4, 5, 3)  # nor here: they would hide the recipe book
+
+## Something that always stands in the same place.
+class Built:
+	var picture: StringName  ## in assets/art/village
+	var foot: Vector2
+	var area: Rect2i  ## the squares where you can't walk
 
 var indoors: DungeonRoom  ## while the hero is in there, nothing else exists; null outside
 
@@ -56,6 +65,8 @@ var _crossings: Dictionary[Vector2i, Vector2i] = {}
 var _is_wet_there: Dictionary[Vector2i, bool] = {}  # where the paths of the last block go
 var _shallow: float = 0.0  # metres round every pond where you can wade; 0: not a marsh
 var _forest: Dictionary = {}  # the trees of the recipe, without bushes
+var built: Array[Built] = []  ## what always stands here
+
 var _building := Rect2i()
 var _yard := Rect2i()  # round the building; nothing grows there
 var _last_block := Vector2i(1 << 30, 0)  # asking about the same block again is the usual case
@@ -73,6 +84,7 @@ func travel(path: String) -> void:
 
 ## Another world from the same recipe.
 func begin(new_seed: int) -> void:
+	new_seed = int(_recipe.get("seed", new_seed))
 	_seed = new_seed
 	edge = Edge.new(float(_recipe.size), Vector2(start) + Vector2(0.5, 0.5), new_seed,
 			float(_recipe.get("round", Edge.ROUND)), float(_recipe.get("wavy", Edge.WAVY)))
@@ -84,6 +96,7 @@ func begin(new_seed: int) -> void:
 	_grounds.clear()
 	_covers.clear()
 	_ponds.clear()
+	_put_ponds()
 	_objects.clear()
 	_crossings.clear()
 	_is_wet_there.clear()
@@ -180,14 +193,14 @@ func has_shallows() -> bool:
 
 
 func has_lamps() -> bool:
-	return is_underground() or _shallow > 0.0
+	return is_underground() or _shallow > 0.0 or not built.is_empty()
 
 
 func is_blocked(column: int, row: int) -> bool:
 	if indoors != null:
 		return not indoors.is_floor(Vector2i(column, row))
 	var code := _ground_code(column, row)
-	return code == WATER_CODE or code == ROCK_CODE or code == FOREST_CODE or _building.has_point(Vector2i(column, row))
+	return code == WATER_CODE or code == ROCK_CODE or code == FOREST_CODE or _building.has_point(Vector2i(column, row)) or _is_built(column, row, 0)
 
 
 func is_forest(column: int, row: int) -> bool:
@@ -329,6 +342,7 @@ func _read(data: Dictionary) -> void:
 	if not errors.is_empty():
 		return
 	_recipe = data
+	_read_built(data)
 	_forest = _recipe.get("trees", {}).duplicate()
 	_forest.erase(BUSH)
 	for part: String in ["trees", "small", "in_shallows", "on_deep"]:
@@ -376,10 +390,74 @@ func _make_ground(block: Vector2i) -> PackedByteArray:
 				_lay_path(ground, area, _crossing(cell), _crossing(cell + Vector2i.DOWN), true)
 	if _is_wet_there.size() > MOST_KEPT:
 		_is_wet_there.clear()
+	_lay_square(ground, area)
 	if _recipe.has("trampled_from"):
 		_trample(ground, area, float(_recipe.trampled_from))
 	_end_world(ground, area)
 	return ground
+
+
+## The bare earth of a village: round places and straight roads.
+func _lay_square(ground: PackedByteArray, area: Rect2i) -> void:
+	if built.is_empty():
+		return
+	for number: int in ground.size():
+		var spot := Vector2(area.position) + Vector2(number % BLOCK + 0.5, number / BLOCK + 0.5)
+		if ground[number] == GRASS_CODE and _is_trodden(spot):
+			ground[number] = DIRT_CODE
+
+
+func _is_trodden(spot: Vector2) -> bool:
+	for circle: Array in _recipe.squares:
+		if spot.distance_to(Vector2(circle[0], circle[1])) < float(circle[2]):
+			return true
+	for road: Array in _recipe.roads:
+		var on_it := Geometry2D.get_closest_point_to_segment(spot, Vector2(road[0], road[1]), Vector2(road[2], road[3]))
+		if on_it.distance_to(spot) < ROAD_HALF:
+			return true
+	return false
+
+
+## Whether a house or something else stands here, or at most so many squares away.
+func _is_built(column: int, row: int, near: int) -> bool:
+	for one: Built in built:
+		if one.area.grow(near).has_point(Vector2i(column, row)):
+			return true
+	return false
+
+
+## Whether a tree here would stand in front of somebody.
+func _hides_stop(column: int, row: int) -> bool:
+	return stops().any(func(stop: Vector3) -> bool: return Rect2(stop.x - 2.5, stop.y - 1.0, 5.0, 6.0).has_point(Vector2(column + 0.5, row + 0.5)))
+
+
+## Where people like to stand in a village: x, y, and which way they look, -1 or 1.
+func stops() -> Array[Vector3]:
+	var found: Array[Vector3] = []
+	for stop: Array in _recipe.get("stops", []):
+		found.append(Vector3(stop[0], stop[1], stop[2]))
+	return found
+
+
+func _read_built(data: Dictionary) -> void:
+	built.clear()
+	for line: Array in data.get("built", []):
+		var one := Built.new()
+		one.picture = StringName(line[0])
+		one.foot = Vector2(line[1], line[2])
+		var takes: Array = data.takes.get(line[0], [1, 1])
+		var from := Vector2(one.foot.x - takes[0] / 2.0, one.foot.y - takes[1])
+		one.area = Rect2i(Vector2i(from.round()), Vector2i(takes[0], takes[1]))
+		built.append(one)
+
+
+## Those that the recipe puts somewhere itself. All of one pond lies in one cell.
+func _put_ponds() -> void:
+	for circle: Array in _recipe.get("ponds_at", []):
+		var cell := Vector2i((Vector2(circle[0], circle[1]) / float(_recipe.ponds.apart)).floor())
+		var circles: PackedVector3Array = _ponds.get(cell, PackedVector3Array())
+		circles.append(Vector3(circle[0], circle[1], circle[2]))
+		_ponds[cell] = circles
 
 
 ## Bare earth, from so many metres inside the border: an arena.
@@ -700,6 +778,8 @@ func _make_cover(block: Vector2i) -> PackedByteArray:
 			continue
 		var column := block.x * BLOCK + number % BLOCK
 		var row := block.y * BLOCK + number / BLOCK
+		if _is_built(column, row, 1 if ticket < most_trees else 0) or (ticket < most_trees and _hides_stop(column, row)):
+			continue
 		if ticket < most_trees:
 			if ((ticket < few_trees or _groves.get_noise_2d(column, row) > grove_from) and _has_room(column, row)
 					and not _has_tree_beside(cover, number)):

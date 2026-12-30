@@ -50,9 +50,7 @@ func test_to_the_mine_and_back() -> void:
 	var field := _open_game(true)
 	await field.get_tree().process_frame
 	check(Places.is_news(Places.MINE) and field._menu._arrows[1].has_news, "the mine is new")
-	check(field._menu._arrows[1].visible and not field._menu._arrows[-1].visible, "there is only something to the right")
-	field._fly(-1)
-	check(field._journey == null, "nothing to the left")
+	check(field._menu._arrows[1].visible and field._menu._arrows[-1].visible, "something on both sides")
 	field._fly(1)
 	check(field._journey != null and field._gate.visible, "to the gate in the mountain")
 	field._set_out()

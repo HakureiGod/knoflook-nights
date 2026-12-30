@@ -45,10 +45,15 @@ func _init() -> void:
 
 
 static func _make_sheet() -> SpriteSheet:
-	var pictures: Dictionary = {}
+	return SpriteSheet.new(pictures())
+
+
+## Of everybody, in what they wear.
+static func pictures() -> Dictionary:
+	var found: Dictionary = {}
 	for one: Characters.Character in Characters.all:
-		pictures.merge(Hero.pictures_of(one))
-	return SpriteSheet.new(pictures)
+		found.merge(Hero.pictures_of(one))
+	return found
 
 
 static func _wear() -> String:
@@ -80,10 +85,10 @@ func show_crowd(delta: float) -> void:
 
 func _look_who_is_there() -> void:
 	for number: int in range(strollers.size() - 1, -1, -1):
-		if not _is_there(strollers[number].who):
+		if not is_there(strollers[number].who):
 			strollers.remove_at(number)
 	for who: Characters.Character in Characters.all:
-		if not _is_there(who) or strollers.any(func(other: Stroller) -> bool: return other.who == who):
+		if not is_there(who) or strollers.any(func(other: Stroller) -> bool: return other.who == who):
 			continue
 		var one := Stroller.new()
 		one.who = who
@@ -99,7 +104,7 @@ func _look_who_is_there() -> void:
 		strollers.append(one)
 
 
-static func _is_there(who: Characters.Character) -> bool:
+static func is_there(who: Characters.Character) -> bool:
 	return who != Characters.current() and not who.is_coming and Characters.has_come(who)
 
 

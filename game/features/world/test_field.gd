@@ -26,6 +26,8 @@ const CROAK_AGAIN := 0.5  # seconds; many frogs are one sound
 const WADES := 0.65  # times the speed of the hero, in shallow water
 const CAMP_DARK := 85.0  # as dark as this many seconds into a night, so the fire glows
 const CAMERA_AT_CAMP := Vector3(0.85, 0.0, 0.3)  # from the hero: the fire is in the picture too
+const CAMERA_AT_BIG_FIRE := Vector3(1.6, 0.0, -0.6)
+const VISIT_PETALS := 1  # for the first visit of a day
 const SKY_CATCHES_UP := 1.6  # per second: how fast the light follows the hour
 const FAST := 2.0  # times as fast, with the button next to pause
 const FAST_ICON := preload("res://assets/art/ui/fast.png")
@@ -146,6 +148,10 @@ var _plant_view := PlantView.new()
 var _plant_screen := PlantScreen.new(_sounds)
 var _board_view := BoardView.new()
 var _crowd_view := CrowdView.new()
+var _village_view := VillageView.new()
+var _villagers := Villagers.new()
+var _visit_bar := VisitBar.new()
+var _is_visiting: bool = false  # walking through the village
 var _characters_screen := CharactersScreen.new(_sounds)
 var _goals_screen := GoalsScreen.new(_sounds)
 var _mail_screen := MailScreen.new(_sounds)
@@ -383,7 +389,7 @@ func _process(delta: float) -> void:
 		_hero.walk(_way_to_walk(delta), delta)
 		if _boss is GiantToad:
 			_hero.place = (_boss as GiantToad).pull(_hero.place, delta)
-	_camera_shift = _camera_shift.lerp(CAMERA_AT_CAMP if _is_in_camp else Vector3.ZERO, 1.0 - exp(-delta * 3.0))
+	_camera_shift = _camera_shift.lerp(_camera_at_camp() if _is_in_camp else Vector3.ZERO, 1.0 - exp(-delta * 3.0))
 	if _sky != null:
 		_camera.look_up(_sky.looks_up())
 	elif _journey != null:
@@ -420,7 +426,7 @@ func _wanted_light() -> Color:
 		return NightLight.sky(NightLight.RED_AT)
 	if _map.is_underground():
 		return NightLight.mine(_waves.seconds if _waves != null else 0.0)
-	var seconds := CAMP_DARK if _is_in_camp else _waves.seconds if _waves != null else NightLight.DARK_FROM
+	var seconds := CAMP_DARK if _is_in_camp or _is_visiting else _waves.seconds if _waves != null else NightLight.DARK_FROM
 	return NightLight.marsh(seconds) if _map.has_shallows() else NightLight.sky(seconds)
 
 
@@ -609,7 +615,7 @@ func _pause() -> void:
 
 
 func _may_pause() -> bool:
-	return not (_is_in_camp or get_tree().paused or _health.left <= 0 or _level_up.is_busy())
+	return not (_is_in_camp or _is_visiting or get_tree().paused or _health.left <= 0 or _level_up.is_busy())
 
 
 func _end_pause() -> void:
@@ -658,6 +664,8 @@ func _notification(what: int) -> void:
 				_test_screen.close()
 			elif _is_in_camp:
 				get_tree().quit()
+			elif _is_visiting:
+				_end_visit()
 			elif _pause_screen.is_counting():
 				_pause_screen.open_again()
 			elif _pause_screen.visible:
@@ -674,6 +682,8 @@ func _leave() -> void:
 
 func _set_up_menu() -> void:
 	_menu.bar = _bar
+	add_child(_visit_bar)
+	_visit_bar.left.connect(_end_visit)
 	add_child(_bar)  # over the screens it opens
 	move_child(_settings_screen, -1)
 	move_child(_friends_screen, -1)
@@ -891,16 +901,19 @@ func _fly(step: int) -> void:
 		_travel(to.id)
 		_sit_down(true)
 		_is_making_place = true)
-	_journey.landed.connect(func() -> void:
-		_menu.show_gold()
-		_menu.show_goal()
-		_menu.show_mail()
-		_menu.show_hard()
-		_menu.show_place(_place)
-		_menu.come_in())
+	_journey.landed.connect(_bring_menu)
 	_journey.arrived.connect(func() -> void:
 		_journey = null
 		_land.extra_above = CAMP_FURTHER)
+
+
+func _bring_menu() -> void:
+	_menu.show_gold()
+	_menu.show_goal()
+	_menu.show_mail()
+	_menu.show_hard()
+	_menu.show_place(_place)
+	_menu.come_in()
 
 
 func _may_fly() -> bool:
@@ -933,7 +946,7 @@ func _sit_down(in_parts: bool = false) -> void:
 		$Margin.hide()
 	_camp.friends = Memory.met
 	_breakables.tick(_horde, _hero.place)  # they stand there before the night begins
-	_camera_shift = CAMERA_AT_CAMP
+	_camera_shift = _camera_at_camp()
 	_light = _wanted_light()
 	_hero.look(1.0)
 	_hop_left = 0.0
@@ -981,6 +994,9 @@ func _sit(delta: float) -> void:
 	_sounds.play(&"land")
 	_is_in_camp = false
 	_set_out_left = SET_OUT_SECONDS
+	if _place == Places.VILLAGE:
+		_begin_visit()
+		return
 	_arsenal.show()
 	_pointers.show()
 	_send_waves()
@@ -989,8 +1005,48 @@ func _sit(delta: float) -> void:
 	create_tween().tween_property($Margin, "modulate:a", 1.0, 0.5)
 
 
+func _camera_at_camp() -> Vector3:
+	return CAMERA_AT_BIG_FIRE if _place == Places.VILLAGE else CAMERA_AT_CAMP
+
+
+## A walk through the village: nobody to fight, and nothing counts.
+func _begin_visit() -> void:
+	_is_visiting = true
+	_visit_bar.begin()
+	if not Memory.visit(Daily.date(), VISIT_PETALS):
+		return
+	var news := Goals.Goal.new()
+	news.heading = "Welcome!"
+	news.text = "A petal for your first visit today"
+	news.icon = "goals/petal"
+	news.petals = VISIT_PETALS
+	_goal_banner.tell([news] as Array[Goals.Goal])
+
+
+## Back to the stump by the big fire. The camera glides there: the village stays as it is.
+func _end_visit() -> void:
+	if not _is_visiting:
+		return
+	_is_visiting = false
+	_visit_bar.hide()
+	_goal_banner.stop()
+	_steering.release()
+	_sounds.play(&"poof")
+	_visitor_view.puff(_hero.place)
+	var from := _hero.foot() + _camera_shift
+	_hero.start_over()
+	_camera_shift = from - _hero.foot()
+	_set_out_left = 0.0
+	_is_in_camp = true
+	_hero.look(1.0)
+	_menu.show()
+	_bring_menu()
+
+
 func _show_plant(delta: float) -> void:
-	_camp.is_lit = Places.is_open(_place) and BossRush.now == null
+	_camp.is_lit = Places.is_open(_place) and BossRush.now == null and _place != Places.VILLAGE
+	_village_view.show_village(delta)
+	_villagers.show_villagers(_hero.place, _is_visiting, delta)
 	if not _camp.is_lit:  # nobody has made a fire here yet
 		for view: Node3D in [_plant_view, _board_view, _book_view, _crowd_view]:
 			view.hide()
@@ -1060,6 +1116,8 @@ func _build_world() -> void:
 	world.add_child(_board_view)
 	world.add_child(_book_view)
 	world.add_child(_crowd_view)
+	world.add_child(_village_view)
+	world.add_child(_villagers)
 	world.add_child(_dungeon_view)
 	world.add_child(_room_view)
 	world.add_child(_eat_show)
@@ -1167,7 +1225,7 @@ func _move_horde(delta: float) -> void:
 					_cart_damage = _carts.tick(_horde, _hero.place)
 		_horde.tick(_hero.place, _hero.heading)
 		_hero.slowed = _horde.webs.hero_part() * (WADES if _map.is_shallow(floori(_hero.place.x), floori(_hero.place.y)) else 1.0)
-		if _health.left > 0:
+		if _health.left > 0 and not _is_visiting:
 			_charm_work.tick(_level_up.build, _horde, _hero.place, _health.part())
 			_arsenal.tick(_horde, _hero.place)
 			if _hunt.tick(_horde, _hero.place) > 0:
@@ -1652,7 +1710,7 @@ func _forget_boss() -> void:
 
 ## Arrows to what is out of sight.
 func _point() -> void:
-	if _is_in_camp:
+	if _is_in_camp or _is_visiting:
 		_pointers.hide()
 		return
 	if _boss is Gravekeeper:
@@ -1902,7 +1960,7 @@ func _lay_out() -> void:
 	_layout = Layout.new(_map, randi(), left_out)
 	_layout.dungeon = _dungeon
 	_layout.settled.connect(_put)
-	if BossRush.now != null:
+	if BossRush.now != null or _place == Places.VILLAGE:
 		_layout.leave_empty()
 
 
@@ -2040,6 +2098,8 @@ func _shine_fire() -> void:
 	var guest := _visitors.guest
 	if guest != null and guest.goal.distance_to(_hero.place) < nearest:
 		light = Vector4(guest.goal.x, guest.goal.y, FIRE_REACH, _spot_view.fire_strength(Spots.BURNS))
+	if _village_view.visible:
+		light = _village_view.light()
 	RenderingServer.global_shader_parameter_set("fire_light", light)
 
 
@@ -2518,6 +2578,10 @@ func _start_over(in_parts: bool = false) -> void:
 	_board_view.start = _hero.place
 	_book_view.start = _hero.place
 	_crowd_view.start = _hero.place
+	_village_view.use(_map)
+	_villagers.use(_map)
+	_is_visiting = false
+	_visit_bar.hide()
 	_by_fire = 0.0
 	_goal_banner.stop()
 	Goals.begin_night()
@@ -2577,6 +2641,9 @@ func _change_clothes() -> void:
 	_hero.become(one.id)
 	_bursts.change_look(_hero_looks[one.id], Dress.picture(one))
 	_crowd_view.change_clothes()
+	_villagers.change_clothes()
+	if _villagers.visible:
+		_villagers.look_who_is_there()
 
 
 ## Some weapons only come as a card once you have found them, or after a goal.

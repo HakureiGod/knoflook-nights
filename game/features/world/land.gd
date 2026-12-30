@@ -79,7 +79,7 @@ func follow(hero: Vector2) -> bool:
 
 
 func _light_up(hero: Vector2) -> void:
-	var lights: Array[Dictionary] = []
+	var lights := VillageView.lights_of(_map)
 	for block: GroundBlock in _blocks.values():
 		lights.append_array(block.lights)
 	_glow.draw(lights, hero)

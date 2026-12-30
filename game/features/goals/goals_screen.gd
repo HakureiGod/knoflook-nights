@@ -106,6 +106,7 @@ static func make_reward(goal: Goals.Goal, is_known: bool) -> Control:
 	var purse := Purse.new(34)
 	purse.alignment = BoxContainer.ALIGNMENT_END
 	purse.show_gold(goal.gold)
+	purse.visible = goal.gold > 0 or goal.petals == 0
 	purse.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	if goal.petals == 0:
 		return purse

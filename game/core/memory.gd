@@ -35,6 +35,7 @@ static var read_recipes: int = 0  # how many of those you have seen in the book
 static var daily: Dictionary = {}  # today's goals and how far you are: Daily knows what is in it
 static var run: Dictionary = {}  # the daily run of the last day you played or looked: DailyRun knows what is in it
 static var rush: Dictionary = {}  # your times in the boss rush: BossRush knows what is in it
+static var visited: int = 0  ## the last day that you were in the village
 static var looks: Dictionary = {}  # hats and colours: Wardrobe knows what is in it
 static var petals: int = 0  # golden ones, for looks
 static var mail: Array = []  # letters: Mail knows what is in them
@@ -65,6 +66,7 @@ static func load_all() -> void:
 	daily = {}
 	run = {}
 	rush = {}
+	visited = 0
 	looks = {}
 	mail = []
 	had_mail.clear()
@@ -87,6 +89,7 @@ static func load_all() -> void:
 	var today: Variant = saved.get_value("daily", "today", {})
 	if today is Dictionary:
 		daily = today
+	visited = int(saved.get_value("daily", "visited", 0))
 	var kept_run: Variant = saved.get_value("daily", "run", {})
 	if kept_run is Dictionary:
 		run = kept_run
@@ -222,6 +225,19 @@ static func keep_rush(times: Dictionary, extra_petals: int) -> void:
 	_write(saved)
 
 
+## The first visit to the village of a day gives something. Returns whether this was it.
+static func visit(day: int, extra_petals: int) -> bool:
+	if visited == day:
+		return false
+	visited = day
+	petals += extra_petals
+	var saved := _read()
+	saved.set_value("daily", "visited", visited)
+	saved.set_value("daily", "petals", petals)
+	_write(saved)
+	return true
+
+
 ## What everybody wears and what you have bought, and the petals that are left: always together.
 static func keep_looks(new_looks: Dictionary, petals_left: int) -> void:
 	looks = new_looks
@@ -289,7 +305,7 @@ static func play_as(id: StringName) -> void:
 
 
 static func go_to(id: StringName) -> void:
-	if place != id:
+	if place != id and id != Places.VILLAGE:  # the game opens where you play
 		place = id
 		_keep("places", "last", String(id))
 	if Places.is_open(id) and id not in been:

@@ -208,13 +208,16 @@ func go_away() -> void:
 func show_place(id: StringName) -> void:
 	var place := Places.find(id)
 	var is_open := Places.is_open(id)
+	var has_nights := id != Places.VILLAGE
 	_name.text = place.name
-	_trophy.visible = is_open and not Memory.is_new  # a new player has enough to look at
+	_trophy.visible = is_open and has_nights and not Memory.is_new  # a new player has enough to look at
 	_play.visible = is_open
+	_play.text = "Play" if has_nights else "Visit"
 	_lock.visible = not is_open
 	_lock_text.text = place.needs
-	_next_goal.modulate.a = 1.0 if is_open else 0.0
-	if not is_open:
+	_next_goal.modulate.a = 1.0 if is_open and has_nights else 0.0
+	_next_goal.disabled = not is_open or not has_nights
+	if not is_open or not has_nights:
 		_hard.hide()
 	for step: int in _arrows:
 		var other := Places.beside(id, step)
@@ -239,8 +242,9 @@ func _input(event: InputEvent) -> void:
 		return
 	_finger = -1
 	for button: Button in _all_buttons():
+		var was_disabled := button.disabled
 		button.disabled = true  # it forgets the finger
-		button.disabled = false
+		button.disabled = was_disabled
 	if bar != null:
 		bar.forget_finger()
 	wants_to_travel.emit(-1 if way.x > 0.0 else 1)

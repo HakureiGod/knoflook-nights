@@ -46,4 +46,18 @@ A recipe with `shallows` has water you can wade through, walkways over it, and f
 | `d` `q` | dead tree, log | `G` `V` | green and purple glowing mushroom |
 | `R` `l` | reeds, lily pad | `t` `n` | tuft, blades |
 
+## A village
+
+A recipe with `built` always gives the same world, and there are no nights in it: `village.json`. All places are
+metres from the stump where you sit: to the right, and down.
+
+| Part | What it does |
+| --- | --- |
+| `seed` | the luck for its trees and flowers |
+| `squares`, `roads` | bare earth: `[x, y, radius]` and `[from x, from y, to x, to y]` |
+| `ponds_at` | circles of water: `[x, y, radius]`. Together they are one pond, right of and below the stump |
+| `built` | `[picture in assets/art/village, x, y]`: where the middle of its foot is |
+| `takes` | how many squares each picture takes: wide, deep. You can't walk there |
+| `stops` | where the people stand still: `[x, y, 1 to look right or -1 for left]` |
+
 The waves of a place have the same name, in `data/waves`.

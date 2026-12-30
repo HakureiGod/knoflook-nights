@@ -6,6 +6,7 @@ extends RefCounted
 const FIRST := &"greenwood"
 const MINE := &"mine"
 const MARSH := &"marsh"
+const VILLAGE := &"village"  # no nights here
 
 class Place:
 	var id: StringName
@@ -20,10 +21,12 @@ static var all: Array[Place] = [
 	_make(MINE, "The Old Mine", "Locked\nFirst reach dawn\nin Greenwood", true, 1.25),
 	_make(MARSH, "Misty Marsh", "Locked\nFirst reach dawn\nin the Old Mine", false, 1.5),
 ]
+## Where nobody fights: before the first place when you travel, and not one of all.
+static var village := _make(VILLAGE, "The Village", "", false, 1.0)
 
 
 static func find(id: StringName) -> Place:
-	for one: Place in all:
+	for one: Place in _way():
 		if one.id == id:
 			return one
 	return all[0]
@@ -36,19 +39,28 @@ static func name_inside(id: StringName) -> String:
 
 ## The one before or after this one, or null at the end.
 static func beside(id: StringName, step: int) -> Place:
-	var number := all.find(find(id)) + step
-	return all[number] if number >= 0 and number < all.size() else null
+	var way := _way()
+	var number := way.find(find(id)) + step
+	return way[number] if number >= 0 and number < way.size() else null
+
+
+static func _way() -> Array[Place]:
+	var way: Array[Place] = [village]
+	way.append_array(all)
+	return way
 
 
 ## Whether you may play there. With the test buttons on, you may play everywhere.
 static func is_open(id: StringName) -> bool:
-	if id == FIRST or Settings.tests:
+	if id in [FIRST, VILLAGE] or Settings.tests:
 		return true
 	return Memory.counted.get(&"dawn_mine", 0) > 0 if id == MARSH else Memory.can_be_hard()
 
 
 ## Whether it's open and you have never looked.
 static func is_news(id: StringName) -> bool:
+	if id == VILLAGE and Memory.is_new:  # a new player has enough to look at
+		return false
 	return id != FIRST and is_open(id) and id not in Memory.been
 
 
