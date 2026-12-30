@@ -28,6 +28,11 @@ func show_weapon(_foot: Vector3, _between: float) -> void:
 	pass
 
 
+## A hit is about to land. Returns whether this weapon stops it.
+func block() -> bool:
+	return false
+
+
 ## The enemies nearest to the hero and in reach, nearest first. Things that break come after all of them.
 func nearest(horde: Horde, hero: Vector2, wanted: int) -> PackedInt32Array:
 	var found := PackedInt32Array()

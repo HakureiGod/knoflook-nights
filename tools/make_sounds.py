@@ -130,6 +130,21 @@ def main():
     tone(stab, 0.05, 0.09, note(17), 0.6, to_pitch=note(8), attack=0.001)
     save("stab", stab, 0.26)
 
+    smash = silence(0.3)
+    tone(smash, 0, 0.24, note(-12), 1.0, to_pitch=note(-26), attack=0.001)
+    hiss(smash, 0, 0.12, 0.8, 0.3, 0.05)
+    save("smash", smash, 0.4)
+
+    shield = silence(0.4)
+    tone(shield, 0, 0.36, note(26), 0.8, attack=0.001, shape="bell")
+    tone(shield, 0, 0.3, note(33), 0.4, attack=0.001, shape="bell")
+    hiss(shield, 0, 0.03, 0.8, 0.9, 0.6)
+    save("shield", shield, 0.4)
+
+    ready = silence(0.16)
+    tone(ready, 0, 0.14, note(38), 0.5, attack=0.004, shape="bell")
+    save("ready", ready, 0.1)
+
     whip = silence(0.14)
     hiss(whip, 0, 0.05, 1.0, 0.1, 0.5)
     tone(whip, 0, 0.1, note(26), 0.5, to_pitch=note(14), attack=0.001)

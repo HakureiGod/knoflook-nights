@@ -7,7 +7,7 @@ static var attacks: Dictionary = {
 	&"cloud": GarlicCloud, &"thrown": ThrownWeapon, &"swung": SwungWeapon, &"cast": CastWeapon,
 	&"circling": CirclingWeapon, &"burning": BurningWeapon, &"leaping": LeapingWeapon, &"sizzling": SizzlingCloud,
 	&"exploding": ExplodingWeapon, &"diving": DivingWeapon, &"light": LightWeapon, &"bottle": BottleWeapon,
-	&"cuts": CuttingWeapon, &"stab": StabbingWeapon}
+	&"cuts": CuttingWeapon, &"stab": StabbingWeapon, &"guard": GuardingWeapon, &"smash": SmashingWeapon}
 
 signal struck(sound: StringName)
 signal healed(health: int)
@@ -46,6 +46,11 @@ func tick(horde: Horde, hero: Vector2) -> void:
 		_poisoned.watch(horde)
 	for weapon: Weapon in _weapons.values():
 		weapon.tick(horde, hero)
+
+
+## A hit is about to land. Returns whether one of the weapons stops it.
+func block() -> bool:
+	return _weapons.values().any(func(weapon: Weapon) -> bool: return weapon.block())
 
 
 func show_weapons(foot: Vector3, between: float) -> void:

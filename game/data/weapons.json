@@ -136,6 +136,24 @@
         { "text": "A bigger explosion, and 7 more damage", "splash": 0.3, "damage": 7 }
       ]
     },
+    {"id": "shield", "found_in": "greenwood", "name": "Shield", "text": "Circles around you, and now and then stops a whole hit", "attack": "guard", "helped_by": ["damage", "reach", "pace"], "damage": 10, "damage_spread": 1, "seconds": 2.2, "reach": 1.6, "splash": 0.55, "count": 1, "knockback": 1.3, "block_seconds": 15, "levels": [
+      {"text": "One more shield", "count": 1},
+      {"text": "Stops a hit again sooner", "block_seconds": -3},
+      {"text": "6 more damage", "damage": 6},
+      {"text": "One more shield", "count": 1},
+      {"text": "Circles faster, and 6 more damage", "seconds": -0.4, "damage": 6},
+      {"text": "Stops a hit again sooner", "block_seconds": -2},
+      {"text": "One more shield, and 8 more damage", "count": 1, "damage": 8}
+    ]},
+    {"id": "club", "unlocked_by": "treant", "name": "Club", "text": "Smashes the ground and stuns everyone around you", "attack": "smash", "helped_by": ["damage", "reach", "pace"], "damage": 22, "damage_spread": 3, "seconds": 2.3, "reach": 2.0, "splash": 2.4, "count": 1, "knockback": 0.5, "stun_seconds": 0.8, "levels": [
+      {"text": "8 more damage", "damage": 8},
+      {"text": "A wider smash", "splash": 0.5},
+      {"text": "Stuns longer", "stun_seconds": 0.5},
+      {"text": "Smashes faster", "seconds": -0.4},
+      {"text": "Wider, and 14 more damage", "splash": 0.4, "damage": 14},
+      {"text": "14 more damage", "damage": 14},
+      {"text": "Faster, and 18 more damage", "seconds": -0.3, "damage": 18}
+    ]},
     {
       "id": "lantern",
       "found_in": "mine",

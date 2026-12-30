@@ -218,3 +218,51 @@ func test_only_what_can_evolve_says_so() -> void:
 		var build := Build.new(1, id, WeaponKind.EVOLVES_AT - 1)
 		for card: Build.Card in build.next_weapon_levels():
 			check_equal(card.can_evolve, build.evolution_of(id) != null, String(id))
+
+
+func test_shield_circles_and_stops_a_hit() -> void:
+	var horde := _horde([1.6, 5.0])
+	var weapon := GuardingWeapon.new()
+	weapon.use(_kind(&"shield"))
+	check(weapon.block(), "it stops one")
+	check(not weapon.block(), "not the next")
+	for tick: int in roundi(2.5 * Horde.TICKS_PER_SECOND):
+		weapon.tick(horde, HERO)
+	check(horde.health[0] < 1000 and horde.health[1] == 1000, "it hits who is close")
+	for tick: int in roundi(13.0 * Horde.TICKS_PER_SECOND):
+		weapon.tick(horde, HERO)
+	check(weapon.block(), "and later it can again")
+	weapon.free()
+	var arsenal := Arsenal.new()
+	arsenal.use([_kind(&"pickaxe")] as Array[WeaponKind])
+	check(not arsenal.block(), "nothing else does")
+	arsenal.free()
+
+
+func test_club_stuns_all_round() -> void:
+	var horde := _horde([1.5, -1.5, 6.0])
+	var weapon := SmashingWeapon.new()
+	weapon.use(_kind(&"club"))
+	weapon.tick(horde, HERO)
+	check_equal(horde.health[0], 1000, "first it goes up")
+	for tick: int in 12:
+		weapon.tick(horde, HERO)
+	check(horde.health[0] < 1000 and horde.health[1] < 1000 and horde.health[2] == 1000, "then it hits both sides")
+	check(horde.is_dazed(0) and horde.is_dazed(1) and not horde.is_dazed(2), "and they are dazed")
+	horde.x[0] = HERO.x + 0.6
+	horde.x[1] = HERO.x - 9.0
+	check_equal(horde.touch_damage(HERO), 0, "who is dazed hurts nobody")
+	for tick: int in 30:
+		horde.tick(HERO, Vector2.ZERO)
+	check(not horde.is_dazed(0) and horde.touch_damage(HERO) > 0, "until it's over")
+	weapon.free()
+
+
+func test_who_beat_the_treant_has_the_club() -> void:
+	Goals.begin_night()
+	var had := Goals._reached.duplicate()
+	Goals._reached.erase(&"treant")
+	check(not _kind(&"club").is_unlocked(), "not before")
+	Goals._reached.append(&"treant")
+	check(_kind(&"club").is_unlocked(), "after it")
+	Goals._reached.assign(had)

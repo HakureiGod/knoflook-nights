@@ -1268,6 +1268,13 @@ func _touch_hero() -> void:
 		return
 	var before := _health.left
 	var damage := maxi(roots, _horde.touch_damage(_hero.place)) * _level_up.build.boost(&"harm") * _waves.damage_part()
+	if roundi(damage) > 0 and _arsenal.block():
+		_health.keep_safe(Health.SAFE_SECONDS)
+		_horde.push_back(_hero.place, HIT_PUSH_REACH, HIT_PUSH)
+		_hero.blink(Health.SAFE_SECONDS)
+		_sounds.play(&"shield")
+		_sounds.buzz(20)
+		return
 	if not _health.hurt(roundi(damage)):
 		return
 	_horde.push_back(_hero.place, HIT_PUSH_REACH, HIT_PUSH)

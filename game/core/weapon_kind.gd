@@ -41,6 +41,8 @@ var poison_to: int = 0  ## when somebody poisoned dies, it jumps to this many ot
 var poison_reach: float = 0.0  ## metres; so far
 var poison_jumps: int = 0  ## how many times it can go on like that
 var poison_burst: float = 0.0  ## whoever dies of it bursts: everyone within poison_reach gets it, and this times the damage
+var block_seconds: float = 0.0  ## for a shield: how long until it can stop a hit again; 0 is never
+var stun_seconds: float = 0.0  ## how long whoever it hits stands dazed
 var riddle: String = ""  ## for a recipe you haven't found: a hint about what is missing
 var unlocked_by: StringName = &""  ## the goal that lets it come as a card; &"" is from the start
 var found_in: StringName = &""  ## the place where it lies hidden until you find it
@@ -89,6 +91,8 @@ static func load_all() -> Array[WeaponKind]:
 		weapon.poison_reach = entry.get("poison_reach", 0.0)
 		weapon.poison_jumps = int(entry.get("poison_jumps", 0))
 		weapon.poison_burst = entry.get("poison_burst", 0.0)
+		weapon.block_seconds = entry.get("block_seconds", 0.0)
+		weapon.stun_seconds = entry.get("stun_seconds", 0.0)
 		weapon.riddle = entry.get("riddle", "")
 		weapon.levels = entry.get("levels", [])
 		weapons.append(weapon)
@@ -145,6 +149,8 @@ func at_level(level: int, damage_part: float = 1.0, reach_part: float = 1.0, pac
 	better.poison_reach = poison_reach
 	better.poison_jumps = poison_jumps
 	better.poison_burst = poison_burst
+	better.block_seconds = block_seconds
+	better.stun_seconds = stun_seconds
 	better.fuses = fuses
 	better.evolves_from = evolves_from
 	better.needs = needs
@@ -165,6 +171,8 @@ func at_level(level: int, damage_part: float = 1.0, reach_part: float = 1.0, pac
 		better.count += int(added.get("count", 0))
 		better.seconds += added.get("seconds", 0.0)
 		better.stay_seconds += added.get("stay_seconds", 0.0)
+		better.block_seconds += added.get("block_seconds", 0.0)
+		better.stun_seconds += added.get("stun_seconds", 0.0)
 		better.burst_part += added.get("burst_part", 0.0)
 		better.burn_seconds += added.get("burn_seconds", 0.0)
 		better.poison_seconds += added.get("poison_seconds", 0.0)

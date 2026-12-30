@@ -156,6 +156,9 @@ func _fill(page: Page) -> void:
 		row.add_child(text)
 		row.add_child(GoalsScreen.make_reward(goal, true))
 		_lines.add_child(row)
+		for weapon: WeaponKind in WeaponKind.load_all():
+			if weapon.unlocked_by == goal.id and weapon.id not in Memory.weapons:
+				_lines.add_child(_centred("New on your cards: %s" % weapon.name, 34, Color("9acd5a")))
 	if page.goals.size() > MOST_ROWS:
 		_lines.add_child(_centred("and %d more" % (page.goals.size() - MOST_ROWS), 32, Color("95a0bd")))
 
