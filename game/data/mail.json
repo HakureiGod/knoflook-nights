@@ -52,7 +52,15 @@
       ]
     }
   },
+  "prizes": [
+    {"up_to": 1, "title": "You won!", "text": "First place! Nobody did better than you in {list}, a whole week long.\n\nI brought your prize myself. I didn't trust anybody else with it.\n\nAll this week there is a gold medal beside your name."},
+    {"up_to": 2, "title": "Second place!", "text": "Out of everybody in {list}, only one player was better than you. One!\n\nHere is your prize. And there is a silver medal beside your name, all this week."},
+    {"up_to": 3, "title": "Third place!", "text": "You were one of the three best in {list}!\n\nHere is your prize. And there is a bronze medal beside your name, all this week."},
+    {"up_to": 10, "title": "In the top ten!", "text": "The week is over, and you came {place} in {list}.\n\nThat's a place to be proud of. So here is your prize."},
+    {"up_to": 0, "title": "A week of garlic", "text": "The week is over, and you came {place} in {list}.\n\nI have something for everybody who was there. A new week has begun, so go and climb!"}
+  ],
   "news": [
+    {"id": "prizes", "from": "merchant", "title": "Now there are prizes!", "text": "Every Monday I look at the lists of the week: the three places and the boss rush.\n\nThe best get golden petals, up to thirty, and there is something for everybody else too. Only your best place counts. The first three also get a medal beside their name.\n\nSign in with Google in the settings, or I don't know where to bring it."},
     {"id": "evolved", "from": "merchant", "title": "Four new secrets", "text": "The Sword, the Pike, the Shield and the Club can now become something bigger.\n\nThey each need one of the new charms. Which one? Your recipe book has four new pages with a riddle on each."},
     {"id": "charms", "from": "merchant", "title": "Ten new charms", "text": "Fresh in my bag, and on your cards from tonight:\n\nLucky Clover, Onion Skin, Heavy Boots, Walking Stick, Garlic Tea, Thorny Rose, Honey Jar, Magnifying Glass, Cracked Egg and Twin Clove.\n\nYou can still carry only four. Choose well!"},
     {"id": "banish", "from": "merchant", "title": "Don't like your cards?", "text": "Three new buttons for when you level up.\n\nNew: other cards. Skip: no card, thank you. Banish: tap a card, and you won't see it again all night.\n\nYou only have a few of each, but your garlic plant can give you more. It has a new stalk."},

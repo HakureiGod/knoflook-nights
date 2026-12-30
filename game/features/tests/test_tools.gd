@@ -12,6 +12,7 @@ const TABS: Array[StringName] = [WEAPONS, CHARMS, ENEMIES, WORLD, NIGHT]
 const LEVEL_WAYS: Array[String] = ["+1 level", "Highest", "Take away"]
 const CROWDS: Array[int] = [1, 5, 20]
 const GOLD := 500
+const PRIZES: Array[Array] = [[1, "greenwood.1", 30], [2, "rush.1", 20], [3, "mine.1", 15], [7, "marsh.1", 10], [42, "greenwood.1", 3]]
 const AWAY := Vector2(2.2, 3.4)  # metres from the hero, for what comes on the ground
 const ART := "res://assets/art/"
 const NAMES: Dictionary[StringName, String] = {&"slime_blue": "Blue Slime", &"slime_green": "Green Slime",
@@ -22,6 +23,7 @@ const NAMES: Dictionary[StringName, String] = {&"slime_blue": "Blue Slime", &"sl
 var never_hurt: bool = false  ## for this night
 
 var _field: TestField
+var _prizes_tried: int = 0
 var _ways: Dictionary[StringName, int] = {}
 var _luck := RandomNumberGenerator.new()
 
@@ -285,10 +287,19 @@ func _night() -> Array[TestItem]:
 		func() -> String: return "on" if not _field._sounds.is_on else ""))
 	found.append(_make("Numbers", "", func() -> void: _field._stats_label.visible = not _field._stats_label.visible).with_badge(
 		func() -> String: return "on" if _field._stats_label.visible else ""))
+	found.append(_make("Prize letter", "", _bring_prize))
 	found.append(_make("Measure speed", "", _field._measure.start).closing())
 	found.append(_make("New night", "", _field._begin_night).closing())
 	found.append(_make("To the campfire", "", _field._leave).closing())
 	return found
+
+
+## The next one, as if a week was over.
+func _bring_prize() -> String:
+	var prize: Array = PRIZES[_prizes_tried % PRIZES.size()]
+	_prizes_tried += 1
+	Mail.bring([{"week": -int(Time.get_unix_time_from_system() * 10.0) - _prizes_tried, "list": prize[1], "place": prize[0], "petals": prize[2]}])
+	return "%s place: look in your mail at the fire" % Ranks.ordinal(prize[0])
 
 
 ## Straight to the last fight, past everything before it.

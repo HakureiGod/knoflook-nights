@@ -706,11 +706,14 @@ func _set_up_menu() -> void:
 	_google_screen.wants_name.connect(func() -> void: _name_screen.begin(_is_first_sign_in))
 	_google_screen.closed.connect(func() -> void:
 		_online.sync()
-		if not _is_first_sign_in:
+		if _list_screen.visible:
+			_list_screen.refresh()
+		elif not _is_first_sign_in:
 			_settings_screen.begin()
 		elif Account.name == "":
 			_name_screen.begin(true))
 	_list_screen.wants_name.connect(_name_screen.begin.bind(false))
+	_list_screen.wants_google.connect(_sign_in.bind(false))
 	_menu.wants_list.connect(func() -> void:
 		var has_room := _menu.size.y >= CampBar.ROOM
 		_sounds.play(&"choose")
@@ -726,6 +729,7 @@ func _set_up_menu() -> void:
 		_list_screen.begin(Ranks.RUSH if is_rush else Ranks.DAILY))
 	_daily_screen.closed.connect(_list_screen.hide)
 	_online.settled.connect(func(_result: Online.Result) -> void: _ask_name())
+	_online.won.connect(_menu.show_mail)
 	_online.settled.connect(func(result: Online.Result) -> void:
 		if _place_path != "" and _night_end.is_on() and result == Online.Result.DONE:
 			_online.look_at(_place_path))

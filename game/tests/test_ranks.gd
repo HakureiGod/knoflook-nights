@@ -97,6 +97,51 @@ func test_nights() -> void:
 	_end()
 
 
+func test_the_week() -> void:
+	var monday := Time.get_unix_time_from_datetime_string("2026-12-28T00:00:00")
+	var before := Ranks.closed_week(monday)
+	check_equal(Ranks.closed_week(monday + 12 * 3600 - 1), before, "not before noon")
+	check_equal(Ranks.closed_week(monday + 12 * 3600), before + 1, "a week is over")
+	check_equal(Ranks.closed_week(monday + 6 * 86400), before + 1, "the whole week long")
+	check_equal(before + 1, 2973, "the same number as on the server")
+	check_equal([Ranks.week_left(monday), Ranks.week_left(monday + 5.5 * 86400), Ranks.week_left(monday + 7 * 86400 - 60)],
+		["7 days", "2 days", "1 hour"], "how long it lasts")
+	check_equal([Ranks.name_of("mine.1"), Ranks.name_of("rush.3"), Ranks.name_of("new.1")], ["The Old Mine", "the boss rush", "the best players"], "names")
+
+
+func test_asking_for_prizes() -> void:
+	_begin()
+	var online := Online.new()
+	online.server = "http://127.0.0.1:9"
+	(Engine.get_main_loop() as SceneTree).root.add_child(online)
+	online._has_looked = true
+	Account.has_old = false
+	Account.has_old_nights = false
+	Account.choose("Clove")
+	Account.confirm("Clove")
+	online.sync()
+	check(not online._is_busy, "not without Google")
+	Account.has_google = true
+	online.sync()
+	check(online._is_busy and online._about.what == Online.PRIZES, "it asks")
+	online._request.cancel_request()
+	online._hear(HTTPRequest.RESULT_CANT_CONNECT, 0, [], [])
+	check_equal(online._prizes_week, 0, "no internet: later again")
+	online._hear(HTTPRequest.RESULT_SUCCESS, 404, [], "{}".to_utf8_buffer())
+	check(Account.name == "Clove" and Account.has_google, "an older server doesn't send you away")
+	online._prizes_week = 0
+	var letters := [0]
+	online.won.connect(func() -> void: letters[0] += 1)
+	var body := JSON.stringify({"prizes": [{"week": 2970, "list": "mine.1", "place": 2, "petals": 20}]}).to_utf8_buffer()
+	online._hear(HTTPRequest.RESULT_SUCCESS, 200, [], body)
+	online._hear(HTTPRequest.RESULT_SUCCESS, 200, [], body)
+	check(letters[0] == 1 and Mail.letters()[0].petals == 20, "one letter")
+	online.sync()
+	check(not online._is_busy, "and not again this week")
+	online.free()
+	_end()
+
+
 func test_the_screen() -> void:
 	_begin()
 	var tree := Engine.get_main_loop() as SceneTree
@@ -133,8 +178,11 @@ func test_the_screen() -> void:
 	await tree.process_frame
 	await tree.process_frame
 	check_equal([screen._title.text, screen._path], ["The Old Mine", "mine.1/week"], "a place")
-	screen._show_list("mine.1/week", {"best": [{"place": 1, "id": "x", "name": "Extra", "points": 72500300, "look": "nora///hard"}], "you": null})
-	check_equal(screen._list.get_child_count(), 1, "one night")
+	screen._show_list("mine.1/week", {"best": [{"place": 1, "id": "x", "name": "Extra", "points": 72500300, "look": "nora///hard", "medal": 2}], "you": null})
+	check_equal([screen._list.get_child_count(), screen._foot.get_child_count()], [2, 2], "the prizes, one night, and signing in for them")
+	Account.has_google = true
+	screen._show_list("mine.1/week", {"best": [], "you": null})
+	check_equal(screen._foot.get_child_count(), 1, "you're signed in")
 	screen._path = "rush.1/all"
 	online._wanted = "rush.1/all"
 	online._tell_list("rush.1/all", {"best": [], "you": null, "needs_name": true})

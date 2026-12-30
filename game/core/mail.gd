@@ -1,19 +1,22 @@
 class_name Mail
 extends RefCounted
 ## Letters: a hello from everybody who comes to the fire, a gift when all three goals of a day are done, and news about
-## the game. The texts are in data/mail.json, and Memory keeps which ones you got. The newest is first.
+## the game. The server sends the prizes of a week, see Ranks. The texts are in data/mail.json, and Memory keeps which ones you got. The newest is first.
 
 const FILE := "res://data/mail.json"
 const MOST := 20  # letters that are kept; one with a gift in it never goes away
 const HELLO := "hello_"
 const DAY := "day_"
 const NEWS := "news_"
+const PRIZE := "prize_"  # and the week
+const MOST_PETALS := 100
 const FIRST_WRITER := "merchant"  # when you don't know anybody yet
 
 class Letter:
 	var id: String  ## what it is about, once ever
 	var from: String  ## in the list of people
-	var number: int = 0  ## which text, of those for a day
+	var number: int = 0  ## which text, of those for a day; for a prize the place
+	var about: String = ""  ## the list of a prize
 	var gold: int = 0  ## the gift
 	var petals: int = 0
 	var is_read: bool = false
@@ -25,7 +28,7 @@ class Letter:
 
 
 	func to_dictionary() -> Dictionary:
-		return {"id": id, "from": from, "number": number, "gold": gold, "petals": petals, "read": is_read, "taken": is_taken}
+		return {"id": id, "from": from, "number": number, "about": about, "gold": gold, "petals": petals, "read": is_read, "taken": is_taken}
 
 static var _data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(FILE))
 
@@ -39,6 +42,7 @@ static func letters() -> Array[Letter]:
 		letter.id = str(saved.get("id", ""))
 		letter.from = str(saved.get("from", FIRST_WRITER))
 		letter.number = int(saved.get("number", 0))
+		letter.about = str(saved.get("about", ""))
 		letter.gold = maxi(0, int(saved.get("gold", 0)))
 		letter.petals = maxi(0, int(saved.get("petals", 0)))
 		letter.is_read = bool(saved.get("read", false))
@@ -95,6 +99,28 @@ static func _thank(id: String, day: int) -> Letter:
 	return letter
 
 
+## Prizes from the server: {week, list, place, petals}, the oldest first. It may tell them more than once. Returns
+## whether a letter came.
+static func bring(prizes: Array) -> bool:
+	var new: Array[Letter] = []
+	var had := Memory.had_mail.duplicate()
+	for prize: Variant in prizes:
+		if not prize is Dictionary or not prize.has_all(["week", "list", "place", "petals"]):
+			continue
+		var id := PRIZE + str(int(prize.week))
+		if StringName(id) in had:
+			continue
+		had.append(StringName(id))
+		var letter := _write(id, FIRST_WRITER)
+		letter.number = maxi(1, int(prize.place))
+		letter.about = str(prize.list)
+		letter.petals = clampi(int(prize.petals), 0, MOST_PETALS)
+		new.push_front(letter)
+	if not new.is_empty():
+		_keep(new + letters(), had)
+	return not new.is_empty()
+
+
 static func read(id: String) -> void:
 	var all := letters()
 	for letter: Letter in all:
@@ -139,6 +165,11 @@ static func _words(letter: Letter) -> Dictionary:
 		return person.hello
 	if letter.id.begins_with(DAY) and person.has("daily"):
 		return person.daily[posmod(letter.number, person.daily.size())]
+	if letter.id.begins_with(PRIZE):
+		for words: Dictionary in _data.prizes:
+			if letter.number <= int(words.up_to) or words == _data.prizes[-1]:
+				var filled := {"place": Ranks.ordinal(letter.number), "list": Ranks.name_of(letter.about)}
+				return {"title": words.title.format(filled), "text": words.text.format(filled)}
 	for news: Dictionary in _data.news:
 		if letter.id == NEWS + news.id:
 			return news

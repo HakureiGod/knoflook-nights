@@ -53,7 +53,7 @@ function kindOf(list) {
 	return typeof list === "string" && /^[a-z]{1,10}\.[1-9][0-9]{0,3}$/.test(list) ? KINDS[list.split(".")[0]] : undefined;
 }
 
-/** What came from a phone as {list, periods, points, look}, or null when it can't be true. */
+/** What came from a phone as {list, periods, isOfWeek, points, look}, or null when it can't be true. */
 export function readScore(sent) {
 	const kind = kindOf(sent?.list);
 	if (!kind) return null;
@@ -63,7 +63,7 @@ export function readScore(sent) {
 	// It can be tomorrow already where they live.
 	if (!isOld && (!Number.isInteger(day) || day < today() - DAYS_LATE || day > today() + 1)) return null;
 	if (typeof look !== "string" || !/^[a-z0-9_\/]{1,80}$/.test(look)) return null;
-	return {list, periods: kind.periods(day), points, look};
+	return {list, periods: kind.periods(day), isOfWeek: (period) => kind !== KINDS.daily && period !== 0, points, look};
 }
 
 /** "/lists/rush.1/week" and "/lists/daily.1/20800" as {list, period}, or null. */

@@ -1,9 +1,10 @@
 class_name ListScreen
 extends ColorRect
 ## The best players of a place, the daily run or the boss rush: the first fifty, and your own place. Tap somebody to report a
-## rude name.
+## rude name. A list of this week tells about its prizes.
 
 signal wants_name
+signal wants_google
 signal closed
 
 const GUARD_SECONDS := 0.3
@@ -14,7 +15,7 @@ const TAB_HEIGHT := 92.0
 const ROW_HEIGHT := 104.0
 const DONE_HEIGHT := 96.0
 const FACE := 72.0
-const HARD_MARK := 44.0  # the red face beside a hard night
+const MARK := 40.0  # under a name: the medal of last week, and the red face of a hard night
 const IN_SIGHT := 6  # places you see without scrolling
 const SCROLLS := 12.0  # a finger that moved the list further than this didn't tap
 const DARK := Color("1b1624")
@@ -167,13 +168,35 @@ func _show_list(path: String, list: Dictionary) -> void:
 		return
 	var you := Ranks.read_line(list.you) if list.get("you") is Dictionary else null
 	_clear(_list)
+	if _has_prizes():
+		_list.add_child(_make_prizes())
 	for sent: Variant in list.best:
 		if sent is Dictionary:
 			var line := Ranks.read_line(sent)
 			_list.add_child(_make_row(line, you != null and line.id == you.id))
-	if _list.get_child_count() == 0:
+	if list.best.is_empty():
 		_say("Nobody was here yesterday." if _which == Ranks.DAILY and _tab == 1 else "Nobody yet.\nYou could be the first!")
 	_fill_foot(you if you != null and you.place > IN_SIGHT else null)
+
+
+func _has_prizes() -> bool:
+	return _tab == 0 and _which != Ranks.DAILY
+
+
+## What there is to win, and until when.
+func _make_prizes() -> VBoxContainer:
+	var lines := VBoxContainer.new()
+	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lines.add_theme_constant_override("separation", 4)
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 12)
+	row.add_child(ShopScreen.make_picture(Purse.PETAL, Vector2.ONE * 40.0))
+	row.add_child(_make_word("Prizes in %s" % Ranks.week_left(), 32, GoalsScreen.PINK))
+	lines.add_child(row)
+	lines.add_child(_centred(Ranks.PRIZES, 22, GREY))
+	return lines
 
 
 ## you: your own place, when you would have to look for it.
@@ -184,6 +207,8 @@ func _fill_foot(you: Ranks.Line) -> void:
 	elif Account.name == "":
 		var join := _make_button("Choose a name to join", 36, true, func() -> void: wants_name.emit())
 		_foot.add_child(join)
+	if _has_prizes() and Account.name != "" and not Account.has_google:
+		_foot.add_child(_make_button("Sign in to win prizes", 36, true, func() -> void: wants_google.emit()))
 	_foot.add_child(_make_button("Back", 44, false, close))
 
 
@@ -206,10 +231,25 @@ func _make_row(line: Ranks.Line, is_you: bool) -> Button:
 	place.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	row.add_child(place)
 	row.add_child(_make_face(line.look))
-	var called := _make_word(line.name, 34 if line.name.length() <= 9 else 26, Color.WHITE)
-	called.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var called := _make_word(line.name, 34 if line.name.length() <= 9 else 26 if line.name.length() <= 12 else 22, Color.WHITE)
 	called.clip_text = true
-	row.add_child(called)
+	var middle := VBoxContainer.new()
+	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	middle.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	middle.add_theme_constant_override("separation", 0)
+	middle.add_child(called)
+	row.add_child(middle)
+	var marks := HBoxContainer.new()
+	marks.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if line.medal > 0:
+		marks.add_child(ShopScreen.make_picture("medals/medal_%d" % line.medal, Vector2.ONE * MARK))
+	if line.is_hard:
+		marks.add_child(ShopScreen.make_picture("enemies/nightmare", Vector2.ONE * MARK))
+	if marks.get_child_count() > 0:
+		middle.add_child(marks)
+	else:
+		marks.free()
 	var numbers := VBoxContainer.new()
 	numbers.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	numbers.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -230,8 +270,6 @@ func _make_row(line: Ranks.Line, is_you: bool) -> Button:
 		var count := _make_word(small, 24, GREY)
 		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		numbers.add_child(count)
-	if line.is_hard:
-		row.add_child(ShopScreen.make_picture("enemies/nightmare", Vector2.ONE * HARD_MARK))
 	row.add_child(numbers)
 	button.button_down.connect(func() -> void: _pressed_at = _scroll.scroll_vertical)
 	button.pressed.connect(func() -> void:

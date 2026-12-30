@@ -90,9 +90,10 @@ const player = await came.json();
 const day = Math.floor(Date.now() / 86_400_000);
 await fetch(`${home}/me/scores`, {method: "PUT", headers, body: JSON.stringify({list: "daily.9999", day, points: 7, look: "nora//"})});
 const list = await (await fetch(`${home}/lists/daily.9999/${day}`, {headers})).json();
+const prizes = await (await fetch(`${home}/me/prizes`, {method: "POST", headers})).json();
 const left = await fetch(`${home}/me`, {method: "DELETE", headers});
 const after = await fetch(`${home}/me`, {headers});
-if (player.name !== "Test Clove" || list.you?.points !== 7 || !left.ok || after.status !== 404) {
+if (player.name !== "Test Clove" || list.you?.points !== 7 || prizes.prizes?.length !== 0 || !left.ok || after.status !== 404) {
 	stop(`A test player didn't work (${came.status}, ${left.status}, ${after.status}).`);
 }
 console.log(`The server is online: ${home}`);

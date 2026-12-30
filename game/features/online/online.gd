@@ -5,11 +5,13 @@ extends Node
 signal settled(result: Result)  ## there is nothing left to tell, or no way to tell it now
 signal invited(url: String, word: String)  ## where to sign in with Google, and the words that page shows too; "" when it can't
 signal signed_in(how: StringName)  ## see SIGN_INS
+signal won  ## there is a letter with a prize
 signal listed(path: String, list: Dictionary)  ## of all players; {} when it couldn't come
 
 const LEAVE := &"leave"
 const NAME := &"name"
 const SCORE := &"score"
+const PRIZES := &"prizes"  # of the weeks that are over
 const WHO := &"who"  # another phone may have changed the name
 
 ## How a visit to Google went. new: this account has no player yet, so choose a name. other: the player on this phone
@@ -31,6 +33,7 @@ var _wanted: String = ""  # the list that is on its way
 var _reports := HTTPRequest.new()
 var _google := HTTPRequest.new()
 var _google_key: String = ""  # whose visit it is about
+var _prizes_week: int = 0  # until when it has asked for them
 var _has_looked: bool = false  # who you are, once each time the game starts
 
 
@@ -57,7 +60,8 @@ func sync() -> void:
 		_has_looked = true
 		ask_google()
 	var wants_to_know := Account.has_google and not _has_looked
-	if not Account.has_news() and not wants_to_know:
+	var has_prizes := Account.has_google and Account.sent != "" and _prizes_week < Ranks.closed_week()
+	if not Account.has_news() and not wants_to_know and not has_prizes:
 		_settle(Result.DONE)
 	elif server == "":
 		_settle(Result.LATER)
@@ -67,9 +71,11 @@ func sync() -> void:
 		_ask({"what": WHO, "key": Account.key}, HTTPClient.METHOD_GET, "/me")
 	elif Account.name != Account.sent:
 		_ask({"what": NAME, "key": Account.key, "name": Account.name}, HTTPClient.METHOD_PUT, "/me", {"name": Account.name})
-	else:
+	elif not Ranks.next().is_empty():
 		var score := Ranks.next()
 		_ask({"what": SCORE, "key": Account.key, "score": score}, HTTPClient.METHOD_PUT, "/me/scores", score)
+	else:
+		_ask({"what": PRIZES, "key": Account.key, "week": Ranks.closed_week()}, HTTPClient.METHOD_POST, "/me/prizes")
 
 
 ## The best players, and your own place: "rush.1/all", "rush.1/week" or "daily.1/20800". The last one asked for comes.
@@ -125,7 +131,9 @@ func _hear(result: int, status: int, _headers_back: PackedStringArray, body: Pac
 		Account.is_unknown()
 		_settle(Result.LATER)
 		return
-	if result != HTTPRequest.RESULT_SUCCESS or status not in [200, 422]:
+	if _about.what == PRIZES and result == HTTPRequest.RESULT_SUCCESS and is_mine:
+		_prizes_week = _about.week  # also when that didn't work: the next time the game starts
+	elif result != HTTPRequest.RESULT_SUCCESS or status not in [200, 422]:
 		_settle(Result.LATER)
 		return
 	match _about.what:
@@ -139,6 +147,10 @@ func _hear(result: int, status: int, _headers_back: PackedStringArray, body: Pac
 		WHO when is_mine and status == 200:
 			_has_looked = true
 			Account.use(str(_read(body).get("name", "")), _read(body).get("google", false) == true)
+		PRIZES when is_mine:
+			var prizes: Variant = _read(body).get("prizes")
+			if prizes is Array and Mail.bring(prizes):
+				won.emit()
 		NAME when is_mine:
 			Account.refuse(_about.name)
 			if Account.was_refused:
@@ -162,6 +174,7 @@ func _hear_google(result: int, status: int, _headers_back: PackedStringArray, bo
 	if how == &"done":
 		Account.sign_in(str(sent.get("name", "")))
 		_has_looked = true
+		_prizes_week = 0
 	elif how != &"waiting":
 		Account.set_signing_in(false)
 	signed_in.emit(how if how in SIGN_INS else &"failed")

@@ -104,6 +104,26 @@ func test_old_letters_go_but_not_with_a_gift() -> void:
 	_end()
 
 
+func test_a_prize_comes_once() -> void:
+	_begin()
+	Mail.refresh()
+	var before := Mail.letters().size()
+	var prizes: Array = [{"week": 2971.0, "list": "mine.1", "place": 42.0, "petals": 3.0}, {"week": 2972.0, "list": "rush.1", "place": 1.0, "petals": 30.0}]
+	check(Mail.bring(prizes) and not Mail.bring(prizes) and not Mail.bring([null, {}]), "once")
+	Memory.load_all()
+	check(not Mail.bring(prizes), "also after closing the app")
+	check_equal(Mail.letters().size(), before + 2, "a letter for each week")
+	check(Mail.letters()[0].petals == 30 and "the boss rush" in Mail.text_of(Mail.letters()[0]), "the newest on top")
+	check("42nd" in Mail.text_of(Mail.letters()[1]) and "The Old Mine" in Mail.text_of(Mail.letters()[1]), "which place, and where")
+	var petals := Memory.petals
+	check(Mail.take("prize_2972") and Memory.petals == petals + 30, "the petals")
+	for place: int in [1, 2, 3, 4, 10, 11, 5000]:
+		var letter := Mail._write("prize_1", "merchant")
+		letter.number = place
+		check(not "{" in Mail.title_of(letter) + Mail.text_of(letter), "every place has a text")
+	_end()
+
+
 func test_everybody_has_something_to_say() -> void:
 	for who: Characters.Character in Characters.all:
 		if who.id == Characters.FIRST or who.is_coming:

@@ -12,6 +12,8 @@ const NIGHT_SECOND := 100000  # points; every enemy adds one
 const HARD := "hard"  # after the look, for a hard night
 const RUSH_BOSS := 100000  # points for each boss; every second takes one off. The server counts the same way
 const DAYS := 7  # that the server still takes them
+const PRIZES := "1st 30, 2nd 20, 3rd 15, top ten 10, everybody else 3"  # golden petals; the server decides, see prizes.js
+const CLOSES := 12 * 3600  # seconds into Monday, server time: then a week is over, and there are prizes
 
 ## One line of a list.
 class Line:
@@ -21,6 +23,7 @@ class Line:
 	var points: int
 	var look: String  ## who they played as, with a hat and a colour
 	var is_hard: bool  ## a hard night
+	var medal: int  ## 1 to 3 for whoever won one last week, or 0
 
 
 static func add_daily(day: int, score: int) -> void:
@@ -55,6 +58,28 @@ static func night_killed(points: int) -> int:
 ## The list to look at after a night there: of this week, or of today.
 static func path_now(list: String) -> String:
 	return "%s/%s" % [list, str(Daily.date()) if list == DAILY else "week"]
+
+
+## "Greenwood", "The Old Mine" or "the boss rush".
+static func name_of(list: String) -> String:
+	var kind := list.get_slice(".", 0)
+	for place: Places.Place in Places.all:
+		if place.id == StringName(kind):
+			return place.name
+	return "the boss rush" if kind == RUSH.get_slice(".", 0) else "the best players"
+
+
+## The last week with prizes, by the clock of the server. Weeks begin on Monday; 1 January 1970 was a Thursday.
+static func closed_week(now: float = Time.get_unix_time_from_system()) -> int:
+	return (int(now - CLOSES) / 86400 + 3) / 7 - 1
+
+
+## How long this week still lasts, in words.
+static func week_left(now: float = Time.get_unix_time_from_system()) -> String:
+	var hours := 7 * 24 - (int(now) / 3600 + 3 * 24) % (7 * 24)
+	if hours <= 24:
+		return "%d hour%s" % [hours, "" if hours == 1 else "s"]
+	return "%d days" % ceili(hours / 24.0)
 
 
 ## 1st, 2nd, 3rd, 4th.
@@ -119,6 +144,7 @@ static func read_line(sent: Dictionary) -> Line:
 	line.name = str(sent.get("name", ""))
 	line.points = int(sent.get("points", 0))
 	line.look = str(sent.get("look", "")).trim_suffix("/" + HARD)
+	line.medal = clampi(int(sent.get("medal", 0)), 0, 3)
 	line.is_hard = str(sent.get("look", "")).ends_with("/" + HARD)
 	return line
 

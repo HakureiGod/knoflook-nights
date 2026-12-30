@@ -142,6 +142,7 @@ async function join(env, keyHash, google) {
 export function forget(env, id) {
 	return [
 		"DELETE FROM scores WHERE player_id = ?",
+		"DELETE FROM prizes WHERE player_id = ?",
 		"DELETE FROM reports WHERE player_id = ?",
 		"DELETE FROM reports WHERE by_id = ?",
 		"DELETE FROM signins WHERE result = 'done' AND key_hash IN (SELECT key_hash FROM phones WHERE player_id = ?1 "

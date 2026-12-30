@@ -8,6 +8,7 @@
 //   DELETE /me  forgets you, with your scores
 //   PUT    /me/scores   {"list": "rush.1", "day": 20800, "points": 499750, "look": "garlic_kid//"}  only your best stays
 //   GET    /lists/rush.1/all, /lists/rush.1/week, /lists/daily.1/20800   the best players, and your own place
+//   POST   /me/prizes   {"prizes": [{"week", "list", "place", "petals"}]}  what you won; only who signed in with Google
 //   POST   /reports     {"id": "..."}  that player has a rude name
 //   POST   /google      an address to open in the browser, to sign in
 //   GET    /google      {"result": "done", "name": "..."}  how that went: waiting, done, new (choose a name), other, failed, none
@@ -17,6 +18,7 @@
 import {clean} from "./names.js";
 import {begin, browse, cleanUp, forget, hasGoogle, result} from "./google.js";
 import {SHOWN, readPath, readScore} from "./lists.js";
+import {claim, closedWeek, medals} from "./prizes.js";
 
 const ENOUGH_REPORTS = 3;
 const HIDDEN = "Secret Garlic";
@@ -48,7 +50,7 @@ async function answer(request, env) {
 	if (request.method === "OPTIONS") return new Response(null, {status: 204, headers: HEADERS});
 	if (path === "/" && request.method === "GET") return say(200, {game: "Knoflook Nights"});
 	const what = `${request.method} ${path.startsWith("/lists/") ? "/lists" : path}`;
-	if (!["/me", "/me/scores", "/reports", "/google"].includes(path) && !/^\/(lists|google)\//.test(path)) return say(404, {error: "unknown"});
+	if (!["/me", "/me/scores", "/me/prizes", "/reports", "/google"].includes(path) && !/^\/(lists|google)\//.test(path)) return say(404, {error: "unknown"});
 
 	const from = request.headers.get("CF-Connecting-IP") ?? "nobody"; // only to count, never kept
 	if (!(await env.REQUESTS.limit({key: from})).success) return say(429, {error: "too_often"});
@@ -70,6 +72,8 @@ async function answer(request, env) {
 			return show(env, path, me);
 		case "PUT /me/scores":
 			return me ? keepScore(request, env, me) : say(404, {error: "nobody"});
+		case "POST /me/prizes":
+			return me ? say(200, {prizes: me.google ? await claim(env, me.id, hash) : []}) : say(404, {error: "nobody"});
 		case "POST /reports":
 			return me ? report(request, env, me) : say(404, {error: "nobody"});
 		case "POST /google":
@@ -106,7 +110,9 @@ async function keepScore(request, env, me) {
 	const score = readScore(sent);
 	if (score === null) return say(422, {error: "score"});
 	const now = Math.floor(Date.now() / 1000);
-	await env.DB.batch(score.periods.map((period) => env.DB.prepare(
+	const closed = closedWeek();
+	const periods = score.periods.filter((period) => !score.isOfWeek(period) || period > closed); // too late for that week
+	await env.DB.batch(periods.map((period) => env.DB.prepare(
 		"INSERT INTO scores (list, period, player_id, points, look, at) VALUES (?, ?, ?, ?, ?, ?) "
 		+ "ON CONFLICT (list, period, player_id) DO UPDATE SET points = excluded.points, look = excluded.look, at = excluded.at "
 		+ "WHERE excluded.points > scores.points").bind(score.list, period, me.id, score.points, score.look, now)));
@@ -134,6 +140,10 @@ async function show(env, path, me) {
 				.bind(list, period, mine.points, mine.at, me.id).first();
 			you = {place: above + 1, id: me.id, name: me.is_hidden ? HIDDEN : me.name, points: mine.points, look: mine.look};
 		}
+	}
+	const won = await medals(env, [...new Set([...best, ...(you ? [you] : [])].map((one) => one.id))]);
+	for (const one of [...best, ...(you ? [you] : [])]) {
+		if (won.has(one.id)) one.medal = won.get(one.id);
 	}
 	return say(200, {best, you, needs_name: Boolean(me?.is_hidden)});
 }
