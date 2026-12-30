@@ -60,6 +60,13 @@
     }
   },
   "friend": {"title": "Friends?", "text": "{name} has your code and wants to be your friend.\n\nThen you see each other in the lists, and how long you held out in every place.\n\nDo you know who this is?"},
+  "gifts": [
+    {"title": "For you!", "text": "I picked this petal by the path and thought of you.\n\nStay safe out there tonight!"},
+    {"title": "Good luck charm", "text": "Keep this one in your pocket tonight. It smells a little of garlic, so it must be lucky."},
+    {"title": "Thinking of you", "text": "The fire is warm and the forest is loud. I hope your night is a long one!\n\nHere is something golden."},
+    {"title": "A small surprise", "text": "It's only one petal. But it is a golden one, and it's yours!"},
+    {"title": "Go get them!", "text": "I heard you were going out again tonight. Take this with you, and give those bats a hug from me."}
+  ],
   "prizes": [
     {"up_to": 1, "title": "You won!", "text": "First place! Nobody did better than you in {list}, a whole week long.\n\nI brought your prize myself. I didn't trust anybody else with it.\n\nAll this week there is a gold medal beside your name."},
     {"up_to": 2, "title": "Second place!", "text": "Out of everybody in {list}, only one player was better than you. One!\n\nHere is your prize. And there is a silver medal beside your name, all this week."},
@@ -68,6 +75,7 @@
     {"up_to": 0, "title": "A week of garlic", "text": "The week is over, and you came {place} in {list}.\n\nI have something for everybody who was there. A new week has begun, so go and climb!"}
   ],
   "news": [
+    {"id": "gifts", "from": "merchant", "title": "Petals for your friends", "text": "I have a deal with the flowers. Every day, you can give each of your friends a golden petal. It costs you nothing at all!\n\nYou find your friends in the settings. Whoever gets one finds it in the mail.\n\nAnd friends who get something often give something back."},
     {"id": "friends", "from": "merchant", "title": "Bring your friends!", "text": "The forest is more fun together.\n\nEverybody has a code of their own now. You find yours in the settings, under Friends. Send it to somebody you know, or type theirs in.\n\nAnd every list has a tab with only your friends. So who is the best of all of you?"},
     {"id": "knight", "from": "merchant", "title": "Clank, clank, clank", "text": "Did you hear that? There is a Knight in Greenwood, looking for a lost Shield.\n\nWhoever finds the Shield there will meet the owner. The Knight starts the night with two weapons at once!\n\nAnd I had all my chests repaired. They open with a much bigger bang now."},
     {"id": "prizes", "from": "merchant", "title": "Now there are prizes!", "text": "Every Monday I look at the lists of the week: the three places and the boss rush.\n\nThe best get golden petals, up to thirty, and there is something for everybody else too. Only your best place counts. The first three also get a medal beside their name.\n\nSign in with Google in the settings, or I don't know where to bring it."},

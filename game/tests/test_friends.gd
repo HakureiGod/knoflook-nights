@@ -65,6 +65,27 @@ func test_a_letter_from_who_asks() -> void:
 	_end()
 
 
+func test_gifts() -> void:
+	_begin()
+	var sent := [{"day": 20800, "id": "a-1", "name": "Nora", "look": "nora//", "petals": 1}, {"day": 20801, "id": "b", "name": "Leek", "look": "from_a_newer_game//", "petals": 5000}, {"day": 3}, "nonsense"]
+	check(Mail.unpack(sent) and not Mail.unpack(sent), "each of them once")
+	var letters := Mail.letters()
+	check_equal(letters.map(func(one: Mail.Letter) -> String: return one.given_by()), ["b", "a-1"], "the newest on top")
+	check_equal([letters[0].petals, letters[1].petals], [Mail.MOST_PETALS, 1], "never a mountain")
+	check_equal([Mail.name_of(letters[1]), Mail.picture_of(letters[1])], ["Nora", Characters.find(&"nora").picture], "who they play as")
+	check(ResourceLoader.exists(ShopScreen.ART + Mail.picture_of(letters[0]) + ".png"), "always a picture")
+	for number: int in 12:
+		letters[0].number = number
+		check(Mail.title_of(letters[0]) != "A wet letter" and not "{" in Mail.text_of(letters[0]), "always a text")
+	var before := Memory.petals
+	check(Mail.take(letters[1].id) and not Mail.take(letters[1].id), "taken out once")
+	check_equal(Memory.petals, before + 1, "a petal")
+	check(not Mail.unpack(sent), "also after that")
+	Mail.unpack([{"day": 20900, "id": "a-1", "name": "Nora", "petals": 1}])
+	check_equal(Memory.had_mail.filter(func(one: StringName) -> bool: return one.begins_with(Mail.GIFT)), [&"gift_20900_a-1"], "it forgets the old ones")
+	_end()
+
+
 func test_the_pages() -> void:
 	_begin()
 	var tree := Engine.get_main_loop() as SceneTree
@@ -80,7 +101,7 @@ func test_the_pages() -> void:
 	Account.sent = "Clove"
 	Friends.use(_sent([{"id": "a", "name": "Nora"}], [{"id": "b", "name": "Leek", "look": "", "medal": 1, "nights": {"greenwood.1": 90_000_000}}]))
 	screen.begin()
-	check_equal(screen._list.get_child_count(), 3, "who asks, a friend, and whom you asked")
+	check_equal(screen._list.get_child_count(), 4, "who asks, a friend, a hint, and whom you asked")
 	check_equal(screen._add.text, "Paste", "with nothing typed")
 	screen._field.text = "k7m-4qx"
 	screen._name_button()
@@ -91,6 +112,23 @@ func test_the_pages() -> void:
 	for result: String in Friends.RESULTS:
 		screen._hear(result)
 		check_equal(screen._said.text, Friends.RESULTS[result], "in words: " + result)
+	check(not Friends.find("b").is_given, "nothing given yet")
+	Mail.unpack([{"day": 20800, "id": "b", "name": "Leek", "petals": 1}])
+	var gift: Mail.Letter = Mail.letters().filter(func(letter: Mail.Letter) -> bool: return letter.given_by() == "b")[0]
+	var gave: Array = []
+	field._mail_screen.gave.connect(func(id: String) -> void: gave.append(id))
+	var words := func() -> Array: return field._mail_screen._lines.find_children("*", "Button", true, false).map(func(one: Button) -> String: return one.text)
+	field._mail_screen.begin()
+	field._mail_screen._unfold(gift)
+	field._mail_screen._take(gift)
+	check_equal(words.call(), ["Send one back", "Back"], "one back")
+	field._mail_screen._give_back(gift)
+	field._mail_screen.hear("given")
+	check_equal([gave, words.call()], [["b"], ["Back"]], "sent")
+	Friends.find("b").is_given = true
+	field._mail_screen._fill_paper(gift)
+	check_equal(words.call(), ["Back"], "not twice a day")
+	field._mail_screen.hide()
 	screen._look_at_friend(Friends.find("b"))
 	check(screen._over.visible, "their best nights")
 	screen._ask_to_remove(Friends.find("b"))

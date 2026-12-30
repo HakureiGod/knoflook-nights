@@ -717,6 +717,7 @@ func _set_up_menu() -> void:
 		else:
 			_settings_screen.begin())
 	_mail_screen.answered.connect(_online.answer_friend)
+	_mail_screen.gave.connect(_online.give_petal)
 	_online.befriended.connect(_mail_screen.hear)
 	_settings_screen.wants_google.connect(_sign_in.bind(false))
 	_name_screen.wants_google.connect(_sign_in.bind(true))

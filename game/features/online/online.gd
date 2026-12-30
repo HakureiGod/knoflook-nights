@@ -5,7 +5,7 @@ extends Node
 signal settled(result: Result)  ## there is nothing left to tell, or no way to tell it now
 signal invited(url: String, word: String)  ## where to sign in with Google, and the words that page shows too; "" when it can't
 signal signed_in(how: StringName)  ## see SIGN_INS
-signal won  ## there is a letter with a prize, or from somebody who wants to be friends
+signal won  ## there is a letter with a prize, from a friend, or from somebody who wants to be one
 signal befriended(result: String)  ## see Friends.RESULTS; JUST_LOOKED when you only looked
 signal listed(path: String, list: Dictionary)  ## of all players; {} when it couldn't come
 
@@ -120,12 +120,17 @@ func remove_friend(id: String) -> void:
 	_ask_friends(HTTPClient.METHOD_DELETE, {"id": id})
 
 
-func _ask_friends(method: HTTPClient.Method, body: Dictionary = {}) -> void:
+## A petal for a friend, or for Friends.ALL of them. It costs nothing, once a day.
+func give_petal(id: String) -> void:
+	_ask_friends(HTTPClient.METHOD_POST, {"id": id}, "/me/gifts")
+
+
+func _ask_friends(method: HTTPClient.Method, body: Dictionary = {}, path: String = "/me/friends") -> void:
 	_friends.cancel_request()
 	_friends_key = Account.key
 	_friends_at = Time.get_ticks_msec() / 1000.0
 	if server == "" or not Account.is_on or Account.sent == "" \
-			or _friends.request(server + "/me/friends", _headers(Account.key), method, JSON.stringify(body) if not body.is_empty() else "") != OK:
+			or _friends.request(server + path, _headers(Account.key), method, JSON.stringify(body) if not body.is_empty() else "") != OK:
 		befriended.emit.call_deferred("")
 
 
@@ -137,7 +142,9 @@ func _hear_friends(result: int, status: int, _headers_back: PackedStringArray, b
 		befriended.emit("")
 		return
 	Friends.use(sent)
-	if Mail.show_questions(Friends.asking):
+	var gifts: Variant = sent.get("gifts")
+	var has_gift := gifts is Array and Mail.unpack(gifts)
+	if Mail.show_questions(Friends.asking) or has_gift:
 		won.emit()
 	befriended.emit(str(sent.get("result", JUST_LOOKED)))
 

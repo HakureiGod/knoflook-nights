@@ -5,6 +5,7 @@ extends ColorRect
 
 signal changed  ## a gift was taken
 signal answered(id: String, is_yes: bool)  ## to somebody who wants to be friends
+signal gave(id: String)  ## a petal back to this friend
 signal closed
 
 const GUARD_SECONDS := 0.3
@@ -216,7 +217,10 @@ func _fill_paper(letter: Mail.Letter) -> void:
 	else:
 		if letter.is_taken:
 			_lines.add_child(_centred("The gift is yours", 30, PALE_INK))
-		_lines.add_child(_make_button("Back", _fold))
+		var friend := Friends.find(letter.given_by())
+		if friend != null and not friend.is_given:
+			_lines.add_child(_make_button("Send one back", _give_back.bind(letter)))
+		_lines.add_child(_make_button("Back", _fold, friend == null or friend.is_given))
 	for line: Label in _lines.find_children("*", "Label", true, false):
 		line.add_theme_constant_override("outline_size", 0)  # ink on paper has no edge
 
@@ -228,6 +232,13 @@ func _answer(letter: Mail.Letter, is_yes: bool) -> void:
 	answered.emit(letter.asked_by(), is_yes)
 
 
+func _give_back(letter: Mail.Letter) -> void:
+	_sounds.play(&"choose")
+	_asking = letter
+	_write("One moment...")
+	gave.emit(letter.given_by())
+
+
 ## What came of it: see Friends.RESULTS.
 func hear(result: String) -> void:
 	if not visible or _asking == null or result == Online.JUST_LOOKED:
@@ -237,7 +248,7 @@ func hear(result: String) -> void:
 	if result == "refused":
 		_fold()
 		return
-	if result == "friends":
+	if result in Friends.GOOD:
 		_sounds.play(&"power")
 	_write("You and %s are friends now!" % who if result == "friends" else Friends.result_text(result))
 	_lines.add_child(_make_button("Back", _fold))

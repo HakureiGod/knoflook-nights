@@ -10,6 +10,8 @@ const DAY := "day_"
 const NEWS := "news_"
 const PRIZE := "prize_"  # and the week
 const FRIEND := "friend_"  # and who asks
+const GIFT := "gift_"  # and the day and who gave it: gift_20800_abc
+const GIFTS_KNOWN := 40  # days; the server keeps them for a shorter time
 const MOST_PETALS := 100
 const FRIEND_PICTURE := "heroes/garlic_blue_left"
 const FIRST_WRITER := "merchant"  # when you don't know anybody yet
@@ -18,7 +20,7 @@ class Letter:
 	var id: String  ## what it is about, once ever
 	var from: String  ## in the list of people
 	var number: int = 0  ## which text, of those for a day; for a prize the place
-	var about: String = ""  ## the list of a prize, or the name of who asks to be friends
+	var about: String = ""  ## the list of a prize, or the name of a friend, or of who asks to be one
 	var gold: int = 0  ## the gift
 	var petals: int = 0
 	var is_read: bool = false
@@ -28,6 +30,11 @@ class Letter:
 	## Somebody asks to be friends: the server knows them by this. Or "".
 	func asked_by() -> String:
 		return id.trim_prefix(FRIEND) if id.begins_with(FRIEND) else ""
+
+
+	## The friend who gave you this, or "".
+	func given_by() -> String:
+		return id.trim_prefix(GIFT).get_slice("_", 1) if id.begins_with(GIFT) else ""
 
 
 	func has_gift() -> bool:
@@ -145,6 +152,33 @@ static func show_questions(asking: Array[Friends.Friend]) -> bool:
 	return is_changed
 
 
+## Petals from friends: {day, id, name, look, petals}, the oldest first. It may be told more than once. Returns whether a
+## letter came.
+static func unpack(gifts: Array) -> bool:
+	var new: Array[Letter] = []
+	var last := 0
+	for gift: Variant in gifts:
+		if gift is Dictionary and gift.has_all(["day", "id", "name", "petals"]):
+			last = maxi(last, int(gift.day))
+	var had := Memory.had_mail.filter(func(one: StringName) -> bool:  # of the oldest it is sure that they don't come again
+		return last == 0 or not one.begins_with(GIFT) or int(one.trim_prefix(GIFT).get_slice("_", 0)) > last - GIFTS_KNOWN)
+	for gift: Variant in gifts:
+		if not gift is Dictionary or not gift.has_all(["day", "id", "name", "petals"]):
+			continue
+		var id := "%s%d_%s" % [GIFT, int(gift.day), str(gift.id)]
+		if StringName(id) in had:
+			continue
+		had.append(StringName(id))
+		var letter := _write(id, str(gift.get("look", "")).get_slice("/", 0))
+		letter.number = int(gift.day) + absi(str(gift.id).hash() % 100)
+		letter.about = str(gift.name)
+		letter.petals = clampi(int(gift.petals), 0, MOST_PETALS)
+		new.push_front(letter)
+	if not new.is_empty():
+		_keep(new + letters(), had)
+	return not new.is_empty()
+
+
 static func read(id: String) -> void:
 	var all := letters()
 	for letter: Letter in all:
@@ -173,7 +207,7 @@ static func text_of(letter: Letter) -> String:
 
 
 static func name_of(letter: Letter) -> String:
-	if letter.asked_by() != "":
+	if letter.asked_by() + letter.given_by() != "":
 		return letter.about
 	var who := Characters.find(StringName(letter.from))
 	return who.name if who != null else str(_data.people.get(letter.from, {}).get("name", "Somebody"))
@@ -184,7 +218,7 @@ static func picture_of(letter: Letter) -> String:
 	if letter.asked_by() != "":
 		return FRIEND_PICTURE
 	var who := Characters.find(StringName(letter.from))
-	return who.picture if who != null else str(_data.people.get(letter.from, {}).get("picture", "mail/letter"))
+	return who.picture if who != null else str(_data.people.get(letter.from, {}).get("picture", FRIEND_PICTURE if letter.given_by() != "" else "mail/letter"))
 
 
 static func _words(letter: Letter) -> Dictionary:
@@ -195,6 +229,9 @@ static func _words(letter: Letter) -> Dictionary:
 		return person.daily[posmod(letter.number, person.daily.size())]
 	if letter.asked_by() != "":
 		return {"title": _data.friend.title, "text": _data.friend.text.format({"name": letter.about})}
+	if letter.given_by() != "":
+		var words: Dictionary = _data.gifts[posmod(letter.number, _data.gifts.size())]
+		return {"title": words.title, "text": words.text.format({"name": letter.about})}
 	if letter.id.begins_with(PRIZE):
 		for words: Dictionary in _data.prizes:
 			if letter.number <= int(words.up_to) or words == _data.prizes[-1]:

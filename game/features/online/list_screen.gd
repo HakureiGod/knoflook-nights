@@ -237,7 +237,7 @@ func _make_row(line: Ranks.Line, is_you: bool) -> Button:
 	place.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	row.add_child(place)
 	row.add_child(make_face(line.look))
-	var called := make_name(line.name, 34 if line.name.length() <= 9 else 26 if line.name.length() <= 12 else 22, Color.WHITE)
+	var called := make_name(line.name, name_size(line.name), Color.WHITE)
 	var middle := VBoxContainer.new()
 	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -362,6 +362,11 @@ static func make_word(text: String, font_size: int, colour: Color) -> Label:
 	word.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	word.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return word
+
+
+## So the longest ones fit too.
+static func name_size(text: String) -> int:
+	return 34 if text.length() <= 9 else 26 if text.length() <= 12 else 22
 
 
 ## Of a player: cut off where there is no more room.

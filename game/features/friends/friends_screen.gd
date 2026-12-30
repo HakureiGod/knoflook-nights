@@ -1,6 +1,7 @@
 class_name FriendsScreen
 extends ColorRect
-## Your code, a place for somebody else's code, who asks you and your friends. Tap a friend to see their best nights.
+## Your code, a place for somebody else's code, who asks you and your friends. Tap a friend to see their best nights, or
+## give them their petal of the day.
 
 signal closed
 signal wants_name
@@ -101,8 +102,11 @@ func go_back() -> void:
 func _hear(result: String) -> void:
 	if not visible:
 		return
-	_say(Friends.result_text(result) if result != Online.JUST_LOOKED else "", result in ["asked", "friends"])
-	if result in ["asked", "friends"]:
+	_say(Friends.result_text(result) if result != Online.JUST_LOOKED else "", result in Friends.GOOD)
+	if result == "given":
+		_sounds.play(&"evolve")
+		_sounds.buzz(30)
+	elif result in Friends.GOOD:
 		_sounds.play(&"power")
 		if _field != null:
 			_field.text = ""
@@ -131,8 +135,13 @@ func _fill() -> void:
 	_top.add_child(_make_field(typed))
 	for one: Friends.Friend in Friends.asking:
 		_list.add_child(_make_question(one))
+	var left := Friends.all.filter(func(one: Friends.Friend) -> bool: return not one.is_given)
+	if left.size() > 1:
+		_list.add_child(_make_button("Give everybody a petal", 36, true, _give.bind(Friends.ALL)))
 	for one: Friends.Friend in Friends.all:
 		_list.add_child(_make_friend(one))
+	if not Friends.all.is_empty():
+		_list.add_child(ListScreen.centred("Petals for friends are free, one a day for each", 24, GREY))
 	for one: Friends.Friend in Friends.asked:
 		_list.add_child(_make_waiting(one))
 	if _list.get_child_count() == 0 and Friends.code != "":
@@ -240,15 +249,33 @@ func _make_friend(one: Friends.Friend) -> Button:
 	row.offset_right = -24.0
 	button.add_child(row)
 	row.add_child(ListScreen.make_face(one.look))
-	var called := ListScreen.make_name(one.name, 36 if one.name.length() <= 12 else 30, Color.WHITE)
+	var called := ListScreen.make_name(one.name, ListScreen.name_size(one.name), Color.WHITE)
 	row.add_child(called)
 	if one.medal > 0:
 		row.add_child(ShopScreen.make_picture("medals/medal_%d" % one.medal, Vector2.ONE * 56.0))
+	if one.is_given:
+		row.add_child(ListScreen.make_word("Given", 26, GoalsScreen.PINK))
+	else:
+		var gift := _make_button("Give", 32, true, _give.bind(one.id))
+		gift.mouse_filter = Control.MOUSE_FILTER_PASS
+		gift.icon = load(ShopScreen.ART + Purse.PETAL + ".png")
+		gift.expand_icon = true
+		gift.add_theme_constant_override("icon_max_width", 40)
+		gift.custom_minimum_size = Vector2(172.0, 76.0)
+		gift.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(gift)
 	button.button_down.connect(func() -> void: _pressed_at = _scroll.scroll_vertical)
 	button.pressed.connect(func() -> void:
 		if not _is_too_soon() and absf(_scroll.scroll_vertical - _pressed_at) <= ListScreen.SCROLLS:
 			_look_at_friend.call_deferred(one))
 	return button
+
+
+## id: one friend, or Friends.ALL.
+func _give(id: String) -> void:
+	_sounds.play(&"choose")
+	_say("One moment...", true)
+	_online.give_petal(id)
 
 
 func _make_waiting(one: Friends.Friend) -> PanelContainer:

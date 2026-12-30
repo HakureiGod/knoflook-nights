@@ -1,5 +1,6 @@
 // Friends: you give somebody your code, they ask you with it, and you say yes. Nobody can write anything to anybody.
 
+import {givenToday, unpack} from "./gifts.js";
 import {medals} from "./prizes.js";
 
 export const MOST = 50; // friends, and just as many questions
@@ -33,8 +34,8 @@ async function codeOf(env, id) {
 	throw new Error("no free code");
 }
 
-/** Your code, your friends with their best nights, who asked you, and whom you asked. */
-export async function everybody(env, id) {
+/** Your code, your friends with their best nights, who asked you, whom you asked, and the gifts for this phone. */
+export async function everybody(env, id, phone) {
 	const code = await codeOf(env, id);
 	const [friends, nights, asked, waiting] = (await env.DB.batch([
 		env.DB.prepare("SELECT p.id, p.name, p.is_hidden, p.look FROM friends f CROSS JOIN players p ON p.id = f.friend_id "
@@ -47,23 +48,26 @@ export async function everybody(env, id) {
 			+ "WHERE a.from_id = ? ORDER BY a.at DESC").bind(id),
 	])).map((answer) => answer.results);
 	const won = await medals(env, friends.map((one) => one.id));
+	const given = await givenToday(env, id);
+	const gifts = await unpack(env, id, phone);
 	const about = (one) => ({id: one.id, name: one.is_hidden ? HIDDEN : one.name});
 	return {
 		code,
 		friends: friends.map((one) => {
 			const own = nights.filter((night) => night.player_id === one.id);
-			return {...about(one), look: one.look || own.at(-1)?.look || "", medal: won.get(one.id) ?? 0,
+			return {...about(one), look: one.look || own.at(-1)?.look || "", medal: won.get(one.id) ?? 0, given: given.has(one.id),
 				nights: Object.fromEntries(own.map((night) => [night.list, night.points]))};
 		}),
 		asked: asked.map((one) => ({...about(one), at: one.at})),
 		waiting: waiting.map(about),
+		gifts: gifts.map((one) => ({...about(one), look: one.look, day: one.day, petals: one.petals})),
 	};
 }
 
 const count = async (env, sql, ...values) => (await env.DB.prepare(`SELECT COUNT(*) AS many FROM ${sql}`).bind(...values).first()).many;
 const friendsOf = (env, id) => count(env, "friends WHERE player_id = ?", id);
 
-/** Asks whoever has this code: "asked", "friends", "code", "self", "full" or "they_full". */
+/** Asks whoever has this code: "asked", "friends", "code", "self", "full" or "they_busy". */
 export async function ask(env, id, text) {
 	const code = readCode(text);
 	const other = code ? await env.DB.prepare("SELECT id FROM players WHERE code = ?").bind(code).first() : null;
@@ -72,12 +76,12 @@ export async function ask(env, id, text) {
 	if (await count(env, "friends WHERE player_id = ? AND friend_id = ?", id, other.id)) return "friends";
 	if (await count(env, "asked WHERE to_id = ? AND from_id = ?", id, other.id)) return answer(env, id, other.id, true); // they asked already
 	if (await friendsOf(env, id) + await count(env, "asked WHERE from_id = ?", id) >= MOST) return "full";
-	if (await count(env, "asked WHERE to_id = ? AND is_refused = 0", other.id) >= MOST) return "they_full";
+	if (await count(env, "asked WHERE to_id = ? AND is_refused = 0", other.id) >= MOST) return "they_busy";
 	await env.DB.prepare("INSERT OR IGNORE INTO asked (to_id, from_id, at) VALUES (?, ?, ?)").bind(other.id, id, now()).run();
 	return "asked";
 }
 
-/** Yes or no to somebody who asked: "friends", "refused", "gone", "full" or "they_full". */
+/** Yes or no to somebody who asked: "friends", "refused", "gone", "full" or "they_busy". */
 export async function answer(env, id, from, isYes) {
 	if (!await count(env, "asked WHERE to_id = ? AND from_id = ?", id, from)) {
 		return await count(env, "friends WHERE player_id = ? AND friend_id = ?", id, from) ? "friends" : "gone";
@@ -87,7 +91,7 @@ export async function answer(env, id, from, isYes) {
 		return "refused";
 	}
 	if (await friendsOf(env, id) >= MOST) return "full";
-	if (await friendsOf(env, from) >= MOST) return "they_full";
+	if (await friendsOf(env, from) >= MOST) return "they_busy";
 	await env.DB.batch([
 		env.DB.prepare("INSERT OR IGNORE INTO friends (player_id, friend_id) VALUES (?1, ?2), (?2, ?1)").bind(id, from),
 		env.DB.prepare("DELETE FROM asked WHERE (to_id = ?1 AND from_id = ?2) OR (to_id = ?2 AND from_id = ?1)").bind(id, from),

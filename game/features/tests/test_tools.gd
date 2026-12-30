@@ -288,10 +288,18 @@ func _night() -> Array[TestItem]:
 	found.append(_make("Numbers", "", func() -> void: _field._stats_label.visible = not _field._stats_label.visible).with_badge(
 		func() -> String: return "on" if _field._stats_label.visible else ""))
 	found.append(_make("Prize letter", "", _bring_prize))
+	found.append(_make("Friend's gift", "", _bring_gift))
 	found.append(_make("Measure speed", "", _field._measure.start).closing())
 	found.append(_make("New night", "", _field._begin_night).closing())
 	found.append(_make("To the campfire", "", _field._leave).closing())
 	return found
+
+
+## As if a friend gave you a petal.
+func _bring_gift() -> String:
+	_prizes_tried += 1
+	Mail.unpack([{"day": Daily.date(), "id": "test%d" % (int(Time.get_unix_time_from_system() * 10.0) + _prizes_tried), "name": "Test Clove", "look": "nora//", "petals": 1}])
+	return "Look in your mail at the fire"
 
 
 ## The next one, as if a week was over.

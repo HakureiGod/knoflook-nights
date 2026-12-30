@@ -3,6 +3,8 @@ extends RefCounted
 ## Your friends, as the server told it the last time. You give somebody your code, they ask, and you say yes. Nothing of
 ## this is kept on the phone, except the letter of somebody who asks: see Mail.
 
+const ALL := "all"  # a gift for every friend who can still get one
+const GOOD: Array[String] = ["asked", "friends", "given"]
 const LETTERS := "23456789BCDFGHJKMNPQRSTVWXYZ"  # of a code, the same as on the server
 const HALF := 3  # K7M-4QX
 
@@ -13,10 +15,13 @@ const RESULTS: Dictionary[String, String] = {
 	"code": "Nobody has this code.",
 	"self": "That's your own code. Give it to somebody else!",
 	"full": "You have 50 friends or questions already. Remove one first.",
-	"they_full": "They have too many friends already.",
+	"they_busy": "They have too many friends already.",
 	"gone": "They aren't asking any more.",
 	"refused": "",
 	"removed": "",
+	"given": "Your petal is on its way!",
+	"already": "You gave one today. Tomorrow you can again!",
+	"they_full": "They got 5 gifts today, more doesn't fit. Try again tomorrow!",
 	"": "No answer. Do you have internet?",
 }
 
@@ -27,6 +32,7 @@ class Friend:
 	var medal: int  ## see Ranks.Line
 	var nights: Dictionary  ## the best of all time in each list, in points
 	var at: int  ## when they asked
+	var is_given: bool  ## you gave them a petal today
 
 static var code: String = ""
 static var all: Array[Friend] = []
@@ -84,6 +90,7 @@ static func _read(list: Variant) -> Array[Friend]:
 				one.look = str(sent.get("look", "")).trim_suffix("/" + Ranks.HARD)
 				one.medal = clampi(int(sent.get("medal", 0)), 0, 3)
 				one.nights = sent.nights if sent.get("nights") is Dictionary else {}
+				one.is_given = sent.get("given", false) == true
 				one.at = int(sent.get("at", 0))
 				found.append(one)
 	return found

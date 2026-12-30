@@ -78,8 +78,10 @@ test("two phones become one player with Google", async () => {
 	await ask("POST", {code}, second, "/me/friends");
 	const [waits] = (await ask("GET", undefined, friend, "/me/friends"))[1].asked;
 	await ask("PUT", {id: waits.id, yes: true}, friend, "/me/friends");
+	await ask("POST", {id: "all"}, friend, "/me/gifts");
 	assert.deepEqual(await signIn(second, "111"), {result: "done", name: "Nora"}, "the name of the account");
 	assert.deepEqual((await ask("GET", undefined, first, "/me/friends"))[1].friends.map((one) => one.name), ["Friend"], "friends come along");
+	assert.equal((await ask("GET", undefined, first, "/me/friends"))[1].gifts.length, 1, "and a gift that waited");
 	assert.deepEqual((await ask("GET", undefined, friend, "/me/friends"))[1].friends.map((one) => one.name), ["Nora"], "from both sides");
 	await ask("DELETE", undefined, friend);
 	assert.equal((await ask("GET", undefined, second))[1].id, nora.id);

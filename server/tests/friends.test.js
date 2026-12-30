@@ -44,7 +44,7 @@ test("asking, yes, and the list of friends", async () => {
 	await score(3, 800 * 100_000);
 	const yes = await friends(1, "PUT", {id: "p2", yes: true});
 	assert.equal(yes.result, "friends");
-	assert.deepEqual(yes.friends, [{id: "p2", name: "Clove 2", look: "nora/crown/2", medal: 0, nights: {"mine.1": 70_000_000}}]);
+	assert.deepEqual(yes.friends, [{id: "p2", name: "Clove 2", look: "nora/crown/2", medal: 0, given: false, nights: {"mine.1": 70_000_000}}]);
 	assert.deepEqual([yes.asked, (await friends(2)).waiting], [[], []]);
 	const list = async (number, when) => (await server.ask("GET", undefined, number ? key(number) : "", `/lists/mine.1/${when}/friends`))[1];
 	for (const when of ["all", "week"]) {
