@@ -4,6 +4,7 @@ extends ColorRect
 ## out.
 
 signal changed  ## a gift was taken
+signal answered(id: String, is_yes: bool)  ## to somebody who wants to be friends
 signal closed
 
 const GUARD_SECONDS := 0.3
@@ -33,6 +34,7 @@ var _over := ColorRect.new()  # the open letter
 var _lines := VBoxContainer.new()
 var _paper := PanelContainer.new()
 var _pressed_at: int = 0
+var _asking: Mail.Letter = null  # whom you just answered
 
 
 func _init(sounds: Sounds) -> void:
@@ -85,6 +87,7 @@ func close() -> void:
 
 ## The phone's back button: first the letter, then the list.
 func go_back() -> void:
+	_asking = null
 	if _over.visible:
 		_fold()
 	else:
@@ -204,7 +207,10 @@ func _fill_paper(letter: Mail.Letter) -> void:
 	row.add_child(name_line)
 	row.add_child(ShopScreen.make_picture(Mail.picture_of(letter), Vector2.ONE * 100.0))
 	_lines.add_child(row)
-	if letter.has_gift():
+	if letter.asked_by() != "":
+		_lines.add_child(_make_button("Accept", _answer.bind(letter, true)))
+		_lines.add_child(_make_button("No thanks", _answer.bind(letter, false), false))
+	elif letter.has_gift():
 		_lines.add_child(_make_gift(letter, 52, DEEP_GOLD, DEEP_PINK, false))
 		_lines.add_child(_make_button("Take the gift", _take.bind(letter)))
 	else:
@@ -213,6 +219,44 @@ func _fill_paper(letter: Mail.Letter) -> void:
 		_lines.add_child(_make_button("Back", _fold))
 	for line: Label in _lines.find_children("*", "Label", true, false):
 		line.add_theme_constant_override("outline_size", 0)  # ink on paper has no edge
+
+
+func _answer(letter: Mail.Letter, is_yes: bool) -> void:
+	_sounds.play(&"choose")
+	_asking = letter
+	_write("One moment...")
+	answered.emit(letter.asked_by(), is_yes)
+
+
+## What came of it: see Friends.RESULTS.
+func hear(result: String) -> void:
+	if not visible or _asking == null or result == Online.JUST_LOOKED:
+		return
+	var who := _asking.about
+	_asking = null
+	if result == "refused":
+		_fold()
+		return
+	if result == "friends":
+		_sounds.play(&"power")
+	_write("You and %s are friends now!" % who if result == "friends" else Friends.result_text(result))
+	_lines.add_child(_make_button("Back", _fold))
+
+
+## Only this on the open letter.
+func _write(text: String) -> void:
+	for old: Node in _lines.get_children():
+		_lines.remove_child(old)
+		old.queue_free()
+	var line := _centred(text, 40, INK)
+	line.add_theme_constant_override("outline_size", 0)
+	_lines.add_child(line)
+
+
+## Letters came or went meanwhile.
+func refresh() -> void:
+	if visible:
+		_refresh()
 
 
 func _take(letter: Mail.Letter) -> void:
@@ -238,14 +282,14 @@ func _is_too_soon() -> bool:
 	return Time.get_ticks_msec() - _open_since < GUARD_SECONDS * 1000.0
 
 
-func _make_button(text: String, answer: Callable) -> Button:
+func _make_button(text: String, answer: Callable, is_golden: bool = true) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.focus_mode = Control.FOCUS_NONE
 	button.custom_minimum_size.y = DONE_HEIGHT
 	button.add_theme_font_size_override("font_size", 40)
 	for state: String in ["normal", "hover"]:
-		button.add_theme_stylebox_override(state, LevelCard.make_box(Color(0.3, 0.24, 0.1), LevelCard.GOLD))
+		button.add_theme_stylebox_override(state, LevelCard.make_box(Color(0.3, 0.24, 0.1), LevelCard.GOLD) if is_golden else LevelCard.make_box(PALE_INK, INK))
 	button.pressed.connect(func() -> void:
 		if not _is_too_soon():
 			answer.call_deferred())

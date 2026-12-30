@@ -5,7 +5,8 @@ extends Node
 signal settled(result: Result)  ## there is nothing left to tell, or no way to tell it now
 signal invited(url: String, word: String)  ## where to sign in with Google, and the words that page shows too; "" when it can't
 signal signed_in(how: StringName)  ## see SIGN_INS
-signal won  ## there is a letter with a prize
+signal won  ## there is a letter with a prize, or from somebody who wants to be friends
+signal befriended(result: String)  ## see Friends.RESULTS; JUST_LOOKED when you only looked
 signal listed(path: String, list: Dictionary)  ## of all players; {} when it couldn't come
 
 const LEAVE := &"leave"
@@ -20,6 +21,8 @@ const SIGN_INS: Array[StringName] = [&"waiting", &"done", &"new", &"other", &"fa
 
 enum Result {DONE, REFUSED, LATER}
 
+const JUST_LOOKED := "looked"
+const LOOKS_EVERY := 600.0  # seconds; for somebody who asks to be friends
 const SERVER := "application/config/server"  # the address, in the project settings
 const TIMEOUT := 8.0  # seconds
 
@@ -31,6 +34,9 @@ var _about: Dictionary = {}  # the question that is on its way: what, key, and t
 var _lists := HTTPRequest.new()  # so looking doesn't wait for telling
 var _wanted: String = ""  # the list that is on its way
 var _reports := HTTPRequest.new()
+var _friends := HTTPRequest.new()
+var _friends_key: String = ""  # whose they are
+var _friends_at: float = -LOOKS_EVERY  # when it looked for them, in seconds
 var _google := HTTPRequest.new()
 var _google_key: String = ""  # whose visit it is about
 var _prizes_week: int = 0  # until when it has asked for them
@@ -47,6 +53,9 @@ func _init() -> void:
 	add_child(_lists)
 	_reports.timeout = TIMEOUT
 	add_child(_reports)
+	_friends.timeout = TIMEOUT
+	_friends.request_completed.connect(_hear_friends)
+	add_child(_friends)
 	_google.timeout = TIMEOUT
 	_google.request_completed.connect(_hear_google)
 	add_child(_google)
@@ -92,6 +101,45 @@ func report(id: String) -> void:
 	if server != "" and Account.sent != "":
 		_reports.cancel_request()
 		_reports.request(server + "/reports", _headers(Account.key), HTTPClient.METHOD_POST, JSON.stringify({"id": id}))
+
+
+## Your friends and your code, and who asks you.
+func look_for_friends() -> void:
+	_ask_friends(HTTPClient.METHOD_GET)
+
+
+func add_friend(code: String) -> void:
+	_ask_friends(HTTPClient.METHOD_POST, {"code": code})
+
+
+func answer_friend(id: String, is_yes: bool) -> void:
+	_ask_friends(HTTPClient.METHOD_PUT, {"id": id, "yes": is_yes})
+
+
+func remove_friend(id: String) -> void:
+	_ask_friends(HTTPClient.METHOD_DELETE, {"id": id})
+
+
+func _ask_friends(method: HTTPClient.Method, body: Dictionary = {}) -> void:
+	_friends.cancel_request()
+	_friends_key = Account.key
+	_friends_at = Time.get_ticks_msec() / 1000.0
+	if server == "" or not Account.is_on or Account.sent == "" \
+			or _friends.request(server + "/me/friends", _headers(Account.key), method, JSON.stringify(body) if not body.is_empty() else "") != OK:
+		befriended.emit.call_deferred("")
+
+
+func _hear_friends(result: int, status: int, _headers_back: PackedStringArray, body: PackedByteArray) -> void:
+	if _friends_key != Account.key:
+		return
+	var sent := _read(body) if result == HTTPRequest.RESULT_SUCCESS and status == 200 else {}
+	if not sent.has("code"):
+		befriended.emit("")
+		return
+	Friends.use(sent)
+	if Mail.show_questions(Friends.asking):
+		won.emit()
+	befriended.emit(str(sent.get("result", JUST_LOOKED)))
 
 
 ## An address for signing in with Google. It works for ten minutes.
@@ -200,4 +248,7 @@ func _tell_list(path: String, list: Dictionary) -> void:
 
 ## Always a little later, so whoever asked can listen first.
 func _settle(result: Result) -> void:
+	if result == Result.DONE and Account.sent != "" and Time.get_ticks_msec() / 1000.0 - _friends_at >= LOOKS_EVERY \
+			and _friends.get_http_client_status() == HTTPClient.STATUS_DISCONNECTED:
+		look_for_friends()
 	settled.emit.call_deferred(result)

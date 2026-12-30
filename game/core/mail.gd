@@ -9,18 +9,25 @@ const HELLO := "hello_"
 const DAY := "day_"
 const NEWS := "news_"
 const PRIZE := "prize_"  # and the week
+const FRIEND := "friend_"  # and who asks
 const MOST_PETALS := 100
+const FRIEND_PICTURE := "heroes/garlic_blue_left"
 const FIRST_WRITER := "merchant"  # when you don't know anybody yet
 
 class Letter:
 	var id: String  ## what it is about, once ever
 	var from: String  ## in the list of people
 	var number: int = 0  ## which text, of those for a day; for a prize the place
-	var about: String = ""  ## the list of a prize
+	var about: String = ""  ## the list of a prize, or the name of who asks to be friends
 	var gold: int = 0  ## the gift
 	var petals: int = 0
 	var is_read: bool = false
 	var is_taken: bool = false  ## the gift
+
+
+	## Somebody asks to be friends: the server knows them by this. Or "".
+	func asked_by() -> String:
+		return id.trim_prefix(FRIEND) if id.begins_with(FRIEND) else ""
 
 
 	func has_gift() -> bool:
@@ -121,6 +128,23 @@ static func bring(prizes: Array) -> bool:
 	return not new.is_empty()
 
 
+## A letter from everybody who asks to be friends now, and from nobody else any more. Returns whether that changed something.
+static func show_questions(asking: Array[Friends.Friend]) -> bool:
+	var before := letters()
+	var all := before.filter(func(letter: Letter) -> bool:
+		return letter.asked_by() == "" or asking.any(func(one: Friends.Friend) -> bool: return one.id == letter.asked_by()))
+	var is_changed := all.size() != before.size()
+	for one: Friends.Friend in asking:
+		if not all.any(func(letter: Letter) -> bool: return letter.asked_by() == one.id):
+			var letter := _write(FRIEND + one.id, FIRST_WRITER)
+			letter.about = one.name
+			all.push_front(letter)
+			is_changed = true
+	if is_changed:
+		_keep(all, Memory.had_mail)
+	return is_changed
+
+
 static func read(id: String) -> void:
 	var all := letters()
 	for letter: Letter in all:
@@ -149,12 +173,16 @@ static func text_of(letter: Letter) -> String:
 
 
 static func name_of(letter: Letter) -> String:
+	if letter.asked_by() != "":
+		return letter.about
 	var who := Characters.find(StringName(letter.from))
 	return who.name if who != null else str(_data.people.get(letter.from, {}).get("name", "Somebody"))
 
 
 ## In assets/art, without .png.
 static func picture_of(letter: Letter) -> String:
+	if letter.asked_by() != "":
+		return FRIEND_PICTURE
 	var who := Characters.find(StringName(letter.from))
 	return who.picture if who != null else str(_data.people.get(letter.from, {}).get("picture", "mail/letter"))
 
@@ -165,6 +193,8 @@ static func _words(letter: Letter) -> Dictionary:
 		return person.hello
 	if letter.id.begins_with(DAY) and person.has("daily"):
 		return person.daily[posmod(letter.number, person.daily.size())]
+	if letter.asked_by() != "":
+		return {"title": _data.friend.title, "text": _data.friend.text.format({"name": letter.about})}
 	if letter.id.begins_with(PRIZE):
 		for words: Dictionary in _data.prizes:
 			if letter.number <= int(words.up_to) or words == _data.prizes[-1]:
@@ -186,6 +216,6 @@ static func _write(id: String, from: String) -> Letter:
 ## The oldest make room, but not with a gift in them.
 static func _keep(all: Array, had: Array[StringName], extra_gold: int = 0, extra_petals: int = 0) -> void:
 	for number: int in range(all.size() - 1, -1, -1):
-		if all.size() > MOST and not all[number].has_gift():
+		if all.size() > MOST and not all[number].has_gift() and all[number].asked_by() == "":
 			all.remove_at(number)
 	Memory.keep_mail(all.map(func(letter: Letter) -> Dictionary: return letter.to_dictionary()), had, extra_gold, extra_petals)

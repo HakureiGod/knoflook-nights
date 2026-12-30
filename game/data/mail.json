@@ -59,6 +59,7 @@
       ]
     }
   },
+  "friend": {"title": "Friends?", "text": "{name} has your code and wants to be your friend.\n\nThen you see each other in the lists, and how long you held out in every place.\n\nDo you know who this is?"},
   "prizes": [
     {"up_to": 1, "title": "You won!", "text": "First place! Nobody did better than you in {list}, a whole week long.\n\nI brought your prize myself. I didn't trust anybody else with it.\n\nAll this week there is a gold medal beside your name."},
     {"up_to": 2, "title": "Second place!", "text": "Out of everybody in {list}, only one player was better than you. One!\n\nHere is your prize. And there is a silver medal beside your name, all this week."},
@@ -67,6 +68,7 @@
     {"up_to": 0, "title": "A week of garlic", "text": "The week is over, and you came {place} in {list}.\n\nI have something for everybody who was there. A new week has begun, so go and climb!"}
   ],
   "news": [
+    {"id": "friends", "from": "merchant", "title": "Bring your friends!", "text": "The forest is more fun together.\n\nEverybody has a code of their own now. You find yours in the settings, under Friends. Send it to somebody you know, or type theirs in.\n\nAnd every list has a tab with only your friends. So who is the best of all of you?"},
     {"id": "knight", "from": "merchant", "title": "Clank, clank, clank", "text": "Did you hear that? There is a Knight in Greenwood, looking for a lost Shield.\n\nWhoever finds the Shield there will meet the owner. The Knight starts the night with two weapons at once!\n\nAnd I had all my chests repaired. They open with a much bigger bang now."},
     {"id": "prizes", "from": "merchant", "title": "Now there are prizes!", "text": "Every Monday I look at the lists of the week: the three places and the boss rush.\n\nThe best get golden petals, up to thirty, and there is something for everybody else too. Only your best place counts. The first three also get a medal beside their name.\n\nSign in with Google in the settings, or I don't know where to bring it."},
     {"id": "evolved", "from": "merchant", "title": "Four new secrets", "text": "The Sword, the Pike, the Shield and the Club can now become something bigger.\n\nThey each need one of the new charms. Which one? Your recipe book has four new pages with a riddle on each."},

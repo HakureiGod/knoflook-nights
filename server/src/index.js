@@ -9,6 +9,11 @@
 //   PUT    /me/scores   {"list": "rush.1", "day": 20800, "points": 499750, "look": "garlic_kid//"}  only your best stays
 //   GET    /lists/rush.1/all, /lists/rush.1/week, /lists/daily.1/20800   the best players, and your own place
 //   POST   /me/prizes   {"prizes": [{"week", "list", "place", "petals"}]}  what you won; only who signed in with Google
+//   GET    /me/friends  {"code", "friends", "asked", "waiting"}: see friends.js. The next three answer the same, with a "result"
+//   POST   /me/friends  {"code": "K7M4QX"}  asks whoever has that code
+//   PUT    /me/friends  {"id": "...", "yes": true}  to somebody who asked you
+//   DELETE /me/friends  {"id": "..."}  for both of you
+//   GET    /lists/rush.1/all/friends  and all other lists: only your friends and you
 //   POST   /reports     {"id": "..."}  that player has a rude name
 //   POST   /google      an address to open in the browser, to sign in
 //   GET    /google      {"result": "done", "name": "..."}  how that went: waiting, done, new (choose a name), other, failed, none
@@ -17,6 +22,7 @@
 
 import {clean} from "./names.js";
 import {begin, browse, cleanUp, forget, hasGoogle, result} from "./google.js";
+import {MOST, answer as answerFriend, ask, everybody, remove} from "./friends.js";
 import {SHOWN, readPath, readScore} from "./lists.js";
 import {claim, closedWeek, medals} from "./prizes.js";
 
@@ -50,7 +56,7 @@ async function answer(request, env) {
 	if (request.method === "OPTIONS") return new Response(null, {status: 204, headers: HEADERS});
 	if (path === "/" && request.method === "GET") return say(200, {game: "Knoflook Nights"});
 	const what = `${request.method} ${path.startsWith("/lists/") ? "/lists" : path}`;
-	if (!["/me", "/me/scores", "/me/prizes", "/reports", "/google"].includes(path) && !/^\/(lists|google)\//.test(path)) return say(404, {error: "unknown"});
+	if (!["/me", "/me/scores", "/me/prizes", "/me/friends", "/reports", "/google"].includes(path) && !/^\/(lists|google)\//.test(path)) return say(404, {error: "unknown"});
 
 	const from = request.headers.get("CF-Connecting-IP") ?? "nobody"; // only to count, never kept
 	if (!(await env.REQUESTS.limit({key: from})).success) return say(429, {error: "too_often"});
@@ -74,6 +80,12 @@ async function answer(request, env) {
 			return me ? keepScore(request, env, me) : say(404, {error: "nobody"});
 		case "POST /me/prizes":
 			return me ? say(200, {prizes: me.google ? await claim(env, me.id, hash) : []}) : say(404, {error: "nobody"});
+		case "GET /me/friends":
+			return me ? say(200, await everybody(env, me.id)) : say(404, {error: "nobody"});
+		case "POST /me/friends":
+		case "PUT /me/friends":
+		case "DELETE /me/friends":
+			return me ? changeFriends(request, env, me) : say(404, {error: "nobody"});
 		case "POST /reports":
 			return me ? report(request, env, me) : say(404, {error: "nobody"});
 		case "POST /google":
@@ -104,6 +116,15 @@ function find(env, hash) {
 
 const about = (me) => ({id: me.id, name: me.name, google: Boolean(me.google)});
 
+async function changeFriends(request, env, me) {
+	const sent = await read(request);
+	if (sent instanceof Response) return sent;
+	if (request.method !== "POST" && typeof sent.id !== "string") return say(422, {error: "player"});
+	const done = request.method === "POST" ? await ask(env, me.id, sent.code)
+		: request.method === "PUT" ? await answerFriend(env, me.id, sent.id, sent.yes === true) : await remove(env, me.id, sent.id);
+	return say(200, {...await everybody(env, me.id), result: done});
+}
+
 async function keepScore(request, env, me) {
 	const sent = await read(request);
 	if (sent instanceof Response) return sent;
@@ -112,27 +133,32 @@ async function keepScore(request, env, me) {
 	const now = Math.floor(Date.now() / 1000);
 	const closed = closedWeek();
 	const periods = score.periods.filter((period) => !score.isOfWeek(period) || period > closed); // too late for that week
-	await env.DB.batch(periods.map((period) => env.DB.prepare(
+	await env.DB.batch([env.DB.prepare("UPDATE players SET look = ?1 WHERE id = ?2 AND look != ?1").bind(score.look, me.id),
+		...periods.map((period) => env.DB.prepare(
 		"INSERT INTO scores (list, period, player_id, points, look, at) VALUES (?, ?, ?, ?, ?, ?) "
 		+ "ON CONFLICT (list, period, player_id) DO UPDATE SET points = excluded.points, look = excluded.look, at = excluded.at "
-		+ "WHERE excluded.points > scores.points").bind(score.list, period, me.id, score.points, score.look, now)));
+		+ "WHERE excluded.points > scores.points").bind(score.list, period, me.id, score.points, score.look, now))]);
 	return say(200, {});
 }
 
 async function show(env, path, me) {
 	const which = readPath(path);
 	if (which === null) return say(404, {error: "unknown"});
-	const {list, period} = which;
-	const {results} = await env.DB.prepare(
+	const {list, period, isOfFriends} = which;
+	if (isOfFriends && !me) return say(200, {best: [], you: null, needs_name: false});
+	const {results} = await (isOfFriends ? env.DB.prepare("SELECT p.id, p.name, p.is_hidden, s.points, s.look "
+		+ "FROM (SELECT friend_id AS id FROM friends WHERE player_id = ?1 UNION SELECT ?1) f "
+		+ "CROSS JOIN scores s ON s.player_id = f.id AND s.list = ?2 AND s.period = ?3 JOIN players p ON p.id = f.id "
+		+ "ORDER BY s.points DESC, s.at, s.player_id LIMIT ?4").bind(me.id, list, period, MOST + 1) : env.DB.prepare(
 		"SELECT p.id, p.name, p.is_hidden, s.points, s.look FROM scores s JOIN players p ON p.id = s.player_id "
-		+ "WHERE s.list = ? AND s.period = ? ORDER BY s.points DESC, s.at, s.player_id LIMIT ?").bind(list, period, SHOWN).all();
+		+ "WHERE s.list = ? AND s.period = ? ORDER BY s.points DESC, s.at, s.player_id LIMIT ?").bind(list, period, SHOWN)).all();
 	const best = results.map((one, number) => ({
 		place: number + 1, id: one.id, name: one.is_hidden ? HIDDEN : one.name, points: one.points, look: one.look,
 	}));
 	let you = null;
 	if (me) {
 		you = best.find((one) => one.id === me.id) ?? null;
-		const mine = you ? null : await env.DB.prepare(
+		const mine = you || isOfFriends ? null : await env.DB.prepare(
 			"SELECT points, look, at FROM scores WHERE list = ? AND period = ? AND player_id = ?").bind(list, period, me.id).first();
 		if (mine) {
 			const {above} = await env.DB.prepare("SELECT COUNT(*) AS above FROM scores WHERE list = ?1 AND period = ?2 "

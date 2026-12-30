@@ -6,6 +6,8 @@
 //   3. "Yes" goes to Google with a cookie that only this browser has; Google sends you back to /google/back.
 //   4. The server asks Google itself which account it was. Meanwhile the game asks GET /google how it went.
 
+import {move} from "./friends.js";
+
 const LASTS = 600; // seconds
 const KEPT = 3600;
 const COOKIE = "__Host-nights";
@@ -132,6 +134,7 @@ async function join(env, keyHash, google) {
 				+ "SELECT list, period, ?1, points, look, at FROM scores WHERE player_id = ?2 "
 				+ "ON CONFLICT (list, period, player_id) DO UPDATE SET points = excluded.points, look = excluded.look, at = excluded.at "
 				+ "WHERE excluded.points > scores.points").bind(known.id, mine.id),
+			...move(env, mine.id, known.id),
 			...forget(env, mine.id));
 	}
 	await env.DB.batch(steps);
@@ -143,6 +146,10 @@ export function forget(env, id) {
 	return [
 		"DELETE FROM scores WHERE player_id = ?",
 		"DELETE FROM prizes WHERE player_id = ?",
+		"DELETE FROM friends WHERE friend_id = ?1 AND player_id IN (SELECT friend_id FROM friends WHERE player_id = ?1)",
+		"DELETE FROM friends WHERE player_id = ?",
+		"DELETE FROM asked WHERE to_id = ?",
+		"DELETE FROM asked WHERE from_id = ?",
 		"DELETE FROM reports WHERE player_id = ?",
 		"DELETE FROM reports WHERE by_id = ?",
 		"DELETE FROM signins WHERE result = 'done' AND key_hash IN (SELECT key_hash FROM phones WHERE player_id = ?1 "

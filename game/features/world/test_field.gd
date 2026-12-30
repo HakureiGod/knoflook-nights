@@ -174,6 +174,7 @@ var _google_screen := GoogleScreen.new(_sounds, _online)
 var _is_first_sign_in: bool = false
 var _place_path: String = ""  # the list this night belongs to, until you know your place in it
 var _list_screen := ListScreen.new(_sounds, _online)
+var _friends_screen := FriendsScreen.new(_sounds, _online)
 var _deal_offer := DealOffer.new()
 var _deals_made := HBoxContainer.new()  # their pictures, under the gold
 var _things_bought: int = 0
@@ -571,6 +572,7 @@ func _set_up_pause() -> void:
 	add_child(_mail_screen)
 	add_child(_daily_screen)
 	add_child(_list_screen)  # over the card it opens from
+	add_child(_friends_screen)
 	add_child(_book_screen)
 	add_child(_test_screen)
 	add_child(_characters_screen)
@@ -632,6 +634,8 @@ func _notification(what: int) -> void:
 				_google_screen.close()
 			elif _name_screen.visible:
 				_name_screen.close()
+			elif _friends_screen.visible:
+				_friends_screen.go_back()
 			elif _plant_screen.visible:
 				_plant_screen.close()
 			elif _characters_screen.visible:
@@ -672,6 +676,7 @@ func _set_up_menu() -> void:
 	_menu.bar = _bar
 	add_child(_bar)  # over the screens it opens
 	move_child(_settings_screen, -1)
+	move_child(_friends_screen, -1)
 	move_child(_name_screen, -1)
 	move_child(_google_screen, -1)
 	_bar.picked.connect(_look_at)
@@ -697,10 +702,22 @@ func _set_up_menu() -> void:
 		_online.sync())
 	_settings_screen.wants_name.connect(_name_screen.begin.bind(false))
 	_name_screen.closed.connect(func() -> void:
-		if _list_screen.visible:
+		if _friends_screen.visible:
+			_friends_screen.begin()
+		elif _list_screen.visible:
 			_list_screen.refresh()
 		elif not _name_screen.was_first():
 			_settings_screen.begin())
+	_settings_screen.wants_friends.connect(_friends_screen.begin)
+	_list_screen.wants_friends.connect(_friends_screen.begin)
+	_friends_screen.wants_name.connect(_name_screen.begin.bind(false))
+	_friends_screen.closed.connect(func() -> void:
+		if _list_screen.visible:
+			_list_screen.refresh()
+		else:
+			_settings_screen.begin())
+	_mail_screen.answered.connect(_online.answer_friend)
+	_online.befriended.connect(_mail_screen.hear)
 	_settings_screen.wants_google.connect(_sign_in.bind(false))
 	_name_screen.wants_google.connect(_sign_in.bind(true))
 	_google_screen.wants_name.connect(func() -> void: _name_screen.begin(_is_first_sign_in))
@@ -729,7 +746,9 @@ func _set_up_menu() -> void:
 		_list_screen.begin(Ranks.RUSH if is_rush else Ranks.DAILY))
 	_daily_screen.closed.connect(_list_screen.hide)
 	_online.settled.connect(func(_result: Online.Result) -> void: _ask_name())
-	_online.won.connect(_menu.show_mail)
+	_online.won.connect(func() -> void:
+		_menu.show_mail()
+		_mail_screen.refresh())
 	_online.settled.connect(func(result: Online.Result) -> void:
 		if _place_path != "" and _night_end.is_on() and result == Online.Result.DONE:
 			_online.look_at(_place_path))
@@ -884,7 +903,7 @@ func _fly(step: int) -> void:
 
 
 func _may_fly() -> bool:
-	for screen: Control in [_google_screen, _name_screen, _list_screen, _settings_screen, _plant_screen, _goals_screen, _book_screen, _characters_screen, _mail_screen, _daily_screen]:
+	for screen: Control in [_google_screen, _name_screen, _friends_screen, _list_screen, _settings_screen, _plant_screen, _goals_screen, _book_screen, _characters_screen, _mail_screen, _daily_screen]:
 		if screen.visible:
 			return false
 	return _is_in_camp and _hop_left <= 0.0 and _journey == null and _sky == null and not _run_intro.visible

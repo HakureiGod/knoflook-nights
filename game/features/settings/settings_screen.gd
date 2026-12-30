@@ -6,8 +6,10 @@ signal closed
 signal save_deleted  ## they are sure
 signal wants_name
 signal wants_google
+signal wants_friends
 signal account_deleted  ## the online one; the save stays
 
+const LINK_WIDTH := 330.0
 const HAS_MUSIC := false  # its volume shows once there is music
 
 var can_delete: bool = true  ## only at the campfire, not in the middle of a night
@@ -83,14 +85,16 @@ func _add_name() -> void:
 		_add_row("Google", LevelCard.make_line("Signed in", 38, LevelCard.GOLD))
 	else:
 		_add_link("Google", "Sign in", wants_google)
+	_add_link("Friends", "Look", wants_friends)
 
 
 ## Goes to another screen.
 func _add_link(text: String, on_button: String, wants: Signal) -> void:
 	var button := Button.new()
 	button.focus_mode = Control.FOCUS_NONE
-	button.custom_minimum_size.y = 84.0
-	button.add_theme_font_size_override("font_size", 38)
+	button.custom_minimum_size = Vector2(LINK_WIDTH, 84.0)  # a long name is cut off, or it pushes everything aside
+	button.clip_text = true
+	button.add_theme_font_size_override("font_size", 38 if on_button.length() <= 9 else 30)
 	button.text = on_button
 	button.pressed.connect(func() -> void:
 		_sounds.play(&"choose")

@@ -66,11 +66,12 @@ export function readScore(sent) {
 	return {list, periods: kind.periods(day), isOfWeek: (period) => kind !== KINDS.daily && period !== 0, points, look};
 }
 
-/** "/lists/rush.1/week" and "/lists/daily.1/20800" as {list, period}, or null. */
+/** "/lists/rush.1/week" and "/lists/daily.1/20800" as {list, period, isOfFriends}, or null. With "/friends" behind it: only them. */
 export function readPath(path) {
-	const [, , list, when] = path.split("/");
+	const [, , list, when, who] = path.split("/");
+	const isOfFriends = who === "friends";
 	const kind = kindOf(list);
-	if (!kind || path.split("/").length !== 4) return null;
-	if (kind === KINDS.daily) return /^[0-9]{1,6}$/.test(when) ? {list, period: Number(when)} : null;
-	return when === "all" ? {list, period: 0} : when === "week" ? {list, period: weekOf(today())} : null;
+	if (!kind || path.split("/").length !== (isOfFriends ? 5 : 4)) return null;
+	if (kind === KINDS.daily) return /^[0-9]{1,6}$/.test(when) ? {list, period: Number(when), isOfFriends} : null;
+	return when === "all" ? {list, period: 0, isOfFriends} : when === "week" ? {list, period: weekOf(today()), isOfFriends} : null;
 }

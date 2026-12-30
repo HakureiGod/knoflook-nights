@@ -147,6 +147,7 @@ static func is_unknown() -> void:
 		key = ""
 		scores.clear()
 		has_google = false
+		Friends.forget()
 		has_old = true
 		has_old_nights = true
 	keep()
@@ -179,6 +180,7 @@ static func leave() -> void:
 	has_google = false
 	is_signing_in = false
 	scores.clear()
+	Friends.forget()
 	has_old = true
 	has_old_nights = true
 	was_asked = true

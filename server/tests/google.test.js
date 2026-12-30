@@ -72,7 +72,16 @@ test("two phones become one player with Google", async () => {
 	await ask("PUT", {name: "Other"}, second);
 	await score(second, "daily.8", 300);
 	await score(second, "daily.7", 900);
+	const friend = "b9".repeat(32);
+	await ask("PUT", {name: "Friend"}, friend);
+	const {code} = (await ask("GET", undefined, friend, "/me/friends"))[1];
+	await ask("POST", {code}, second, "/me/friends");
+	const [waits] = (await ask("GET", undefined, friend, "/me/friends"))[1].asked;
+	await ask("PUT", {id: waits.id, yes: true}, friend, "/me/friends");
 	assert.deepEqual(await signIn(second, "111"), {result: "done", name: "Nora"}, "the name of the account");
+	assert.deepEqual((await ask("GET", undefined, first, "/me/friends"))[1].friends.map((one) => one.name), ["Friend"], "friends come along");
+	assert.deepEqual((await ask("GET", undefined, friend, "/me/friends"))[1].friends.map((one) => one.name), ["Nora"], "from both sides");
+	await ask("DELETE", undefined, friend);
 	assert.equal((await ask("GET", undefined, second))[1].id, nora.id);
 	for (const [list, points] of [["daily.8", 500], ["daily.7", 900]]) {
 		const {best} = (await ask("GET", undefined, first, `/lists/${list}/${day}`))[1];

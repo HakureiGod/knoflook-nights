@@ -1,10 +1,11 @@
 class_name ListScreen
 extends ColorRect
-## The best players of a place, the daily run or the boss rush: the first fifty, and your own place. Tap somebody to report a
-## rude name. A list of this week tells about its prizes.
+## The best players of a place, the daily run or the boss rush: the first fifty, and your own place; or only your
+## friends. Tap somebody to report a rude name. A list of this week tells about its prizes.
 
 signal wants_name
 signal wants_google
+signal wants_friends
 signal closed
 
 const GUARD_SECONDS := 0.3
@@ -14,6 +15,7 @@ const TABS_AT := 150.0
 const TAB_HEIGHT := 92.0
 const ROW_HEIGHT := 104.0
 const DONE_HEIGHT := 96.0
+const FRIENDS := 2  # the third tab: of today, or of all time
 const FACE := 72.0
 const MARK := 40.0  # under a name: the medal of last week, and the red face of a hard night
 const IN_SIGHT := 6  # places you see without scrolling
@@ -29,7 +31,7 @@ const NO_INTERNET := "The list couldn't come.\nDo you have internet?"
 var _sounds: Sounds
 var _online: Online
 var _which: String = Ranks.DAILY  # one of the lists in Ranks
-var _tab: int = 0  # today or this week, yesterday or all time
+var _tab: int = 0  # today or this week, yesterday or all time, friends
 var _path: String = ""  # of the list that shows, or comes
 var _is_waiting: bool = false  # your scores go first
 var _open_since: int = 0
@@ -52,7 +54,7 @@ func _init(sounds: Sounds, online: Online) -> void:
 			_ask())
 	color = DARK
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	_title = _centred("", 60, Color.WHITE)
+	_title = centred("", 60, Color.WHITE)
 	_title.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	_title.offset_top = 48.0
 	add_child(_title)
@@ -64,8 +66,8 @@ func _init(sounds: Sounds, online: Online) -> void:
 	tabs.offset_bottom = TABS_AT + TAB_HEIGHT
 	tabs.add_theme_constant_override("separation", 16)
 	add_child(tabs)
-	for number: int in 2:
-		var tab := _make_button("", 36, false, func() -> void:
+	for number: int in 3:
+		var tab := _make_button("Friends", 30, false, func() -> void:
 			if number != _tab:
 				_sounds.play(&"choose")
 				_turn(number))
@@ -152,7 +154,9 @@ func _turn(tab: int) -> void:
 
 func _ask() -> void:
 	_is_waiting = false
-	if _tab == 0:
+	if _tab == FRIENDS:
+		_path = "%s/%s/friends" % [_which, str(Daily.date()) if _which == Ranks.DAILY else "all"]
+	elif _tab == 0:
 		_path = Ranks.path_now(_which)
 	else:
 		_path = "%s/%s" % [_which, str(Daily.date() - 1) if _which == Ranks.DAILY else "all"]
@@ -167,7 +171,7 @@ func _show_list(path: String, list: Dictionary) -> void:
 		_list.add_child(_make_button("Try again", 40, false, refresh))
 		return
 	var you := Ranks.read_line(list.you) if list.get("you") is Dictionary else null
-	_clear(_list)
+	clear(_list)
 	if _has_prizes():
 		_list.add_child(_make_prizes())
 	for sent: Variant in list.best:
@@ -175,7 +179,7 @@ func _show_list(path: String, list: Dictionary) -> void:
 			var line := Ranks.read_line(sent)
 			_list.add_child(_make_row(line, you != null and line.id == you.id))
 	if list.best.is_empty():
-		_say("Nobody was here yesterday." if _which == Ranks.DAILY and _tab == 1 else "Nobody yet.\nYou could be the first!")
+		_say("None of you were here yet." if _tab == FRIENDS else "Nobody was here yesterday." if _which == Ranks.DAILY and _tab == 1 else "Nobody yet.\nYou could be the first!")
 	_fill_foot(you if you != null and you.place > IN_SIGHT else null)
 
 
@@ -193,15 +197,15 @@ func _make_prizes() -> VBoxContainer:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 12)
 	row.add_child(ShopScreen.make_picture(Purse.PETAL, Vector2.ONE * 40.0))
-	row.add_child(_make_word("Prizes in %s" % Ranks.week_left(), 32, GoalsScreen.PINK))
+	row.add_child(make_word("Prizes in %s" % Ranks.week_left(), 32, GoalsScreen.PINK))
 	lines.add_child(row)
-	lines.add_child(_centred(Ranks.PRIZES, 22, GREY))
+	lines.add_child(centred(Ranks.PRIZES, 22, GREY))
 	return lines
 
 
 ## you: your own place, when you would have to look for it.
 func _fill_foot(you: Ranks.Line) -> void:
-	_clear(_foot)
+	clear(_foot)
 	if you != null:
 		_foot.add_child(_make_row(you, true))
 	elif Account.name == "":
@@ -209,6 +213,8 @@ func _fill_foot(you: Ranks.Line) -> void:
 		_foot.add_child(join)
 	if _has_prizes() and Account.name != "" and not Account.has_google:
 		_foot.add_child(_make_button("Sign in to win prizes", 36, true, func() -> void: wants_google.emit()))
+	if _tab == FRIENDS and Account.name != "":
+		_foot.add_child(_make_button("Friends and your code", 36, true, wants_friends.emit))
 	_foot.add_child(_make_button("Back", 44, false, close))
 
 
@@ -226,13 +232,12 @@ func _make_row(line: Ranks.Line, is_you: bool) -> Button:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 14)
 	button.add_child(row)
-	var place := _make_word(str(line.place), 40 if line.place < 1000 else 28, FIRST_THREE[line.place - 1] if line.place in [1, 2, 3] else GREY)
+	var place := make_word(str(line.place), 40 if line.place < 1000 else 28, FIRST_THREE[line.place - 1] if line.place in [1, 2, 3] else GREY)
 	place.custom_minimum_size.x = 74.0
 	place.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	row.add_child(place)
-	row.add_child(_make_face(line.look))
-	var called := _make_word(line.name, 34 if line.name.length() <= 9 else 26 if line.name.length() <= 12 else 22, Color.WHITE)
-	called.clip_text = true
+	row.add_child(make_face(line.look))
+	var called := make_name(line.name, 34 if line.name.length() <= 9 else 26 if line.name.length() <= 12 else 22, Color.WHITE)
 	var middle := VBoxContainer.new()
 	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -263,11 +268,11 @@ func _make_row(line: Ranks.Line, is_you: bool) -> Button:
 	elif _which != Ranks.DAILY:
 		big = Night.clock(Ranks.night_seconds(line.points))
 		small = "%s killed" % Purse.with_commas(Ranks.night_killed(line.points))
-	var score := _make_word(big, 40, LevelCard.GOLD)
+	var score := make_word(big, 40, LevelCard.GOLD)
 	score.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	numbers.add_child(score)
 	if small != "":
-		var count := _make_word(small, 24, GREY)
+		var count := make_word(small, 24, GREY)
 		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		numbers.add_child(count)
 	row.add_child(numbers)
@@ -279,7 +284,7 @@ func _make_row(line: Ranks.Line, is_you: bool) -> Button:
 
 
 ## Who they played as, in what they wore. Somebody from a newer game looks like the garlic.
-static func _make_face(look: String) -> TextureRect:
+static func make_face(look: String) -> TextureRect:
 	var parts := look.split("/")
 	var who := Characters.find(StringName(parts[0]))
 	var outfit := Wardrobe.Outfit.new()
@@ -298,28 +303,28 @@ static func _make_face(look: String) -> TextureRect:
 func _look_at_player(line: Ranks.Line) -> void:
 	_sounds.play(&"choose")
 	_open_since = Time.get_ticks_msec()
-	_clear(_over_list)
-	_over_list.add_child(_centred(line.name, 56, Color.WHITE))
+	clear(_over_list)
+	_over_list.add_child(centred(line.name, 56, Color.WHITE))
 	if Account.sent != "":
-		_over_list.add_child(_centred("Is this name rude? If enough players say so, it disappears.", 32, GREY))
+		_over_list.add_child(centred("Is this name rude? If enough players say so, it disappears.", 32, GREY))
 		_over_list.add_child(_make_button("Report this name", 36, false, func() -> void:
 			_online.report(line.id)
 			_sounds.play(&"poof")
-			_clear(_over_list)
-			_over_list.add_child(_centred("Thank you!", 56, Color.WHITE))
+			clear(_over_list)
+			_over_list.add_child(centred("Thank you!", 56, Color.WHITE))
 			_over_list.add_child(_make_button("Back", 44, true, _over.hide))))
 	else:
-		_over_list.add_child(_centred("Choose a name yourself, and you can report rude ones.", 32, GREY))
+		_over_list.add_child(centred("Choose a name yourself, and you can report rude ones.", 32, GREY))
 	_over_list.add_child(_make_button("Back", 44, true, _over.hide))
 	_over.show()
 
 
 func _say(text: String) -> void:
-	_clear(_list)
+	clear(_list)
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 90.0
 	_list.add_child(gap)
-	_list.add_child(_centred(text, 38, GREY))
+	_list.add_child(centred(text, 38, GREY))
 
 
 func _is_too_soon() -> bool:
@@ -345,13 +350,13 @@ static func _paint(button: Button, is_golden: bool) -> void:
 				LevelCard.make_box(Color(0.3, 0.24, 0.1), LevelCard.GOLD) if is_golden else LevelCard.make_box(PAPER, EDGE))
 
 
-static func _clear(box: Container) -> void:
+static func clear(box: Container) -> void:
 	for old: Node in box.get_children():
 		box.remove_child(old)
 		old.queue_free()
 
 
-static func _make_word(text: String, font_size: int, colour: Color) -> Label:
+static func make_word(text: String, font_size: int, colour: Color) -> Label:
 	var word := LevelCard.make_line(text, font_size, colour)
 	word.autowrap_mode = TextServer.AUTOWRAP_OFF
 	word.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -359,7 +364,15 @@ static func _make_word(text: String, font_size: int, colour: Color) -> Label:
 	return word
 
 
-static func _centred(text: String, font_size: int, colour: Color) -> Label:
+## Of a player: cut off where there is no more room.
+static func make_name(text: String, font_size: int, colour: Color) -> Label:
+	var word := make_word(text, font_size, colour)
+	word.clip_text = true
+	word.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return word
+
+
+static func centred(text: String, font_size: int, colour: Color) -> Label:
 	var line := LevelCard.make_line(text, font_size, colour)
 	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	return line
