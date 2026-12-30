@@ -103,6 +103,11 @@ func boost(what: StringName) -> float:
 	return maxf(LEAST_BOOST, 1.0 + _boosts.get(what, 0.0) + lasting.get(what, 0.0)) * lent
 
 
+## The same for what is nothing without a charm: 0.08 is 8%.
+func extra(what: StringName) -> float:
+	return boost(what) - 1.0
+
+
 ## Adds gold that was found, with its boost, and returns how much that came to. What is less than one coin counts
 ## with the next.
 func earn(found: int) -> int:
@@ -120,6 +125,10 @@ func weapon(id: StringName) -> WeaponKind:
 			found.burn_seconds *= (1.0 + lasting.get(&"burning", 0.0)) * boost(&"staying")
 			found.stay_seconds *= boost(&"staying")
 			found.poison_seconds *= boost(&"staying")
+			if &"push" in found.helped_by:
+				found.knockback *= boost(&"push")
+			if &"again" in found.helped_by:
+				found.again_chance = extra(&"again")
 			if found.attack == &"light":
 				found.turn_seconds /= 1.0 + lasting.get(&"beam_turn", 0.0)
 				found.reach *= 1.0 + lasting.get(&"beam_reach", 0.0)
@@ -232,7 +241,7 @@ func choose(id: StringName) -> void:
 	for charm: Dictionary in _charms + [_extra]:
 		if StringName(charm.id) == id:
 			var what := StringName(charm.boosts)
-			_boosts[what] = _boosts.get(what, 0.0) + charm.part
+			_boosts[what] = _boosts.get(what, 0.0) + (charm.part if level_of(id) == 0 else charm.get("more", charm.part))
 	if id != StringName(_extra.id):
 		_levels[id] = level_of(id) + 1
 
@@ -407,12 +416,12 @@ func _card(from: Dictionary, card_level: int, is_last: bool = false) -> Card:
 	var card := Card.new()
 	card.id = StringName(from.id)
 	card.name = from.name
-	card.text = from.text
+	card.text = from.texts[card_level - 2] if card_level > 1 and from.has("texts") else from.text
 	card.level = card_level
 	card.is_last = is_last
 	if from.has("boosts"):
 		for one: WeaponKind in weapons():
-			if from.boosts in one.helped_by:
+			if from.get("helps", from.boosts) in one.helped_by:
 				card.works_with.append(one.id)
 	for one: WeaponKind in _weapons:
 		if one.needs == card.id and level_of(one.evolves_from) > 0:

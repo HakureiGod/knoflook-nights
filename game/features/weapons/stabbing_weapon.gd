@@ -45,7 +45,7 @@ func tick(horde: Horde, hero: Vector2) -> void:
 	if not _is_anybody_there(horde, hero):
 		_wait = 0.0  # ready, as soon as someone is in the way
 		return
-	_wait += kind.seconds
+	_wait += pause()
 	_age = 0.0
 	_stabbed = direction
 	for way: Vector2 in _ways(direction):

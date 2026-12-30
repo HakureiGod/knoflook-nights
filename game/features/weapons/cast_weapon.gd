@@ -37,7 +37,7 @@ func tick(horde: Horde, hero: Vector2) -> void:
 	if found.is_empty():
 		_wait = 0.0  # ready, as soon as someone comes near
 		return
-	_wait = maxf(_wait, -Horde.TICK) + kind.seconds
+	_wait = maxf(_wait, -Horde.TICK) + pause()
 	_age = 0.0
 	_has_left = false
 	_has_hit = false

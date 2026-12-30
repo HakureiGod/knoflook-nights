@@ -119,7 +119,7 @@ func _begin_dive(horde: Horde, hero: Vector2) -> void:
 	var target := _best_group(horde, hero)
 	if target == Vector2.INF:
 		return
-	_wait = kind.seconds
+	_wait = pause()
 	_is_diving = true
 	_from = ground()
 	_to = target + (target - _from).normalized() * PAST

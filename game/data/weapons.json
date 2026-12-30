@@ -27,7 +27,7 @@
       "name": "Pickaxe",
       "text": "Thrown at the nearest enemy",
       "attack": "thrown",
-      "helped_by": ["damage", "reach", "pace"],
+      "helped_by": ["damage", "reach", "pace", "push", "again"],
       "damage": 14,
       "damage_spread": 2,
       "seconds": 1.3,
@@ -50,7 +50,7 @@
       "name": "Frying Pan",
       "text": "Swings and knocks enemies back",
       "attack": "swung",
-      "helped_by": ["damage", "reach", "pace"],
+      "helped_by": ["damage", "reach", "pace", "push", "again"],
       "damage": 13,
       "damage_spread": 2,
       "seconds": 1.2,
@@ -67,7 +67,7 @@
         { "text": "Faster, and 12 more damage", "seconds": -0.2, "damage": 12 }
       ]
     },
-    {"id": "sword", "name": "Sword", "text": "Two quick cuts at the nearest enemy", "attack": "cuts", "helped_by": ["damage", "reach", "pace"], "damage": 10, "damage_spread": 1, "seconds": 1.15, "reach": 2.2, "width": 75, "count": 2, "knockback": 0.25, "levels": [
+    {"id": "sword", "name": "Sword", "text": "Two quick cuts at the nearest enemy", "attack": "cuts", "helped_by": ["damage", "reach", "pace", "again"], "damage": 10, "damage_spread": 1, "seconds": 1.15, "reach": 2.2, "width": 75, "count": 2, "knockback": 0.25, "levels": [
       {"text": "4 more damage", "damage": 4},
       {"text": "One more cut", "count": 1},
       {"text": "Wider cuts", "width": 30},
@@ -76,7 +76,7 @@
       {"text": "5 more damage", "damage": 5},
       {"text": "One more cut, and 5 more damage", "count": 1, "damage": 5}
     ]},
-    {"id": "pike", "name": "Pike", "text": "A long stab in the direction you walk", "attack": "stab", "helped_by": ["damage", "reach", "pace"], "damage": 22, "damage_spread": 2, "seconds": 1.1, "reach": 3.8, "width": 0.55, "count": 1, "knockback": 0.8, "levels": [
+    {"id": "pike", "name": "Pike", "text": "A long stab in the direction you walk", "attack": "stab", "helped_by": ["damage", "reach", "pace", "push", "again"], "damage": 22, "damage_spread": 2, "seconds": 1.1, "reach": 3.8, "width": 0.55, "count": 1, "knockback": 0.8, "levels": [
       {"text": "Stabs behind you too", "count": 1},
       {"text": "7 more damage", "damage": 7},
       {"text": "A longer pike", "reach": 0.8},
@@ -92,7 +92,7 @@
       "name": "Fishing Line",
       "text": "Flung at the farthest enemy, hits all in between",
       "attack": "cast",
-      "helped_by": ["damage", "reach", "pace"],
+      "helped_by": ["damage", "reach", "pace", "push", "again"],
       "damage": 13,
       "damage_spread": 2,
       "seconds": 1.45,
@@ -116,7 +116,7 @@
       "name": "Fireball",
       "text": "Explodes and sets enemies on fire",
       "attack": "exploding",
-      "helped_by": ["damage", "reach", "pace", "staying"],
+      "helped_by": ["damage", "reach", "pace", "staying", "again"],
       "damage": 14,
       "damage_spread": 2,
       "seconds": 1.35,
@@ -136,7 +136,7 @@
         { "text": "A bigger explosion, and 7 more damage", "splash": 0.3, "damage": 7 }
       ]
     },
-    {"id": "shield", "found_in": "greenwood", "name": "Shield", "text": "Circles around you, and now and then stops a whole hit", "attack": "guard", "helped_by": ["damage", "reach", "pace"], "damage": 10, "damage_spread": 1, "seconds": 2.2, "reach": 1.6, "splash": 0.55, "count": 1, "knockback": 1.3, "block_seconds": 15, "levels": [
+    {"id": "shield", "found_in": "greenwood", "name": "Shield", "text": "Circles around you, and now and then stops a whole hit", "attack": "guard", "helped_by": ["damage", "reach", "pace", "push"], "damage": 10, "damage_spread": 1, "seconds": 2.2, "reach": 1.6, "splash": 0.55, "count": 1, "knockback": 1.3, "block_seconds": 15, "levels": [
       {"text": "One more shield", "count": 1},
       {"text": "Stops a hit again sooner", "block_seconds": -3},
       {"text": "6 more damage", "damage": 6},
@@ -145,7 +145,7 @@
       {"text": "Stops a hit again sooner", "block_seconds": -2},
       {"text": "One more shield, and 8 more damage", "count": 1, "damage": 8}
     ]},
-    {"id": "club", "unlocked_by": "treant", "name": "Club", "text": "Smashes the ground and stuns everyone around you", "attack": "smash", "helped_by": ["damage", "reach", "pace"], "damage": 22, "damage_spread": 3, "seconds": 2.3, "reach": 2.0, "splash": 2.4, "count": 1, "knockback": 0.5, "stun_seconds": 0.8, "levels": [
+    {"id": "club", "unlocked_by": "treant", "name": "Club", "text": "Smashes the ground and stuns everyone around you", "attack": "smash", "helped_by": ["damage", "reach", "pace", "push", "again"], "damage": 22, "damage_spread": 3, "seconds": 2.3, "reach": 2.0, "splash": 2.4, "count": 1, "knockback": 0.5, "stun_seconds": 0.8, "levels": [
       {"text": "8 more damage", "damage": 8},
       {"text": "A wider smash", "splash": 0.5},
       {"text": "Stuns longer", "stun_seconds": 0.5},
@@ -187,7 +187,7 @@
       "name": "Potion",
       "text": "Poisons a group. When one dies, the poison jumps on",
       "attack": "bottle",
-      "helped_by": ["damage", "reach", "pace", "staying"],
+      "helped_by": ["damage", "reach", "pace", "staying", "again"],
       "damage": 7,
       "damage_spread": 1,
       "seconds": 2.1,
@@ -242,7 +242,7 @@
       "text": "Bores through everything",
       "riddle": "It needs something that makes every blade sharper",
       "attack": "circling",
-      "helped_by": ["damage", "reach", "pace"],
+      "helped_by": ["damage", "reach", "pace", "push"],
       "damage": 34,
       "damage_spread": 4,
       "seconds": 1.9,
@@ -265,7 +265,7 @@
       "text": "Every swing leaves fire",
       "riddle": "It needs something that glows and keeps a pan warm",
       "attack": "burning",
-      "helped_by": ["damage", "reach", "pace", "staying"],
+      "helped_by": ["damage", "reach", "pace", "staying", "push", "again"],
       "damage": 32,
       "damage_spread": 4,
       "seconds": 1.0,
@@ -290,7 +290,7 @@
       "text": "Wakes a sea monster",
       "riddle": "It needs something shiny that no fish can resist",
       "attack": "leaping",
-      "helped_by": ["damage", "reach", "pace"],
+      "helped_by": ["damage", "reach", "pace", "push", "again"],
       "damage": 58,
       "damage_spread": 6,
       "seconds": 1.2,
@@ -313,7 +313,7 @@
       "text": "Dives at enemies and leaves a trail of fire",
       "riddle": "It needs something small that keeps a lamp burning",
       "attack": "diving",
-      "helped_by": ["damage", "reach", "pace", "staying"],
+      "helped_by": ["damage", "reach", "pace", "staying", "push", "again"],
       "damage": 48,
       "damage_spread": 5,
       "seconds": 2.0,
@@ -365,7 +365,7 @@
       "text": "Poisoned enemies burst and poison everyone near",
       "riddle": "It needs something that grows where it is dark and damp",
       "attack": "bottle",
-      "helped_by": ["damage", "reach", "pace", "staying"],
+      "helped_by": ["damage", "reach", "pace", "staying", "again"],
       "damage": 28,
       "damage_spread": 3,
       "seconds": 1.7,
@@ -394,7 +394,7 @@
       "text": "A hot trail that spits garlic",
       "riddle": "It needs a second weapon, one that belongs in a kitchen",
       "attack": "sizzling",
-      "helped_by": ["damage", "reach", "pace", "staying"],
+      "helped_by": ["damage", "reach", "pace", "staying", "push"],
       "damage": 38,
       "damage_spread": 3,
       "seconds": 0.38,

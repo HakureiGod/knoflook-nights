@@ -28,7 +28,7 @@ func tick(horde: Horde, hero: Vector2) -> void:
 	if nearest(horde, hero, 1).is_empty():
 		_wait = 0.0  # ready, as soon as someone comes near
 		return
-	_wait = maxf(_wait, -Horde.TICK) + kind.seconds
+	_wait = maxf(_wait, -Horde.TICK) + pause()
 	_cuts_left = kind.count
 	_cut(horde, hero)
 

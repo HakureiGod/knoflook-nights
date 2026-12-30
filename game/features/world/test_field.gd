@@ -108,6 +108,7 @@ var _clove_view := CloveView.new(_cloves)
 var _coins := Cloves.new()  # they move just like cloves
 var _coin_view := CoinView.new(_coins)
 var _arsenal := Arsenal.new()
+var _charm_work := CharmWork.new()
 var _health := Health.new()
 var _lives_left: int = 0  # how often the hero can still get up tonight
 var _picks_weapon: bool = false  # a second one, as soon as the night has begun
@@ -1100,6 +1101,7 @@ func _build_world() -> void:
 	world.add_child(_flock_warning)
 	world.add_child(_pointers)
 	_horde.hurt.connect(_numbers.add)
+	_horde.hurt_double.connect(_numbers.add_double)
 	_horde.leaps.leapt.connect(func(at: Vector2) -> void:
 		if at.distance_to(_hero.place) < CROAKS_WITHIN and _since_croak > CROAK_AGAIN:
 			_since_croak = 0.0
@@ -1162,6 +1164,7 @@ func _move_horde(delta: float) -> void:
 		_horde.tick(_hero.place, _hero.heading)
 		_hero.slowed = _horde.webs.hero_part() * (WADES if _map.is_shallow(floori(_hero.place.x), floori(_hero.place.y)) else 1.0)
 		if _health.left > 0:
+			_charm_work.tick(_level_up.build, _horde, _hero.place, _health.part())
 			_arsenal.tick(_horde, _hero.place)
 			if _hunt.tick(_horde, _hero.place) > 0:
 				_sounds.play(&"poof", randf_range(1.5, 1.8))
@@ -2197,6 +2200,7 @@ func _use_build() -> void:
 	_arsenal.use(_level_up.build.weapons())
 	_count_goal(&"weapons", _level_up.build.weapons().size())
 	_hero.speed = Hero.SPEED * _level_up.build.boost(&"walking")
+	_health.mending = _level_up.build.extra(&"mending")
 	_kept = _kept_for_anvil()
 	var evolving := _level_up.build.ready_to_evolve()
 	if _evolve_hint.show_ready(evolving.filter(func(id: StringName) -> bool: return id not in _kept)):

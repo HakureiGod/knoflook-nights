@@ -13,6 +13,8 @@ const RISE := 12.0  # pixels
 const HEIGHT := 1.0  # metres above the feet
 const HEALED_HEIGHT := 2.0  # clear of the hero's face
 const HEALED := Color("9af06a")
+const DOUBLED := Color("ffd23c")
+const DOUBLED_SIZE := 2.0
 const PLUS_EDGE := Color("180d1e")
 const MOST := 40  # at once; the oldest makes room
 const CALM := 10  # up to this many at once, every number shows
@@ -26,6 +28,7 @@ var _places: Array[Vector3] = []
 var _texts: Array[String] = []
 var _ages: Array[float] = []
 var _heals: Array[bool] = []
+var _doubles: Array[bool] = []
 var _usual: float = 0.0  # damage of the last hits, about
 
 
@@ -40,6 +43,12 @@ func add(place: Vector2, damage: int) -> void:
 		_add(place, damage, false)
 
 
+## A lucky hit: bigger and golden.
+func add_double(place: Vector2, damage: int) -> void:
+	if _ages.size() < CROWDED:
+		_add(place, damage, false, true)
+
+
 ## Whether a number shows. The more there are already, the bigger it has to be.
 static func is_worth_it(damage: int, usual: float, at_once: int) -> bool:
 	if at_once < CALM:
@@ -51,13 +60,14 @@ func add_healing(place: Vector2, health: int) -> void:
 	_add(place, health, true)
 
 
-func _add(place: Vector2, amount: int, heals: bool) -> void:
+func _add(place: Vector2, amount: int, heals: bool, is_double: bool = false) -> void:
 	if _ages.size() >= MOST:
 		_remove_first()
 	_places.append(Vector3(place.x, HEALED_HEIGHT if heals else HEIGHT, place.y))
 	_texts.append(str(amount))
 	_ages.append(0.0)
 	_heals.append(heals)
+	_doubles.append(is_double)
 
 
 ## How visible a number of this age is, 0 to 1.
@@ -79,15 +89,16 @@ func _draw() -> void:
 	for i: int in _ages.size():
 		var part := _ages[i] / SECONDS
 		var up := RISE * (1.0 - (1.0 - part) * (1.0 - part))  # quick at first
-		var see_through := Color(HEALED if _heals[i] else Color.WHITE, strength(_ages[i]))
+		var see_through := Color(HEALED if _heals[i] else DOUBLED if _doubles[i] else Color.WHITE, strength(_ages[i]))
 		var text := _texts[i]
-		var width := STEP * text.length()
-		var corner := (_camera.unproject_position(_places[i]) - Vector2(width / 2.0, up + DIGIT.y)).round()
+		var size := DOUBLED_SIZE if _doubles[i] else 1.0
+		var width := STEP * size * text.length()
+		var corner := (_camera.unproject_position(_places[i]) - Vector2(width / 2.0, up + DIGIT.y * size)).round()
 		if _heals[i]:
 			_draw_plus(corner + Vector2(-6.0, 1.0), see_through)
 		for number: int in text.length():
 			var source := Rect2(Vector2(ORDER.find(text[number]) * DIGIT.x, 0.0), DIGIT)
-			draw_texture_rect_region(DIGITS, Rect2(corner + Vector2(number * STEP, 0.0), DIGIT), source, see_through)
+			draw_texture_rect_region(DIGITS, Rect2(corner + Vector2(number * STEP * size, 0.0), DIGIT * size), source, see_through)
 
 
 func _draw_plus(corner: Vector2, colour: Color) -> void:
@@ -103,3 +114,4 @@ func _remove_first() -> void:
 	_texts.pop_front()
 	_ages.pop_front()
 	_heals.pop_front()
+	_doubles.pop_front()

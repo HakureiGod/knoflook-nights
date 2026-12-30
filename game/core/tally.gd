@@ -21,6 +21,8 @@ func rows(build: Build) -> Array[Row]:
 		found.append(_row(kind.id, _with_before(kind)))
 	if build.level_of(Finds.GRAVE_CANDLE) > 0:
 		found.append(_row(Finds.GRAVE_CANDLE, _damage.get(Finds.GRAVE_CANDLE, 0)))
+	if build.level_of(CharmWork.ROSE) > 0:
+		found.append(_row(CharmWork.ROSE, _damage.get(CharmWork.ROSE, 0)))
 	found.sort_custom(func(one: Row, other: Row) -> bool: return one.damage > other.damage)
 	return found
 

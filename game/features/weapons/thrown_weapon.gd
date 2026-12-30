@@ -42,7 +42,7 @@ func tick(horde: Horde, hero: Vector2) -> void:
 		if nearest(horde, hero, 1).is_empty():
 			_wait = 0.0  # ready, as soon as someone comes near
 		else:
-			_wait += kind.seconds
+			_wait += pause()
 			_to_throw = kind.count
 			_ticks_to_throw = 0
 	if _to_throw > 0:

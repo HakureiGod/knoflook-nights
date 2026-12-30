@@ -26,7 +26,7 @@ const LID_UP := 9.0  # chest pixels
 const COINS := 9  # for every upgrade
 const COIN_PIXEL := 6.0
 const COIN_GRAVITY := 2300.0
-const ROW := Vector2(620.0, 128.0)
+const ROW := Vector2(690.0, 172.0)
 const ROW_GAP := 14.0
 const LIGHTS: Dictionary = {1: Color("f4f6ff"), 3: Color("5cb4ff"), 5: Color("ffd541")}
 const NOTES: Array[int] = [0, 4, 7, 12, 16]  # half steps: each item sounds higher
@@ -237,7 +237,7 @@ func _make_row(card: Build.Card) -> Panel:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_stylebox_override("panel", LevelCard.make_box(Color(0.1, 0.15, 0.2, 0.96), LevelCard.GOLD if card.is_last else _light))
 	var icon := LevelCard.make_icon(card.id, 96.0)
-	icon.position = Vector2(16.0, 16.0)
+	icon.position = Vector2(16.0, 38.0)
 	icon.size = Vector2.ONE * 96.0
 	row.add_child(icon)
 	var lines := VBoxContainer.new()

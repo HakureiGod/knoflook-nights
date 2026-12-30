@@ -7,6 +7,8 @@ extends RefCounted
 
 ## Someone was hit, at this place.
 signal hurt(place: Vector2, damage: int)
+## The same instead of hurt, when luck doubled it.
+signal hurt_double(place: Vector2, damage: int)
 signal hit_by(weapon: StringName, damage: int)  ## the health it really took, from enemies only
 signal died(place: Vector2, kind: int)
 ## A cloud of poison bursts here, or poison goes from one enemy to another.
@@ -28,6 +30,7 @@ const PARKED: Array[StringName] = [&"count", &"standing", &"x", &"z", &"old_x", 
 
 const HERO_RADIUS := 0.45
 const SWIM_FASTER := 0.4  # they are fast already, so only this part of the night's extra speed counts in the water
+const HONEY_TICKS := 45
 const SLOW_TICKS := 18  # so it lasts until the next hurt
 const TOUCH := 0.2  # metres; enemies stop just short of the hero
 ## How much of an overlap is solved at once. Each pair is looked at every second tick, to spread the work.
@@ -55,6 +58,11 @@ var standing: int = 0
 var replaces_dead: bool = false
 var speed_part: float = 1.0  ## 1 is the normal speed for everyone
 var boss_weak: float = 1.0  ## times the damage a boss takes now
+## What the charms do with every hit of a weapon.
+var damage_part: float = 1.0
+var boss_part: float = 1.0  ## on top of it
+var lucky: float = 0.0  ## the chance of double damage
+var honey: float = 0.0  ## how much slower whoever was hit walks
 var health_part: float = 1.0  ## how much more health than usual new ones have now
 var burrows: Burrows  ## those under the ground
 var webs := Webs.new()
@@ -622,11 +630,25 @@ func hurt_one(i: int, hero: Vector2, weapon: WeaponKind) -> bool:
 
 ## Takes this much health. weapon: whose work it is, for the result. When the enemy dies, another takes its number. Returns whether it died.
 func wound(i: int, hero: Vector2, damage: int, weapon: StringName = &"", flashes: bool = true) -> bool:
-	if boss_weak != 1.0 and _kinds[kind[i]].is_boss:
+	var is_boss := _kinds[kind[i]].is_boss
+	var is_double := false
+	if boss_weak != 1.0 and is_boss:
 		damage = roundi(damage * boss_weak)
 	if weapon != &"" and not _kinds[kind[i]].stands():
+		var part := damage_part * (boss_part if is_boss or _kinds[kind[i]].has_chest else 1.0)
+		if part != 1.0:
+			damage = floori(damage * part + _luck.randf())  # by luck, or a small hit would never notice
+		is_double = lucky > 0.0 and _luck.randf() < lucky
+		if is_double:
+			damage *= 2
+		if honey > 0.0 and not is_boss and (_ticks >= _slow_until[i] or _slow_part[i] >= 1.0 - honey):
+			_slow_until[i] = _ticks + HONEY_TICKS
+			_slow_part[i] = 1.0 - honey
 		hit_by.emit(weapon, mini(damage, health[i]))
-	hurt.emit(Vector2(x[i], z[i]), damage)
+	if is_double:
+		hurt_double.emit(Vector2(x[i], z[i]), damage)
+	else:
+		hurt.emit(Vector2(x[i], z[i]), damage)
 	health[i] -= damage
 	if health[i] <= 0:
 		kill(i, hero)
@@ -685,15 +707,29 @@ func touch_damage(hero: Vector2) -> int:
 	for i: int in count:
 		var away_x := x[i] - hero.x
 		var away_z := z[i] - hero.y
-		if absf(away_x) > furthest or absf(away_z) > furthest or rising[i] != 0.0 or _ticks < _dazed_until[i]:
+		if absf(away_x) > furthest or absf(away_z) > furthest or _ticks < _dazed_until[i]:
 			continue
-		var my_kind := _kinds[kind[i]]
-		if my_kind.moves == &"leap" and mood[i] == Flight.DIVE and Leaps.passes_over(phase[i]):
-			continue
-		var near := HERO_RADIUS + my_kind.radius + TOUCH
-		if away_x * away_x + away_z * away_z < near * near:
-			most = maxi(most, my_kind.damage)
+		if _touches(i, away_x, away_z):
+			most = maxi(most, _kinds[kind[i]].damage)
 	return most
+
+
+func _touches(i: int, away_x: float, away_z: float) -> bool:
+	var my_kind := _kinds[kind[i]]
+	if rising[i] != 0.0 or my_kind.moves == &"leap" and mood[i] == Flight.DIVE and Leaps.passes_over(phase[i]):
+		return false
+	var near := HERO_RADIUS + my_kind.radius + TOUCH
+	return away_x * away_x + away_z * away_z < near * near
+
+
+## Hurts everyone who touches the hero. Returns whether there was anybody.
+func prick(hero: Vector2, damage: int, charm: StringName) -> bool:
+	var has_pricked := false
+	for i: int in range(count - 1, -1, -1):  # backwards, because the dead leave the lists
+		if not stands(i) and _touches(i, x[i] - hero.x, z[i] - hero.y):
+			has_pricked = true
+			wound(i, hero, damage, charm)
+	return has_pricked
 
 
 ## Pushes everyone near this place away from it.

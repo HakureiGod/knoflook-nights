@@ -62,7 +62,7 @@ func tick(horde: Horde, hero: Vector2) -> void:
 	if found.is_empty():
 		_wait = 0.0  # ready, as soon as someone comes near
 		return
-	_wait += kind.seconds
+	_wait += pause()
 	_age = 0.0
 	_has_hit = false
 	_side = 1.0 if horde.x[found[0]] >= hero.x else -1.0

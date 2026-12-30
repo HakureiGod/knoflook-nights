@@ -43,6 +43,7 @@ var poison_jumps: int = 0  ## how many times it can go on like that
 var poison_burst: float = 0.0  ## whoever dies of it bursts: everyone within poison_reach gets it, and this times the damage
 var block_seconds: float = 0.0  ## for a shield: how long until it can stop a hit again; 0 is never
 var stun_seconds: float = 0.0  ## how long whoever it hits stands dazed
+var again_chance: float = 0.0  ## that it attacks twice; only a charm gives this
 var riddle: String = ""  ## for a recipe you haven't found: a hint about what is missing
 var unlocked_by: StringName = &""  ## the goal that lets it come as a card; &"" is from the start
 var found_in: StringName = &""  ## the place where it lies hidden until you find it

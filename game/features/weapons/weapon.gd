@@ -4,6 +4,8 @@ extends Node3D
 
 const ART := "res://assets/art/weapons/"
 
+const AGAIN_SECONDS := 0.3  # until the second time
+
 ## It did something you should hear.
 signal struck(sound: StringName)
 
@@ -11,6 +13,8 @@ signal struck(sound: StringName)
 signal healed(health: int)
 
 var kind: WeaponKind
+
+var _is_second: bool = false
 
 
 ## The weapon's numbers, after every level.
@@ -21,6 +25,12 @@ func use(new_kind: WeaponKind) -> void:
 ## Call once every horde tick.
 func tick(_horde: Horde, _hero: Vector2) -> void:
 	pass
+
+
+## The seconds until the next attack. Call it once for every attack: with luck it comes at once, but never a third time.
+func pause() -> float:
+	_is_second = not _is_second and kind.again_chance > 0.0 and randf() < kind.again_chance
+	return minf(AGAIN_SECONDS, kind.seconds) if _is_second else kind.seconds
 
 
 ## Call once a frame. between: how far we are from the last tick (0) to the next (1).
