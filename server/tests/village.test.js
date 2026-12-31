@@ -17,10 +17,11 @@ class Phone {
 		this.line = new WebSocket(`ws://127.0.0.1:8807/village?look=${look}`, ["knoflook", `key.${key(number)}`]);
 		this.line.onmessage = ({data}) => this.heard.push(data === "pong" ? data : JSON.parse(data));
 		this.line.onclose = ({code}) => { this.closed = code; };
+		this.line.onerror = () => { this.closed ??= 1006; }; // all that Node 22.23 says when the server refuses
 	}
 
 	async next(what = () => true) {
-		for (let tries = 0; tries < 700; tries++) {
+		for (let tries = 0; tries < 200; tries++) {
 			const found = this.heard.findIndex(what);
 			if (found >= 0) return this.heard.splice(0, found + 1).at(-1);
 			if (this.closed) return null;
