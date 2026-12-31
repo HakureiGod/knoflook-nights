@@ -108,8 +108,9 @@ test("the fire is everybody's", async () => {
 	assert.equal(cooled({heat: 10, at: 1000}, 21_000), 8);
 	assert.equal(cooled({heat: 1, at: 0}, 1e9), 0);
 	assert.equal(cooled(null, 5), 0);
-	const one = new Phone(6), two = new Phone(7);
+	const one = new Phone(6);
 	await one.next();
+	const two = new Phone(7);
 	await two.next();
 	await one.next((said) => said.in);
 	const first = (said) => Array.isArray(said) && said[0] === 2;
@@ -130,8 +131,9 @@ test("the fire is everybody's", async () => {
 });
 
 test("the ball", async () => {
-	const one = new Phone(9), two = new Phone(10);
-	await one.next();
+	const one = new Phone(9);
+	await one.next(); // the first one to come is number 1
+	const two = new Phone(10);
 	await two.next();
 	const kick = (said) => Array.isArray(said) && said[0] === 3;
 	for (const wrong of [[3, 1, 2, 3], [3, 1, 2, 30, 0], [3, 100, 2, 3, 0], [3, 1, 2, "3", 0]]) one.say(...wrong);
