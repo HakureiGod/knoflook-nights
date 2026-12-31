@@ -5,6 +5,8 @@ extends Control
 
 const KEEP_PURSE_EVERY := 60.0  # seconds; also whenever you leave the app
 const FIRE_REACH := 5.5  # metres; its light
+const ANSWERS_WITHIN := 4.0  # metres: a villager who sees your bubble
+const ANSWER_SECONDS := 0.9
 const DEAL_ICON := 44.0
 const PLACE := "res://data/places/%s.json"
 const WAVES := "res://data/waves/%s.json"
@@ -151,6 +153,12 @@ var _crowd_view := CrowdView.new()
 var _village_view := VillageView.new()
 var _villagers := Villagers.new()
 var _visit_bar := VisitBar.new()
+var _others := Others.new()
+var _village_line := VillageLine.new()
+var _name_tags: NameTags
+var _player_card: PlayerCard
+var _answer_left: float = 0.0  # until a villager answers your bubble
+var _answer: int = 0
 var _is_visiting: bool = false  # walking through the village
 var _characters_screen := CharactersScreen.new(_sounds)
 var _goals_screen := GoalsScreen.new(_sounds)
@@ -637,6 +645,11 @@ func _notification(what: int) -> void:
 				_pause_screen.open_again()
 			else:
 				_pause()
+			if what == NOTIFICATION_APPLICATION_PAUSED:
+				_village_line.stop()
+		NOTIFICATION_APPLICATION_RESUMED:
+			if _is_visiting:
+				_meet_others()
 		NOTIFICATION_WM_GO_BACK_REQUEST:
 			if _google_screen.visible:
 				_google_screen.close()
@@ -666,6 +679,8 @@ func _notification(what: int) -> void:
 				_test_screen.close()
 			elif _is_in_camp:
 				get_tree().quit()
+			elif _player_card.visible:
+				_player_card.close()
 			elif _is_visiting:
 				_end_visit()
 			elif _pause_screen.is_counting():
@@ -684,8 +699,7 @@ func _leave() -> void:
 
 func _set_up_menu() -> void:
 	_menu.bar = _bar
-	add_child(_visit_bar)
-	_visit_bar.left.connect(_end_visit)
+	_set_up_visit()
 	add_child(_bar)  # over the screens it opens
 	move_child(_settings_screen, -1)
 	move_child(_friends_screen, -1)
@@ -718,6 +732,8 @@ func _set_up_menu() -> void:
 			_friends_screen.begin()
 		elif _list_screen.visible:
 			_list_screen.refresh()
+		elif _is_visiting:
+			_meet_others()
 		elif not _name_screen.was_first():
 			_settings_screen.begin())
 	_settings_screen.wants_friends.connect(_friends_screen.begin)
@@ -1015,6 +1031,8 @@ func _camera_at_camp() -> Vector3:
 func _begin_visit() -> void:
 	_is_visiting = true
 	_visit_bar.begin()
+	_others.begin()
+	_meet_others()
 	if not Memory.visit(Daily.date(), VISIT_PETALS):
 		return
 	var news := Goals.Goal.new()
@@ -1029,8 +1047,8 @@ func _begin_visit() -> void:
 func _end_visit() -> void:
 	if not _is_visiting:
 		return
-	_is_visiting = false
-	_visit_bar.hide()
+	_stop_visit()
+	_online.look_for_friends()  # somebody may have asked you
 	_goal_banner.stop()
 	_steering.release()
 	_sounds.play(&"poof")
@@ -1045,10 +1063,88 @@ func _end_visit() -> void:
 	_bring_menu()
 
 
+func _set_up_visit() -> void:
+	_name_tags = NameTags.new(_others, _camera, _screen)
+	add_child(_name_tags)
+	add_child(_visit_bar)
+	_player_card = PlayerCard.new(_sounds, _online)
+	add_child(_player_card)
+	add_child(_village_line)
+	_visit_bar.left.connect(_end_visit)
+	_visit_bar.wants_name.connect(_name_screen.begin.bind(false))
+	_visit_bar.showed.connect(_show_emote)
+	_village_line.changed.connect(func() -> void: _visit_bar.show_state(_village_line))
+	_village_line.came.connect(_others.come)
+	_village_line.went.connect(func(number: int) -> void:
+		_player_card.forget(number)
+		_others.leave(number))
+	_village_line.showed.connect(_others.show_emote)
+	_online.settled.connect(func(_result: Online.Result) -> void:
+		if _is_visiting and _village_line.state == VillageLine.State.OFF and Account.sent != "":
+			_meet_others())
+	_steering.tapped.connect(_tap_player)
+
+
+## With a name, and with internet.
+func _meet_others() -> void:
+	if Account.name != "" and Account.name != Account.sent:
+		_online.sync()  # and then again
+	_village_line.begin(_online.server, Wardrobe.key_of(Characters.current()))
+	_visit_bar.show_state(_village_line)
+
+
+func _stop_visit() -> void:
+	_is_visiting = false
+	_village_line.stop()
+	_others.clear()
+	_player_card.close()
+	_visit_bar.hide()
+	_answer_left = 0.0
+
+
+func _visit(delta: float) -> void:
+	_village_line.walk(_hero.place, delta)
+	_visit_bar.show_state(_village_line)
+	var is_walking := not _hero.heading.is_zero_approx()
+	if is_walking and _visit_bar.are_emotes_open():
+		_visit_bar.open_emotes(false)
+	var own := _others.own
+	var dances := own != null and own.emote == Emotes.DANCE and not is_walking
+	_hero.lift(Emotes.hop(own.age) if dances else 0.0)
+	if dances:
+		_hero.look(-1.0 if Emotes.looks_left(own.age) else 1.0)
+	if _answer_left > 0.0:
+		_answer_left -= delta
+		var friend := _villagers.nearest(_hero.place, ANSWERS_WITHIN)
+		if _answer_left <= 0.0 and friend != null:
+			_others.show_bubble(friend, _answer)
+	_others.show_others(_hero.place, delta)
+
+
+func _show_emote(emote: int) -> void:
+	_sounds.play(&"choose")
+	_others.show_own(emote)
+	_village_line.show_emote(emote)
+	_answer = emote
+	_answer_left = ANSWER_SECONDS
+
+
+func _tap_player(at: Vector2) -> void:
+	if not _is_visiting or _player_card.visible or _name_screen.visible:
+		return
+	var pixels := Vector2(_screen.world_size())
+	var other := _others.find_at((at - _screen.position) / _screen.size * pixels, _camera, pixels.y)
+	if other != null:
+		_sounds.play(&"choose")
+		_player_card.begin(other.guest)
+
+
 func _show_plant(delta: float) -> void:
 	_camp.is_lit = Places.is_open(_place) and BossRush.now == null and _place != Places.VILLAGE
 	_village_view.show_village(delta)
 	_villagers.show_villagers(_hero.place, _is_visiting, delta)
+	if _is_visiting:
+		_visit(delta)
 	if not _camp.is_lit:  # nobody has made a fire here yet
 		for view: Node3D in [_plant_view, _board_view, _book_view, _crowd_view]:
 			view.hide()
@@ -1120,6 +1216,7 @@ func _build_world() -> void:
 	world.add_child(_crowd_view)
 	world.add_child(_village_view)
 	world.add_child(_villagers)
+	world.add_child(_others)
 	world.add_child(_dungeon_view)
 	world.add_child(_room_view)
 	world.add_child(_eat_show)
@@ -2583,8 +2680,7 @@ func _start_over(in_parts: bool = false) -> void:
 	_crowd_view.start = _hero.place
 	_village_view.use(_map)
 	_villagers.use(_map)
-	_is_visiting = false
-	_visit_bar.hide()
+	_stop_visit()
 	_by_fire = 0.0
 	_goal_banner.stop()
 	Goals.begin_night()

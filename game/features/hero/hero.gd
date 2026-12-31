@@ -62,20 +62,25 @@ static func pictures_of(one: Characters.Character) -> Dictionary:
 	return _made[one.id].pictures
 
 
-static func _make_pictures(one: Characters.Character) -> Dictionary:
+## The same in what another player wears.
+static func pictures_in(one: Characters.Character, outfit: Wardrobe.Outfit) -> Dictionary:
+	return _make_pictures(one, outfit)
+
+
+static func _make_pictures(one: Characters.Character, outfit: Wardrobe.Outfit = null) -> Dictionary:
 	if one.frames > 0:
 		var pictures: Dictionary = {}
 		if one.floats:
 			for number: int in one.frames:
-				var row: Texture2D = Dress.picture(one, "/%d" % number)
+				var row: Texture2D = Dress.picture(one, "/%d" % number, outfit)
 				pictures.merge(_both_ways(row, one.id, "_%d" % number))
 			return pictures
 		for pose: String in ["still_left", "still_right", "run_left", "run_right"]:
 			for number: int in one.frames:
-				var drawn: Texture2D = Dress.picture(one, "/%s_%d" % [pose, number])
+				var drawn: Texture2D = Dress.picture(one, "/%s_%d" % [pose, number], outfit)
 				pictures[StringName("%s_%s_%d" % [one.id, pose, number])] = Outline.around(drawn, Color.WHITE)
 		return pictures
-	return _both_ways(Dress.picture(one), one.id)
+	return _both_ways(Dress.picture(one, "", outfit), one.id)
 
 
 static func _both_ways(picture: Texture2D, id: String, end: String = "") -> Dictionary:

@@ -156,6 +156,7 @@ export function forget(env, id) {
 		"DELETE FROM asked WHERE from_id = ?",
 		"DELETE FROM reports WHERE player_id = ?",
 		"DELETE FROM reports WHERE by_id = ?",
+		"DELETE FROM visits WHERE player_id = ?",
 		"DELETE FROM signins WHERE result = 'done' AND key_hash IN (SELECT key_hash FROM phones WHERE player_id = ?1 "
 			+ "UNION SELECT key_hash FROM players WHERE id = ?1)",
 		"DELETE FROM phones WHERE player_id = ?",

@@ -112,6 +112,11 @@ func add_friend(code: String) -> void:
 	_ask_friends(HTTPClient.METHOD_POST, {"code": code})
 
 
+## Somebody who is in the same village: that needs no code.
+func ask_in_village(id: String) -> void:
+	_ask_friends(HTTPClient.METHOD_POST, {"id": id})
+
+
 func answer_friend(id: String, is_yes: bool) -> void:
 	_ask_friends(HTTPClient.METHOD_PUT, {"id": id, "yes": is_yes})
 

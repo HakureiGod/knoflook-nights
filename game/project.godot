@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Knoflook Nights"
-config/version="0.72.0-alpha"
+config/version="0.73.0-alpha"
 config/build=0
 config/server="https://knoflook-nights.knofnights.workers.dev"
 run/main_scene="res://features/menus/game.tscn"

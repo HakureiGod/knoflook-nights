@@ -171,3 +171,129 @@ func test_a_run_from_the_village() -> void:
 	field._leave()
 	check(field._place == Places.VILLAGE and field._village_view.visible and field._is_in_camp, "and back in the village")
 	_close(field)
+
+
+func test_other_players() -> void:
+	var field := _open_game()
+	await field.get_tree().process_frame
+	_fly(field, -1)
+	field._set_out()
+	_wait(field, 2.5)
+	var line := field._village_line
+	check(field._others.visible and line.state == VillageLine.State.OFF, "nobody without a server")
+	check_equal(VisitBar.words(line), VisitBar.ASLEEP, "and it says so")
+	line.state = VillageLine.State.COMING
+	line._hear("nonsense")
+	check(line.guests.is_empty(), "nonsense does nothing")
+	for wrong: String in ['{"in":5}', '{"in":{"n":1}}', '[0,9,1,1]', '[1]', '[0,"a",1,1]', '{"out":7}', '[]']:
+		line._hear(wrong)
+	line._hear('{"in":{"n":1,"id":"a","name":"Leek","look":"nora/crown/","medal":1,"x":3,"y":2}}')
+	line._hear('{"in":{"n":2,"id":"b","name":"Chive","look":"from_later/hat/","medal":0,"x":900,"y":2}}')
+	check_equal(line.guests.size(), 2, "two others")
+	var leek: Others.Other = field._others.all[1]
+	check_equal([leek.who.id, leek.place], [&"nora", Vector2(3.0, 2.0)], "as who, and where")
+	check_equal([field._others.all[2].who.id, field._others.all[2].place.x], [Characters.FIRST, VillageLine.FURTHEST], "somebody from a newer game")
+	line._hear('[0,1,4,2]')
+	_wait(field, 0.15)
+	check(leek.place.x > 3.2 and leek.place.x < 3.8 and not leek.is_left and leek.walked > 0.0, "walks there")
+	_wait(field, 0.4)
+	check(leek.place == Vector2(4.0, 2.0) and leek.walked == 0.0, "and stands still")
+	line._hear('[0,1,-9,2]')
+	_wait(field, 0.05)
+	check_equal(leek.place.x, -9.0, "very far: simply there")
+	line._hear('[1,1,0]')
+	line._hear('[1,1,99]')
+	check_equal(field._others._bubbles[leek].emote, Emotes.WAVE, "waves")
+	_wait(field, 3.0)
+	check(field._others._bubbles.is_empty(), "for a moment")
+
+	var pixels := Vector2(field._screen.world_size())
+	leek.guest.place = field._hero.place + Vector2(2.0, 0.0)
+	_wait(field, 0.5)
+	var at := field._camera.unproject_position(Vector3(leek.place.x, Others.MIDDLE, leek.place.y)) / pixels * field._screen.size + field._screen.position
+	field._tap_player(at + Vector2(200.0, -200.0))
+	check(not field._player_card.visible, "beside everybody")
+	field._tap_player(at)
+	check(field._player_card.visible and field._player_card._guest.id == "a", "a card")
+	var words := func() -> Array: return field._player_card._list.get_children().filter(func(one: Node) -> bool: return one is Button).map(func(one: Button) -> String: return one.text)
+	check_equal(words.call(), ["Ask to be friends", "Hide", "Report name", "Back"], "what you can do")
+	field.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(field._is_visiting and not field._player_card.visible, "back closes the card first")
+	field._player_card.begin(leek.guest)
+	field._player_card._ask()
+	field._player_card._hear("asked")
+	check_equal(words.call(), ["Back"], "asked")
+	field._player_card.begin(leek.guest)
+	field._player_card._hide_them()
+	field._player_card.close()
+	_wait(field, 0.1)
+	check(not leek.batch.visible and field._others.find_at(at / field._screen.size * pixels, field._camera, pixels.y) == null, "hidden")
+	Account.load_all()
+	check(Account.is_hidden("a"), "also next time")
+	field._visit_bar.open_emotes(true)
+	check(field._visit_bar._undo.visible, "it can be undone")
+	field._visit_bar._undo.pressed.emit()
+	_wait(field, 0.1)
+	check(leek.batch.visible and not field._visit_bar._undo.visible, "there again")
+	field._player_card.begin(leek.guest)
+	line._hear('{"out":1}')
+	check(not field._player_card.visible and field._others.all.size() == 1, "gone, with the card")
+	field._end_visit()
+	check(field._others.all.is_empty() and not field._others.visible and line.state == VillageLine.State.OFF, "nobody any more")
+	_close(field)
+
+
+func test_your_own_bubbles() -> void:
+	var field := _open_game()
+	await field.get_tree().process_frame
+	_fly(field, -1)
+	field._set_out()
+	_wait(field, 2.5)
+	field._villagers.all[0].place = field._hero.place + Vector2(1.0, 0.0)
+	field._visit_bar.open_emotes(true)
+	field._visit_bar._keys[Emotes.DANCE].pressed.emit()
+	field._visit_bar._keys[Emotes.WAVE].pressed.emit()
+	check_equal(field._others.own.emote, Emotes.DANCE, "not two at once")
+	_wait(field, 0.2)
+	check(field._hero._lift > 0.1, "dancing")
+	_wait(field, 1.0)
+	check(field._others._bubbles.size() == 1, "somebody dances along")
+	check(field._visit_bar.are_emotes_open(), "for the next one")
+	_wait(field, 3.0)
+	check(field._others.own == null and field._hero._lift == 0.0, "over")
+	field._steering.press(0, Vector2(300.0, 300.0))
+	field._steering.drag(Vector2(380.0, 300.0))
+	_wait(field, 0.3)
+	check(not field._visit_bar.are_emotes_open(), "closed when you walk")
+	field._steering.release()
+	field._end_visit()
+	_close(field)
+
+
+func test_a_tap() -> void:
+	var steering := Steering.new()
+	var taps: Array[Vector2] = []
+	steering.tapped.connect(func(at: Vector2) -> void: taps.append(at))
+	for far: float in [5.0, 80.0]:
+		for is_pressed: bool in [true, false]:
+			var touch := InputEventScreenTouch.new()
+			touch.pressed = is_pressed
+			touch.position = Vector2(100.0, 100.0)
+			steering._unhandled_input(touch)
+			var moved := InputEventScreenDrag.new()
+			moved.position = Vector2(100.0 + far, 100.0)
+			if is_pressed:
+				steering._unhandled_input(moved)
+	check_equal(taps.size(), 1, "steering isn't a tap")
+	steering.free()
+
+
+func test_the_look_of_somebody_else() -> void:
+	check_equal(Wardrobe.who_in("").id, Characters.FIRST, "nothing at all")
+	check_equal(Wardrobe.outfit_in("nora/crown/").hat, &"crown", "a crown")
+	check_equal(Wardrobe.outfit_in("nora/nonsense/nonsense").hat, &"", "an unknown hat")
+	for who: Characters.Character in Characters.all:
+		var pictures := Hero.pictures_in(who, Wardrobe.outfit_in("%s/crown/" % who.id))
+		for is_left: bool in [true, false]:
+			for walks: bool in [true, false]:
+				check(pictures.has(Hero.picture_of(who, is_left, walks, 0.4)), "%s has all pictures" % who.id)

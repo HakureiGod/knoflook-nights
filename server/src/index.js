@@ -11,6 +11,7 @@
 //   POST   /me/prizes   {"prizes": [{"week", "list", "place", "petals"}]}  what you won; only who signed in with Google
 //   GET    /me/friends  {"code", "friends", "asked", "waiting", "gifts"}: see friends.js. The next four answer the same, with a "result"
 //   POST   /me/friends  {"code": "K7M4QX"}  asks whoever has that code
+//   POST   /me/friends  {"id": "..."}  asks somebody who is in the same village now
 //   PUT    /me/friends  {"id": "...", "yes": true}  to somebody who asked you
 //   DELETE /me/friends  {"id": "..."}  for both of you
 //   POST   /me/gifts    {"id": "..."}  a petal for that friend, or for "all" of them; once a day
@@ -19,14 +20,19 @@
 //   POST   /google      an address to open in the browser, to sign in
 //   GET    /google      {"result": "done", "name": "..."}  how that went: waiting, done, new (choose a name), other, failed, none
 //
+//   GET    /village     a line to a village with other players: see village.js
+//
 // All but the first, and the pages of Google, need "Authorization: Bearer <key>".
 
 import {clean} from "./names.js";
 import {begin, browse, cleanUp, forget, hasGoogle, result} from "./google.js";
-import {MOST, answer as answerFriend, ask, everybody, remove} from "./friends.js";
+import {MOST, answer as answerFriend, ask, askThere, everybody, remove} from "./friends.js";
 import {give} from "./gifts.js";
 import {SHOWN, readPath, readScore} from "./lists.js";
 import {claim, closedWeek, medals} from "./prizes.js";
+import {Village, readKey, visit} from "./village.js";
+
+export {Village};
 
 const ENOUGH_REPORTS = 3;
 const HIDDEN = "Secret Garlic";
@@ -58,12 +64,13 @@ async function answer(request, env) {
 	if (request.method === "OPTIONS") return new Response(null, {status: 204, headers: HEADERS});
 	if (path === "/" && request.method === "GET") return say(200, {game: "Knoflook Nights"});
 	const what = `${request.method} ${path.startsWith("/lists/") ? "/lists" : path}`;
-	if (!["/me", "/me/scores", "/me/prizes", "/me/friends", "/me/gifts", "/reports", "/google"].includes(path) && !/^\/(lists|google)\//.test(path)) return say(404, {error: "unknown"});
+	if (!["/me", "/me/scores", "/me/prizes", "/me/friends", "/me/gifts", "/reports", "/google", "/village"].includes(path) && !/^\/(lists|google)\//.test(path)) return say(404, {error: "unknown"});
 
 	const from = request.headers.get("CF-Connecting-IP") ?? "nobody"; // only to count, never kept
 	if (!(await env.REQUESTS.limit({key: from})).success) return say(429, {error: "too_often"});
 	if (path.startsWith("/google/")) return browse(request, env);
-	const key = (request.headers.get("Authorization") ?? "").replace(/^Bearer /, "");
+	const key = path === "/village" ? readKey(request.headers.get("Sec-WebSocket-Protocol"))
+		: (request.headers.get("Authorization") ?? "").replace(/^Bearer /, "");
 	if (what === "GET /lists" && key === "") return show(env, path, null); // without a name you can look
 	if (!KEY.test(key)) return say(401, {error: "no_key"});
 	const hash = await hashOf(key);
@@ -76,6 +83,9 @@ async function answer(request, env) {
 		case "DELETE /me":
 			if (me) await env.DB.batch(forget(env, me.id)); // on all their phones
 			return say(200, {});
+		case "GET /village":
+			return me ? visit(request, env, {id: me.id, name: me.is_hidden ? HIDDEN : me.name}, (await medals(env, [me.id])).get(me.id) ?? 0)
+				: say(404, {error: "nobody"});
 		case "GET /lists":
 			return show(env, path, me);
 		case "PUT /me/scores":
@@ -124,7 +134,7 @@ async function changeFriends(request, env, me, what, hash) {
 	if (sent instanceof Response) return sent;
 	if (what !== "POST /me/friends" && typeof sent.id !== "string") return say(422, {error: "player"});
 	const steps = {
-		"POST /me/friends": () => ask(env, me.id, sent.code),
+		"POST /me/friends": () => typeof sent.id === "string" ? askThere(env, me.id, sent.id) : ask(env, me.id, sent.code),
 		"PUT /me/friends": () => answerFriend(env, me.id, sent.id, sent.yes === true),
 		"DELETE /me/friends": () => remove(env, me.id, sent.id),
 		"POST /me/gifts": () => give(env, me.id, sent.id),

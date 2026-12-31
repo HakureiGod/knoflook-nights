@@ -10,7 +10,8 @@ from PIL import Image
 
 TOOLS = pathlib.Path(__file__).resolve().parent
 OUT = TOOLS.parent / "game/assets/art/visitors"
-ICONS = {"new": "mark", "met": "heart", "shop": "coin", "deal": "question", "fire": "fire"}
+ICONS = {"new": "mark", "met": "heart", "shop": "coin", "deal": "question", "fire": "fire",
+	"wave": "wave", "laugh": "laugh", "cry": "cry", "angry": "angry", "sleep": "sleep", "dance": "dance"}
 MIDDLE = (10, 9)  # of the white part of the bubble, in pixels
 
 

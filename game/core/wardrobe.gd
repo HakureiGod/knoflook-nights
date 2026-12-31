@@ -78,6 +78,24 @@ static func key_of(one: Characters.Character) -> String:
 	return "%s/%s/%s" % [one.id, outfit.hat, outfit.colour]
 
 
+## Who that is. Somebody from a newer game looks like the garlic.
+static func who_in(key: String) -> Characters.Character:
+	var who := Characters.find(StringName(key.get_slice("/", 0)))
+	return who if who != null else Characters.find(Characters.FIRST)
+
+
+## And what they wear, as far as this game knows it.
+static func outfit_in(key: String) -> Outfit:
+	var parts := key.split("/")
+	var outfit := Outfit.new()
+	if parts.size() == 3 and Characters.find(StringName(parts[0])) != null:
+		if hat(StringName(parts[1])) != null:
+			outfit.hat = StringName(parts[1])
+		if colour(who_in(key), StringName(parts[2])) != null:
+			outfit.colour = StringName(parts[2])
+	return outfit
+
+
 static func _owned() -> Array:
 	var owned: Variant = Memory.looks.get("owned", [])
 	return owned if owned is Array else []

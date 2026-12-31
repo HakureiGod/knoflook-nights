@@ -141,7 +141,7 @@ func _turn(tab: int) -> void:
 	_open_since = Time.get_ticks_msec()
 	_over.hide()
 	for number: int in _tabs.size():
-		_paint(_tabs[number], number == tab)
+		paint(_tabs[number], number == tab)
 	_scroll.scroll_vertical = 0
 	_say("One moment...")
 	_fill_foot(null)
@@ -285,18 +285,9 @@ func _make_row(line: Ranks.Line, is_you: bool) -> Button:
 
 ## Who they played as, in what they wore. Somebody from a newer game looks like the garlic.
 static func make_face(look: String) -> TextureRect:
-	var parts := look.split("/")
-	var who := Characters.find(StringName(parts[0]))
-	var outfit := Wardrobe.Outfit.new()
-	if who == null:
-		who = Characters.find(Characters.FIRST)
-	elif parts.size() == 3:
-		if Wardrobe.hat(StringName(parts[1])) != null:
-			outfit.hat = StringName(parts[1])
-		if Wardrobe.colour(who, StringName(parts[2])) != null:
-			outfit.colour = StringName(parts[2])
+	var who := Wardrobe.who_in(look)
 	var face := ShopScreen.make_picture(who.picture, Vector2.ONE * FACE)
-	face.texture = Dress.picture(who, "", outfit)
+	face.texture = Dress.picture(who, "", Wardrobe.outfit_in(look))
 	return face
 
 
@@ -337,14 +328,14 @@ func _make_button(text: String, font_size: int, is_golden: bool, answer: Callabl
 	button.focus_mode = Control.FOCUS_NONE
 	button.custom_minimum_size.y = DONE_HEIGHT
 	button.add_theme_font_size_override("font_size", font_size)
-	_paint(button, is_golden)
+	paint(button, is_golden)
 	button.pressed.connect(func() -> void:
 		if not _is_too_soon():
 			answer.call_deferred())  # it may take this button away
 	return button
 
 
-static func _paint(button: Button, is_golden: bool) -> void:
+static func paint(button: Button, is_golden: bool) -> void:
 	for state: String in ["normal", "hover", "pressed"]:
 		button.add_theme_stylebox_override(state,
 				LevelCard.make_box(Color(0.3, 0.24, 0.1), LevelCard.GOLD) if is_golden else LevelCard.make_box(PAPER, EDGE))

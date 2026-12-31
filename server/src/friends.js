@@ -4,6 +4,7 @@ import {givenToday, unpack} from "./gifts.js";
 import {medals} from "./prizes.js";
 
 export const MOST = 50; // friends, and just as many questions
+export const HERE_TOO_LONG = 12 * 3600; // seconds; nobody stays that long, so the server missed their goodbye
 const HIDDEN = "Secret Garlic";
 const LETTERS = "23456789BCDFGHJKMNPQRSTVWXYZ"; // none that look alike, and no vowels, so no words either
 const LENGTH = 6;
@@ -71,7 +72,22 @@ const friendsOf = (env, id) => count(env, "friends WHERE player_id = ?", id);
 export async function ask(env, id, text) {
 	const code = readCode(text);
 	const other = code ? await env.DB.prepare("SELECT id FROM players WHERE code = ?").bind(code).first() : null;
-	if (!other) return "code";
+	return other ? askPlayer(env, id, other) : "code";
+}
+
+/** Whether both are in the same village now: see village.js. */
+async function areTogether(env, one, other) {
+	const {many} = await env.DB.prepare("SELECT COUNT(*) AS many FROM visits a JOIN visits b ON b.village = a.village "
+		+ "WHERE a.player_id = ? AND b.player_id = ? AND MIN(a.at, b.at) > ?").bind(one, other, now() - HERE_TOO_LONG).first();
+	return many > 0;
+}
+
+/** The same without a code, for somebody you meet in the village: or "left". */
+export async function askThere(env, id, other) {
+	return await areTogether(env, id, other) ? askPlayer(env, id, {id: other}) : "left";
+}
+
+async function askPlayer(env, id, other) {
 	if (other.id === id) return "self";
 	if (await count(env, "friends WHERE player_id = ? AND friend_id = ?", id, other.id)) return "friends";
 	if (await count(env, "asked WHERE to_id = ? AND from_id = ?", id, other.id)) return answer(env, id, other.id, true); // they asked already

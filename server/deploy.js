@@ -92,10 +92,16 @@ await fetch(`${home}/me/scores`, {method: "PUT", headers, body: JSON.stringify({
 const list = await (await fetch(`${home}/lists/daily.9999/${day}`, {headers})).json();
 const prizes = await (await fetch(`${home}/me/prizes`, {method: "POST", headers})).json();
 const {code, gifts} = await (await fetch(`${home}/me/friends`, {headers})).json();
+const village = await new Promise((done) => {
+	const line = new WebSocket(`${home.replace("http", "ws")}/village?look=nora//`, ["knoflook", `key.${headers.Authorization.slice(7)}`]);
+	line.onmessage = ({data}) => { line.close(); done(JSON.parse(data)); };
+	line.onerror = () => done(null);
+	setTimeout(() => done(null), 15_000);
+});
 const left = await fetch(`${home}/me`, {method: "DELETE", headers});
 const after = await fetch(`${home}/me`, {headers});
-if (player.name !== "Test Clove" || list.you?.points !== 7 || prizes.prizes?.length !== 0 || code?.length !== 6 || gifts?.length !== 0 || !left.ok || after.status !== 404) {
-	stop(`A test player didn't work (${came.status}, ${left.status}, ${after.status}).`);
+if (player.name !== "Test Clove" || list.you?.points !== 7 || prizes.prizes?.length !== 0 || code?.length !== 6 || gifts?.length !== 0 || !village?.you || !left.ok || after.status !== 404) {
+	stop(`A test player didn't work (${came.status}, ${left.status}, ${after.status}, village ${Boolean(village?.you)}).`);
 }
 console.log(`The server is online: ${home}`);
 

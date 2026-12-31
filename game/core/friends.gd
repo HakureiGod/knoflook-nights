@@ -13,6 +13,7 @@ const RESULTS: Dictionary[String, String] = {
 	"asked": "Asked! Now they have to say yes.",
 	"friends": "You're friends now!",
 	"code": "Nobody has this code.",
+	"left": "They just left the village.",
 	"self": "That's your own code. Give it to somebody else!",
 	"full": "You have 50 friends or questions already. Remove one first.",
 	"they_busy": "They have too many friends already.",

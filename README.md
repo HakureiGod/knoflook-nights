@@ -31,6 +31,7 @@ The start screen shows the version and build number. The number is the same on t
 `server/` is a small Cloudflare Worker with a database, for everything online. It keeps a name, a random number, a
 hash of the phone's secret key, the day somebody joined their best scores and the prizes they got, their friends and a code for those; no email addresses. For who
 signs in with Google it also keeps the number of that account, and nothing else about it. The nights work without it.
+The village, where players see each other, is in `src/village.js`; it only remembers who is there until they leave.
 From that folder: `npm ci` and `npm test`. GitHub puts it online after the tests, at every change to `main`.
 
 ## Running the game

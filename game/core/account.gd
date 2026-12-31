@@ -13,6 +13,7 @@ const NEW := ".new"
 const SHORTEST := 3
 const LONGEST := 14
 const KEY_BYTES := 32
+const MOST_HIDDEN := 200
 
 static var file: String = FILE  # tests use another one
 static var is_on: bool = true  # tests turn it off: nobody is asked, and nothing is sent
@@ -26,6 +27,7 @@ static var has_old_nights: bool = true  # the same, for the lists of the places
 static var was_asked: bool = false
 static var was_refused: bool = false  # the server didn't allow the name
 static var has_google: bool = false  # signed in with Google
+static var hidden: Array[String] = []  # players you don't want to see in the village
 static var is_signing_in: bool = false  # went to the browser for that; the phone may close the game meanwhile
 
 
@@ -51,6 +53,10 @@ static func load_all() -> void:
 		for one: Variant in waiting:
 			if one is Dictionary and one.has_all(["list", "day", "points", "look"]):
 				scores.append(one)
+	hidden.clear()
+	var unseen: Variant = saved.get_value("player", "hidden", [])
+	if unseen is Array:
+		hidden.assign(unseen.map(func(one: Variant) -> String: return str(one)))
 	gone.clear()
 	var keys: Variant = saved.get_value("player", "gone", [])
 	if keys is Array:
@@ -193,10 +199,28 @@ static func has_forgotten(old_key: String) -> void:
 	keep()
 
 
+static func hide_player(id: String) -> void:
+	if not is_hidden(id):
+		hidden.append(id)
+		if hidden.size() > MOST_HIDDEN:
+			hidden.pop_front()
+		keep()
+
+
+static func is_hidden(id: String) -> bool:
+	return id in hidden
+
+
+static func show_everybody() -> void:
+	hidden.clear()
+	keep()
+
+
 ## The save is deleted: as if the game was just installed.
 static func start_over() -> void:
 	leave()
 	was_asked = false
+	hidden.clear()
 	keep()
 
 
@@ -206,6 +230,7 @@ static func keep() -> void:
 	saved.set_value("player", "sent", sent)
 	saved.set_value("player", "key", key)
 	saved.set_value("player", "gone", Array(gone, TYPE_NIL, &"", null))
+	saved.set_value("player", "hidden", Array(hidden, TYPE_NIL, &"", null))
 	saved.set_value("player", "scores", Array(scores, TYPE_NIL, &"", null))
 	saved.set_value("player", "has_old", has_old)
 	saved.set_value("player", "has_old_nights", has_old_nights)

@@ -155,6 +155,16 @@ func _go_on(one: Villager) -> void:
 		one.wait = _luck.randf_range(WAITS.x, WAITS.y)
 
 
+## Who can see you from here, or null.
+func nearest(place: Vector2, reach: float) -> Villager:
+	var found: Villager = null
+	for one: Villager in all:
+		if one.place.distance_to(place) < reach:
+			reach = one.place.distance_to(place)
+			found = one
+	return found
+
+
 func _is_free(spot: Vector2, walker: Villager) -> bool:
 	return all.all(func(other: Villager) -> bool:
 		return other == walker or minf(other.goal.distance_to(spot), other.place.distance_to(spot)) >= APART)
