@@ -102,7 +102,7 @@ func _show_stars() -> void:
 		return
 	var frame := int(Time.get_ticks_msec() / 1000.0 * STARS_PER_SECOND)
 	for i: int in _horde.count:
-		if not _horde.is_dazed(i):
+		if not _horde.is_dazed(i) or _horde.is_frozen(i):
 			continue
 		if _stars.multimesh.visible_instance_count == MOST_STARS:
 			break

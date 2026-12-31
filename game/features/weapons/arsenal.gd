@@ -8,7 +8,8 @@ static var attacks: Dictionary = {
 	&"circling": CirclingWeapon, &"burning": BurningWeapon, &"leaping": LeapingWeapon, &"sizzling": SizzlingCloud,
 	&"exploding": ExplodingWeapon, &"diving": DivingWeapon, &"light": LightWeapon, &"bottle": BottleWeapon,
 	&"cuts": CuttingWeapon, &"stab": StabbingWeapon, &"guard": GuardingWeapon, &"smash": SmashingWeapon,
-	&"moon": MoonWeapon, &"quake": QuakingWeapon, &"lance": LanceWeapon}
+	&"moon": MoonWeapon, &"quake": QuakingWeapon, &"lance": LanceWeapon,
+	&"snow": SnowWeapon, &"returning": ReturningWeapon, &"bees": BeeWeapon}
 
 signal struck(sound: StringName)
 signal healed(health: int)

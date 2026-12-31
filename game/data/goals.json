@@ -24,6 +24,7 @@
     {"id": "potion", "text": "Find the Potion in the Misty Marsh", "counts": "found_potion", "need": 1, "icon": "icons/potion", "is_most": true, "gold": 80, "after": "dawn_mine"},
     {"id": "wisp", "text": "Follow a golden wisp to its treasure", "counts": "wisp", "need": 1, "icon": "marsh/wisp_gold_0", "gold": 100, "after": "dawn_mine"},
     {"id": "giant_toad", "text": "Beat the Giant Toad in the Misty Marsh", "counts": "giant_toad", "need": 1, "icon": "enemies/giant_toad_a", "character": "herbalist", "name": "Herbalist", "after": "dawn_mine"},
+    {"id": "bees", "text": "Find the Bees in the Misty Marsh", "counts": "found_bees", "need": 1, "icon": "icons/bees", "is_most": true, "gold": 100, "after": "potion"},
     {"id": "cauldron", "text": "Turn the Potion into the Witch's Cauldron", "counts": "made_witchs_cauldron", "need": 1, "icon": "icons/witchs_cauldron", "is_most": true, "gold": 140, "after": "potion"},
     {"id": "dawn_marsh", "text": "Reach dawn in the Misty Marsh", "counts": "dawn_marsh", "need": 1, "icon": "marsh/mushroom_purple", "gold": 200, "after": "dawn_mine"},
     {"id": "cosy", "text": "Stay by the fire for one minute", "counts": "by_the_fire", "need": 60, "icon": "visitors/fire_1", "is_most": true, "gold": 50, "is_secret": true},

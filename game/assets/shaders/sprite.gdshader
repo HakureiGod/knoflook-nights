@@ -11,7 +11,7 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 // to the width it is drawn white, except for its outline, for enemies that are hit. With FLASH added to
 // the height it keeps its own colour in the dark, for small dark ones you have to see coming. With FLASH
 // added to x, fog flows round it. With FLASH added to y it is drawn in front of the rock it is in, and with two times
-// FLASH you can see through half of it as well.
+// FLASH you can see through half of it as well. With a width below 0 it is made of ice.
 
 #include "res://assets/shaders/night.gdshaderinc"
 #include "res://assets/shaders/fog.gdshaderinc"
@@ -56,6 +56,7 @@ varying flat float under;  // pixels under water
 varying flat float hides_hero;
 varying flat float is_white;
 varying flat float is_clear;
+varying flat float is_ice;
 varying flat float is_ghost;
 varying flat float has_fog;
 varying flat float fog_seconds;
@@ -65,6 +66,8 @@ varying vec2 from_hero;
 
 void vertex() {
 	vec2 size = INSTANCE_CUSTOM.zw;
+	is_ice = 1.0 - step(0.0, size.x);
+	size.x = abs(size.x);
 	is_white = step(FLASH, size.x);
 	size.x -= is_white * FLASH;
 	is_clear = step(FLASH, size.y);
@@ -129,6 +132,12 @@ void fragment() {
 	// Pixels that are a little see-through in the picture shine by themselves, like the eyes in the dark.
 	float shines = max(max(glow, is_clear * CLEAR), 1.0 - step(0.9, color.a));
 	ALBEDO = mix(mix(lit_whole(color.rgb, foot), color.rgb, shines), vec3(1.0), is_white * (1.0 - is_outline));
+	if (is_ice > 0.5) {
+		float light = dot(color.rgb, vec3(0.3, 0.5, 0.2)) * 1.3 + (1.0 - in_picture.y / picture_size.y) * 0.25;
+		vec3 ice = mix(vec3(0.20, 0.46, 0.80), vec3(0.88, 0.98, 1.0), floor(clamp(light, 0.0, 1.0) * 4.0 + 0.5) / 4.0);
+		ice = mix(ice, vec3(0.08, 0.22, 0.46), is_outline);
+		ALBEDO = mix(lit_whole(ice, foot), ice, 0.6);
+	}
 	if (under > 0.0 && in_picture.y > picture_size.y - under - 1.0) {
 		ALBEDO = lit_whole(FOAM, foot);
 	}

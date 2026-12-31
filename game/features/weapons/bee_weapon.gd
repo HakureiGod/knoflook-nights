@@ -1,0 +1,137 @@
+class_name BeeWeapon
+extends Weapon
+## Bees that live round the hero. Each picks an enemy of its own, flies there, stings, and swings round before the next.
+## kind.seconds is that pause.
+## Its pictures are assets/art/weapons/<id>_0.png and <id>_1.png, looking to the left.
+
+const SPEED := 8.5  # metres a second
+const TURNS := 0.22  # how much of its way it can change in one tick
+const LOOKS_EVERY := 3  # ticks; until then it flies at where the enemy was
+const LOST := 1.6  # metres: an enemy that is further from where it was is another one
+const STINGS := 0.25  # metres from its skin
+const TOO_FAR := 2.5  # metres past the reach
+const HOME := 1.1  # metres round the hero
+const HIGH := 0.65  # metres above the ground
+const BREAKS_LAST := 100.0  # metres: a crate only when there's nobody else
+const FLAPS_PER_SECOND := 16.0
+const SOUND_EVERY := 0.18  # seconds
+const MOST := 24
+
+class Bee:
+	var place: Vector2
+	var old_place: Vector2
+	var way := Vector2.ZERO  # metres a second
+	var aim := Vector2.INF  # where its enemy is; INF: none
+	var wait: float = 0.0
+	var looks_left: bool = true
+
+var bees: Array[Bee] = []
+
+var _ticks: int = 0
+var _sound_wait: float = 0.0
+var _batch: SpriteBatch
+
+
+func use(new_kind: WeaponKind) -> void:
+	super(new_kind)
+	if _batch != null:
+		return
+	var pictures: Dictionary = {}
+	for number: int in 2:
+		var image: Image = (load(ART + "%s_%d.png" % [kind.id, number]) as Texture2D).get_image().duplicate()
+		pictures[StringName("left_%d" % number)] = ImageTexture.create_from_image(image)
+		image.flip_x()
+		pictures[StringName("right_%d" % number)] = ImageTexture.create_from_image(image)
+	_batch = SpriteBatch.new(SpriteSheet.new(pictures), MOST)
+	_batch.let_glow(0.8)
+	_batch.bring_forward(0.6)
+	_batch.never_hide()
+	add_child(_batch)
+
+
+func tick(horde: Horde, hero: Vector2) -> void:
+	_ticks += 1
+	_sound_wait -= Horde.TICK
+	while bees.size() < mini(kind.count, MOST):
+		var bee := Bee.new()
+		bee.place = hero
+		bee.old_place = hero
+		bee.wait = 0.2 * (bees.size() + 1)
+		bees.append(bee)
+	bees.resize(mini(kind.count, MOST))
+	for number: int in bees.size():
+		_fly(bees[number], number, horde, hero)
+
+
+func _fly(bee: Bee, number: int, horde: Horde, hero: Vector2) -> void:
+	bee.old_place = bee.place
+	bee.wait -= Horde.TICK
+	if bee.place.distance_to(hero) > kind.reach + TOO_FAR + 6.0:  # you were taken somewhere else
+		bee.place = hero
+		bee.old_place = hero
+		bee.aim = Vector2.INF
+	if bee.wait <= 0.0 and (bee.aim == Vector2.INF or (_ticks + number) % LOOKS_EVERY == 0):
+		var target := _follow(bee, horde, hero) if bee.aim != Vector2.INF else _seek(bee, horde, hero)
+		bee.aim = Vector2(horde.x[target], horde.z[target]) if target >= 0 else Vector2.INF
+		if target >= 0 and bee.place.distance_to(bee.aim) < horde.radius_of(target) + STINGS + SPEED * Horde.TICK * LOOKS_EVERY * 0.5:
+			horde.hurt_one(target, hero, kind)
+			bee.aim = Vector2.INF
+			bee.wait = kind.seconds
+			bee.way = bee.way.rotated(1.1 if number % 2 == 0 else -1.1)
+			if _sound_wait <= 0.0:
+				_sound_wait = SOUND_EVERY
+				struck.emit(&"sting")
+	var to := bee.aim
+	if to == Vector2.INF:
+		to = hero + Vector2.from_angle(_ticks * 0.09 + TAU * number / bees.size()) * HOME
+	var wanted := (to - bee.place) * 6.0
+	bee.way = bee.way.lerp(wanted.limit_length(SPEED) if bee.aim == Vector2.INF else wanted.normalized() * SPEED, TURNS)
+	bee.place += bee.way * Horde.TICK
+	if absf(bee.way.x) > 0.6:
+		bee.looks_left = bee.way.x < 0.0
+
+
+## The nearest one that no other bee is after, or -1.
+func _seek(bee: Bee, horde: Horde, hero: Vector2) -> int:
+	var found := -1
+	var least := INF
+	for i: int in horde.count:
+		var place := Vector2(horde.x[i], horde.z[i])
+		if absf(place.x - hero.x) > kind.reach or absf(place.y - hero.y) > kind.reach or place.distance_to(hero) > kind.reach:
+			continue
+		var away := place.distance_to(bee.place) + (BREAKS_LAST if horde.stands(i) else 0.0)
+		if away >= least:
+			continue
+		if bees.any(func(other: Bee) -> bool: return other != bee and other.aim.distance_squared_to(place) < 0.1):
+			away += kind.reach  # better somebody else, but two at a boss is fine
+			if away >= least:
+				continue
+		least = away
+		found = i
+	return found
+
+
+## The numbers of the enemies change when one dies, so it knows its own by where it was.
+func _follow(bee: Bee, horde: Horde, hero: Vector2) -> int:
+	if bee.aim.distance_to(hero) > kind.reach + TOO_FAR:
+		return -1
+	var found := -1
+	var least := LOST * LOST
+	for i: int in horde.count:
+		var away_x := horde.x[i] - bee.aim.x
+		var away_z := horde.z[i] - bee.aim.y
+		var away := away_x * away_x + away_z * away_z
+		if away < least:
+			least = away
+			found = i
+	return found
+
+
+func show_weapon(_foot: Vector3, between: float) -> void:
+	_batch.multimesh.visible_instance_count = 0
+	var now := Time.get_ticks_msec() / 1000.0
+	for number: int in bees.size():
+		var bee := bees[number]
+		var at := bee.old_place.lerp(bee.place, between)
+		var flap := int(now * FLAPS_PER_SECOND + number) % 2
+		_batch.add(StringName("%s_%d" % ["left" if bee.looks_left else "right", flap]), Vector3(at.x, HIGH + 0.12 * sin(now * 7.0 + number * 2.0), at.y))

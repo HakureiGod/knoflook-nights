@@ -206,6 +206,8 @@ func show_horde(between: float, hero_x: float = -INF) -> void:
 		_numbers[at + 13] = place.g
 		# A giant that turns white with every hit would hurt the eyes.
 		_numbers[at + 14] = place.b if flashes[i] <= 0.0 or _hovers[kind] or _has_hurt[kind] or _shakes[kind] else place.b + SpriteSheet.FLASH
+		if flashes[i] <= 0.0 and _horde.is_frozen(i):
+			_numbers[at + 14] = -place.b  # ice
 		_numbers[at + 15] = place.a
 		at += FLOATS
 	multimesh.visible_instance_count = _horde.count

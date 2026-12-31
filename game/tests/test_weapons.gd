@@ -266,3 +266,92 @@ func test_who_beat_the_treant_has_the_club() -> void:
 	Goals._reached.append(&"treant")
 	check(_kind(&"club").is_unlocked(), "after it")
 	Goals._reached.assign(had)
+
+
+func test_snowball_freezes_a_group() -> void:
+	var horde := _horde([3.0, 3.6, 6.5])
+	var kind := _kind(&"snowball")
+	var weapon := SnowWeapon.new()
+	weapon.use(kind)
+	for tick: int in 30:
+		weapon.tick(horde, HERO)
+	check(horde.is_frozen(0) and horde.is_frozen(1) and not horde.is_frozen(2), "who is close together")
+	var place := horde.x[0]
+	horde.x[1] = HERO.x + 0.6
+	horde.tick(HERO, Vector2.ZERO)
+	check(absf(horde.x[0] - place) < 0.1 and horde.touch_damage(HERO) == 0, "ice stands still and hurts nobody")
+	for tick: int in 40:
+		horde.tick(HERO, Vector2.ZERO)
+	check(not horde.is_frozen(0) and horde.touch_damage(HERO) > 0, "until it thaws")
+	horde.freeze_at(Vector2(horde.x[0], horde.z[0]), kind)
+	check(not horde.is_frozen(0), "never twice in a row")
+	for tick: int in Horde.FREEZE_AGAIN:
+		horde.tick(HERO, Vector2.ZERO)
+	horde.freeze_at(Vector2(horde.x[0], horde.z[0]), kind)
+	check(horde.is_frozen(0), "but later it can again")
+	check(kind.at_level(3).freeze_seconds > kind.freeze_seconds, "longer with its levels")
+	weapon.free()
+
+
+func test_nobody_freezes_a_boss() -> void:
+	var horde := _horde([3.0])
+	var kinds := EnemyKind.load_all()
+	for i: int in kinds.size():
+		if kinds[i].is_boss or kinds[i].stands():
+			horde.turn_into(0, i, 1000)
+			horde.freeze_at(Vector2(horde.x[0], horde.z[0]), _kind(&"snowball"))
+			check(not horde.is_frozen(0), "not %s" % kinds[i].id)
+
+
+func test_boomerang_comes_back() -> void:
+	var horde := _horde([2.4])
+	var weapon := ReturningWeapon.new()
+	weapon.use(_kind(&"boomerang"))
+	weapon.tick(horde, HERO)
+	check_equal(weapon.flying.size(), 1, "it's on its way")
+	var hits: Array[int] = [0]
+	horde.hurt.connect(func(_place: Vector2, _damage: int) -> void: hits[0] += 1)
+	var furthest := 0.0
+	var walked := HERO + Vector2(0.0, 1.5)
+	var last := Vector2.ZERO
+	for tick: int in 60:
+		horde._ticks += 1
+		weapon._wait = 9.0
+		weapon.tick(horde, HERO.lerp(walked, minf(1.0, tick / 20.0)))
+		if weapon.flying.is_empty():
+			break
+		last = weapon.flying[0].place
+		furthest = maxf(furthest, last.distance_to(HERO))
+	check(weapon.flying.is_empty() and last.distance_to(walked) < 1.0, "back in your hand, wherever you are")
+	check(absf(furthest - weapon.kind.reach) < 0.6, "as far as its reach")
+	check(hits[0] >= 1 and hits[0] <= 3, "it hit on its way (%d)" % hits[0])
+	weapon.use(_kind(&"boomerang").at_level(6))
+	weapon._wait = 0.0
+	for tick: int in 12:
+		weapon.tick(horde, HERO)
+	check_equal(weapon.flying.size(), 3, "three at level 6")
+	check(weapon.flying[0].way.dot(weapon.flying[1].way) < 0.9, "each its own way")
+	weapon.free()
+
+
+func test_bees_pick_their_own_enemy() -> void:
+	var horde := _horde([3.0, -3.0, 12.0])
+	var weapon := BeeWeapon.new()
+	weapon.use(_kind(&"bees"))
+	for tick: int in 45:
+		horde._ticks += 1
+		weapon.tick(horde, HERO)
+	check_equal(weapon.bees.size(), 3, "three of them")
+	check(horde.health[0] < 1000 and horde.health[1] < 1000, "not all at the same one")
+	check_equal(horde.health[2], 1000, "nobody far away")
+	horde.clear()
+	for tick: int in 90:
+		weapon.tick(horde, HERO)
+	for bee: BeeWeapon.Bee in weapon.bees:
+		check(bee.place.distance_to(HERO) < 2.0, "with nobody left they fly round you")
+	weapon.tick(horde, HERO + Vector2(200.0, 0.0))
+	check(weapon.bees[0].place.distance_to(HERO) > 190.0, "they come along through a door")
+	weapon.use(_kind(&"bees").at_level(8))
+	weapon.tick(horde, HERO)
+	check_equal(weapon.bees.size(), 8, "a whole swarm")
+	weapon.free()

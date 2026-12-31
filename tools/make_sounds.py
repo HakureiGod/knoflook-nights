@@ -151,6 +151,22 @@ def main():
     tone(ready, 0, 0.14, note(38), 0.5, attack=0.004, shape="bell")
     save("ready", ready, 0.1)
 
+    freeze = silence(0.34)
+    for number, step in enumerate((31, 36, 43)):
+        tone(freeze, number * 0.03, 0.26, note(step), 0.5, attack=0.001, shape="bell")
+    hiss(freeze, 0, 0.09, 0.7, 0.9, 0.4)
+    save("freeze", freeze, 0.2)
+
+    whirl = silence(0.3)
+    for number in range(3):
+        hiss(whirl, number * 0.09, 0.08, 0.8 - number * 0.2, 0.25, 0.5)
+        tone(whirl, number * 0.09, 0.08, note(5 + number), 0.3 - number * 0.08, to_pitch=note(1 + number))
+    save("whirl", whirl, 0.22)
+
+    sting = silence(0.09)
+    tone(sting, 0, 0.08, note(31), 0.6, to_pitch=note(22), attack=0.001)
+    save("sting", sting, 0.1)
+
     whip = silence(0.14)
     hiss(whip, 0, 0.05, 1.0, 0.1, 0.5)
     tone(whip, 0, 0.1, note(26), 0.5, to_pitch=note(14), attack=0.001)

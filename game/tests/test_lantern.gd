@@ -129,6 +129,8 @@ func test_what_lies_hidden_where() -> void:
 	check_equal(Hidden.wanted(Places.FIRST).id, &"shield", "a goal opens it as well, and then the Shield")
 	Memory.keep_weapon(&"shield")
 	check_equal(Hidden.wanted(Places.FIRST), null, "and then nothing")
+	Memory.keep_weapon(&"potion")
+	check_equal(Hidden.wanted(&"marsh").id, &"bees", "after the Potion the Bees")
 	for weapon: WeaponKind in WeaponKind.load_all():
 		check(weapon.found_in == &"" or not weapon.is_special(), "%s is no evolution" % weapon.id)
 	_end()

@@ -24,7 +24,7 @@ const CAVE_ATTEMPTS := 16
 const GROUND_PART := 0.35  # the part of a hop spent on the ground
 
 const PARKED: Array[StringName] = [&"count", &"standing", &"x", &"z", &"old_x", &"old_z", &"kind", &"phase", &"health",
-	&"flash", &"aim_x", &"aim_z", &"mood", &"timer", &"bored_again", &"burnt_again", &"bitten_again", &"swooped_again", &"run_over_again", &"shoved_again", &"mooned_again", &"_dazed_until", &"_lit_again", &"_hurt_again", &"_slow_until", &"_slow_part",
+	&"flash", &"aim_x", &"aim_z", &"mood", &"timer", &"bored_again", &"burnt_again", &"bitten_again", &"swooped_again", &"run_over_again", &"shoved_again", &"mooned_again", &"whirled_again", &"_frozen_until", &"_dazed_until", &"_lit_again", &"_hurt_again", &"_slow_until", &"_slow_part",
 	&"_burns_until", &"_burns_next", &"_burns_for", &"_burns_by", &"_ill_until", &"_ill_next", &"_ill_for", &"_ill_by", &"_ill_left",
 	&"_push_x", &"_push_z", &"rising"]
 
@@ -43,6 +43,8 @@ const RUNS_ROUND := 4.2  # metres from the hero
 const RUNS_WITHIN := 7.0
 const RUN_OVER_AGAIN := 20  # ticks
 const FLASH_SECONDS := 0.1
+const FREEZE_AGAIN := 40  # ticks after it thawed
+const KING_FREEZES := 0.5  # times as long
 const BURN_AGAIN := 15  # ticks
 const MOST_JUMPS := 6  # of poison in one tick; the rest wait
 const BLOCKED_PUSH := 0.012  # metres per tick
@@ -89,6 +91,7 @@ var swooped_again := PackedInt32Array()  ## for a bird that dives
 var run_over_again := PackedInt32Array()  ## for a mine cart
 var shoved_again := PackedInt32Array()  ## for a shield
 var mooned_again := PackedInt32Array()  ## for a flying crescent
+var whirled_again := PackedInt32Array()  ## for a boomerang
 
 var is_indoors: bool = false  ## walls all round: nobody is left behind, or comes from out of sight
 var _born: Array[Dictionary] = []  # halves of those that split: kind, place, way
@@ -122,6 +125,7 @@ var _last_ill: int = 0  # the tick from which nobody is poisoned
 var _poisoners: Array[WeaponKind] = []
 var _jumping: Array[Dictionary] = []  # poison of somebody who died: place, by, left
 var _dazed_until := PackedInt32Array()  # the tick until which it stands still and hurts nobody
+var _frozen_until := PackedInt32Array()  # the tick until which it is ice; it is dazed as well
 var _slow_until := PackedInt32Array()  # the tick until which it walks slower
 var _slow_part := PackedFloat32Array()  # times its speed
 var _lit_again := PackedInt32Array()
@@ -229,7 +233,7 @@ func add(new_kind: int, new_health: int, hero: Vector2, hero_direction: Vector2)
 func _make_room(room: int) -> void:
 	for list: PackedFloat32Array in [x, z, old_x, old_z, phase, flash, aim_x, aim_z, timer, _push_x, _push_z, rising, _slow_part]:
 		list.resize(room)
-	for list: PackedInt32Array in [kind, health, mood, _hurt_again, bored_again, burnt_again, bitten_again, swooped_again, run_over_again, shoved_again, mooned_again, _dazed_until, _lit_again, _slow_until,
+	for list: PackedInt32Array in [kind, health, mood, _hurt_again, bored_again, burnt_again, bitten_again, swooped_again, run_over_again, shoved_again, mooned_again, whirled_again, _frozen_until, _dazed_until, _lit_again, _slow_until,
 			_burns_until, _burns_next, _burns_for, _burns_by, _ill_until, _ill_next, _ill_for, _ill_by, _ill_left, _next, _square]:
 		list.resize(room)
 
@@ -332,7 +336,7 @@ func _remove(i: int) -> void:
 	standing -= int(_kinds[kind[i]].stands())
 	for list: PackedFloat32Array in [x, z, old_x, old_z, phase, flash, aim_x, aim_z, timer, _push_x, _push_z, rising, _slow_part]:
 		list[i] = list[count]
-	for list: PackedInt32Array in [kind, health, mood, _hurt_again, bored_again, burnt_again, bitten_again, swooped_again, run_over_again, shoved_again, mooned_again, _dazed_until, _lit_again, _slow_until,
+	for list: PackedInt32Array in [kind, health, mood, _hurt_again, bored_again, burnt_again, bitten_again, swooped_again, run_over_again, shoved_again, mooned_again, whirled_again, _frozen_until, _dazed_until, _lit_again, _slow_until,
 			_burns_until, _burns_next, _burns_for, _burns_by, _ill_until, _ill_next, _ill_for, _ill_by, _ill_left]:
 		list[i] = list[count]
 
@@ -463,6 +467,24 @@ func daze(place: Vector2, reach: float, seconds: float) -> void:
 			continue
 		if Vector2(x[i], z[i]).distance_to(place) < reach + my_kind.radius:
 			_dazed_until[i] = _ticks + roundi(seconds * TICKS_PER_SECOND)
+
+
+## Whoever is round this place turns to ice for weapon.freeze_seconds: also those that fly, but no boss, and nobody twice in
+## a row.
+func freeze_at(place: Vector2, weapon: WeaponKind) -> void:
+	for i: int in count:
+		var my_kind := _kinds[kind[i]]
+		if my_kind.stands() or my_kind.is_boss or rising[i] != 0.0 or (my_kind.moves == &"leap" and mood[i] == Flight.DIVE):
+			continue
+		if _frozen_until[i] > 0 and _ticks < _frozen_until[i] + FREEZE_AGAIN:
+			continue
+		if Vector2(x[i], z[i]).distance_to(place) < weapon.splash + my_kind.radius:
+			_frozen_until[i] = _ticks + roundi(weapon.freeze_seconds * TICKS_PER_SECOND * (KING_FREEZES if my_kind.has_chest else 1.0))
+			_dazed_until[i] = maxi(_dazed_until[i], _frozen_until[i])
+
+
+func is_frozen(i: int) -> bool:
+	return _ticks < _frozen_until[i]
 
 
 func is_dazed(i: int) -> bool:
@@ -764,6 +786,8 @@ func _begin(i: int, new_kind: int, new_health: int, hero: Vector2, hero_directio
 	run_over_again[i] = 0
 	shoved_again[i] = 0
 	mooned_again[i] = 0
+	whirled_again[i] = 0
+	_frozen_until[i] = 0
 	_dazed_until[i] = 0
 	_lit_again[i] = 0
 	_slow_until[i] = 0

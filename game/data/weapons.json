@@ -209,7 +209,37 @@
         { "text": "6 more damage", "damage": 6 },
         { "text": "A bigger splash, and 8 more damage", "splash": 0.4, "damage": 8 }
       ]
-    }
+    },
+    {"id": "snowball", "name": "Snowball", "text": "Freezes a small group for a moment", "attack": "snow", "helped_by": ["damage", "reach", "pace", "again"], "damage": 12, "damage_spread": 1, "seconds": 1.5, "reach": 7.0, "splash": 0.95, "count": 1, "knockback": 0.1, "freeze_seconds": 1.1,
+      "levels": [
+        {"text": "4 more damage", "damage": 4},
+        {"text": "Freezes longer", "freeze_seconds": 0.4},
+        {"text": "One more snowball", "count": 1},
+        {"text": "A bigger snowball", "splash": 0.35},
+        {"text": "One more, and 5 more damage", "count": 1, "damage": 5},
+        {"text": "6 more damage", "damage": 6},
+        {"text": "Throws faster, and 7 more damage", "seconds": -0.25, "damage": 7}
+      ]},
+    {"id": "boomerang", "name": "Boomerang", "text": "Hits everyone on its way there and back", "attack": "returning", "helped_by": ["damage", "reach", "pace", "push", "again"], "damage": 11, "damage_spread": 2, "seconds": 1.7, "reach": 4.8, "splash": 0.5, "count": 1, "knockback": 0.35,
+      "levels": [
+        {"text": "4 more damage", "damage": 4},
+        {"text": "One more boomerang", "count": 1},
+        {"text": "Flies further", "reach": 0.9},
+        {"text": "Throws faster", "seconds": -0.3},
+        {"text": "One more, and 5 more damage", "count": 1, "damage": 5},
+        {"text": "6 more damage", "damage": 6},
+        {"text": "A bigger one, and 8 more damage", "splash": 0.2, "damage": 8}
+      ]},
+    {"id": "bees", "found_in": "marsh", "name": "Bees", "text": "Every bee picks an enemy and stings", "attack": "bees", "helped_by": ["damage", "reach", "pace"], "damage": 14, "damage_spread": 2, "seconds": 0.45, "reach": 5.5, "count": 3, "knockback": 0.15,
+      "levels": [
+        {"text": "One more bee", "count": 1},
+        {"text": "6 more damage", "damage": 6},
+        {"text": "One more bee", "count": 1},
+        {"text": "They sting faster", "seconds": -0.15},
+        {"text": "One more, and 6 more damage", "count": 1, "damage": 6},
+        {"text": "8 more damage", "damage": 8},
+        {"text": "Two more, and 8 more damage", "count": 2, "damage": 8}
+      ]}
   ],
   "evolutions": [
     {
