@@ -8,6 +8,9 @@ const ABOVE := 1.85  # metres
 const DARK := Color("18142a")
 const FRIEND := Color("a8e878")
 
+var statue := Vector3.INF  ## where the name of the statue goes
+var statue_name: String = ""
+
 var _others: Others
 var _camera: Camera3D
 var _screen: RetroScreen
@@ -22,19 +25,23 @@ func _init(others: Others, camera: Camera3D, screen: RetroScreen) -> void:
 
 
 func _process(_delta: float) -> void:
-	visible = _others.is_visible_in_tree() and not _others.all.is_empty()
+	visible = _others.is_visible_in_tree()
 	if visible:
 		queue_redraw()
 
 
 func _draw() -> void:
-	var font := get_theme_default_font()
-	var bigger := _screen.size / Vector2(_screen.world_size())
+	if statue_name != "":
+		_write(statue_name, statue, LevelCard.GOLD)
 	for other: Others.Other in _others.all.values():
 		if Account.is_hidden(other.guest.id):
 			continue
-		var at := _camera.unproject_position(Vector3(other.place.x, ABOVE, other.place.y)) * bigger + _screen.position
-		var words := other.guest.name
-		var start := (at - Vector2(font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE).x / 2.0, 0.0)).round()
-		draw_string_outline(font, start, words, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, LINE, DARK)
-		draw_string(font, start, words, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, FRIEND if Friends.find(other.guest.id) != null else Color.WHITE)
+		_write(other.guest.name, Vector3(other.place.x, ABOVE, other.place.y), FRIEND if Friends.find(other.guest.id) != null else Color.WHITE)
+
+
+func _write(words: String, over: Vector3, colour: Color) -> void:
+	var font := get_theme_default_font()
+	var at := _camera.unproject_position(over) * _screen.size / Vector2(_screen.world_size()) + _screen.position
+	var start := (at - Vector2(font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE).x / 2.0, 0.0)).round()
+	draw_string_outline(font, start, words, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, LINE, DARK)
+	draw_string(font, start, words, HORIZONTAL_ALIGNMENT_LEFT, -1, SIZE, colour)

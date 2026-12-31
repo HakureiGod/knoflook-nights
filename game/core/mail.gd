@@ -4,7 +4,7 @@ extends RefCounted
 ## the game. The server sends the prizes of a week, see Ranks. The texts are in data/mail.json, and Memory keeps which ones you got. The newest is first.
 
 const FILE := "res://data/mail.json"
-const MOST := 20  # letters that are kept; one with a gift in it never goes away
+const MOST := 40  # letters that are kept; one with a gift in it never goes away
 const HELLO := "hello_"
 const DAY := "day_"
 const NEWS := "news_"

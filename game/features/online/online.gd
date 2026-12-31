@@ -7,6 +7,7 @@ signal invited(url: String, word: String)  ## where to sign in with Google, and 
 signal signed_in(how: StringName)  ## see SIGN_INS
 signal won  ## there is a letter with a prize, from a friend, or from somebody who wants to be one
 signal befriended(result: String)  ## see Friends.RESULTS; JUST_LOOKED when you only looked
+signal crowned  ## the number ones of last week are known: see Winners
 signal listed(path: String, list: Dictionary)  ## of all players; {} when it couldn't come
 
 const LEAVE := &"leave"
@@ -37,6 +38,8 @@ var _reports := HTTPRequest.new()
 var _friends := HTTPRequest.new()
 var _friends_key: String = ""  # whose they are
 var _friends_at: float = -LOOKS_EVERY  # when it looked for them, in seconds
+var _winners := HTTPRequest.new()
+var _winners_week: int = 0  # that it asks about
 var _google := HTTPRequest.new()
 var _google_key: String = ""  # whose visit it is about
 var _prizes_week: int = 0  # until when it has asked for them
@@ -56,6 +59,9 @@ func _init() -> void:
 	_friends.timeout = TIMEOUT
 	_friends.request_completed.connect(_hear_friends)
 	add_child(_friends)
+	_winners.timeout = TIMEOUT
+	_winners.request_completed.connect(_hear_winners)
+	add_child(_winners)
 	_google.timeout = TIMEOUT
 	_google.request_completed.connect(_hear_google)
 	add_child(_google)
@@ -152,6 +158,22 @@ func _hear_friends(result: int, status: int, _headers_back: PackedStringArray, b
 	if Mail.show_questions(Friends.asking) or has_gift:
 		won.emit()
 	befriended.emit(str(sent.get("result", JUST_LOOKED)))
+
+
+## Who was number one last week, once every week. Also without a name.
+func look_for_winners() -> void:
+	if server == "" or not Account.is_on or Winners.week == Ranks.closed_week() \
+			or _winners.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED:
+		return
+	_winners_week = Ranks.closed_week()
+	_winners.request(server + "/winners")
+
+
+func _hear_winners(result: int, status: int, _headers_back: PackedStringArray, body: PackedByteArray) -> void:
+	var sent := _read(body) if result == HTTPRequest.RESULT_SUCCESS and status == 200 else {}
+	if sent.get("winners") is Array:
+		Winners.use(sent.winners, _winners_week)
+		crowned.emit()
 
 
 ## An address for signing in with Google. It works for ten minutes.

@@ -2,6 +2,8 @@
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
 import {after, before, test} from "node:test";
+import {closedWeek} from "../src/prizes.js";
+import {cooled} from "../src/fire.js";
 import {LocalServer} from "./local_server.js";
 
 const ROOM = 16;
@@ -44,6 +46,10 @@ before(async () => {
 	const sql = [];
 	for (let number = 1; number <= 20; number++) sql.push(`INSERT INTO players (id, key_hash, name, joined) VALUES ('p${number}', '${hash(number)}', '${number === 2 ? "Señor Ajo" : "Clove " + number}', 1);`);
 	sql.push("INSERT INTO friends VALUES ('p18', 'p19'), ('p19', 'p18'); UPDATE players SET is_hidden = 1 WHERE id = 'p3';");
+	for (const [list, week, id, points, look] of [["greenwood.1", closedWeek(), "p1", 5, "kid//"], ["greenwood.1", closedWeek(), "p2", 9, "nora/crown/"],
+		["greenwood.1", closedWeek() - 1, "p4", 99, "kid//"], ["rush.1", closedWeek(), "p3", 9, "kid//hard"], ["daily.1", closedWeek(), "p4", 9, "kid//"]]) {
+		sql.push(`INSERT INTO scores (list, period, player_id, points, look, at) VALUES ('${list}', ${week}, '${id}', ${points}, '${look}', 5);`);
+	}
 	await server.start(sql.join(""));
 });
 
@@ -57,13 +63,13 @@ test("only with a name, and with a look", async () => {
 
 test("two players see each other", async () => {
 	const one = new Phone(1);
-	assert.deepEqual(await one.next(), {you: 1, all: []});
+	assert.deepEqual(await one.next(), {you: 1, all: [], fire: 0});
 	assert.equal(one.line.protocol, "knoflook");
 	one.say(0, 3.456, -2);
 	await wait(100);
 	const two = new Phone(2, "garlic_kid//");
-	assert.deepEqual(await two.next(), {you: 2, all: [{n: 1, id: "p1", name: "Clove 1", look: "nora/crown/", medal: 0, x: 3.46, y: -2}]});
-	assert.deepEqual(await one.next(), {in: {n: 2, id: "p2", name: "Señor Ajo", look: "garlic_kid//", medal: 0, x: 0.5, y: 0.5}});
+	assert.deepEqual(await two.next(), {you: 2, all: [{n: 1, id: "p1", name: "Clove 1", look: "nora/crown/", medal: 2, x: 3.46, y: -2}], fire: 0});
+	assert.deepEqual(await one.next(), {in: {n: 2, id: "p2", name: "Señor Ajo", look: "garlic_kid//", medal: 1, x: 0.5, y: 0.5}});
 	two.say(0, 1, 2);
 	assert.deepEqual(await one.next(), [0, 2, 1, 2]);
 	two.say(1, 7);
@@ -85,7 +91,7 @@ test("two players see each other", async () => {
 	assert.equal(await friends(1, "p2"), "left");
 
 	const again = new Phone(1);
-	assert.deepEqual(await again.next(), {you: 1, all: []}, "never there twice");
+	assert.deepEqual(await again.next(), {you: 1, all: [], fire: 0}, "never there twice");
 	assert.equal(await one.next(), null);
 	assert.equal(one.closed, 4001);
 	const three = new Phone(3);
@@ -98,6 +104,37 @@ test("two players see each other", async () => {
 	await again.leave();
 });
 
+test("the fire is everybody's", async () => {
+	assert.equal(cooled({heat: 10, at: 1000}, 21_000), 8);
+	assert.equal(cooled({heat: 1, at: 0}, 1e9), 0);
+	assert.equal(cooled(null, 5), 0);
+	const one = new Phone(6), two = new Phone(7);
+	await one.next();
+	await two.next();
+	await one.next((said) => said.in);
+	const first = (said) => Array.isArray(said) && said[0] === 2;
+	one.say(2);
+	one.say(2); // too soon
+	assert.deepEqual([await one.next(first), await two.next(first)].map((said) => said.length), [3, 3], "both hear it");
+	two.say(2);
+	const [, , heat] = await two.next(first);
+	assert.ok(heat > 1.8 && heat <= 2, `two logs: ${heat}`);
+	await two.leave();
+	const three = new Phone(8);
+	assert.ok((await three.next()).fire > 1.5, "it burns on");
+	await one.leave();
+	await three.leave();
+	const four = new Phone(8);
+	assert.equal(typeof (await four.next()).fire, "number");
+	await four.leave();
+});
+
+test("the number one of last week", async () => {
+	const [status, {winners}] = await server.ask("GET", undefined, "", "/winners");
+	assert.equal(status, 200, "without a name too");
+	assert.deepEqual(winners, [{list: "greenwood.1", id: "p2", name: "Señor Ajo", look: "nora/crown/"}, {list: "rush.1", id: "p3", name: "Secret Garlic", look: "kid//hard"}]);
+});
+
 test("full, and friends come together", async () => {
 	const phones = [];
 	for (let number = 1; number <= ROOM; number++) {
@@ -105,7 +142,7 @@ test("full, and friends come together", async () => {
 		assert.equal((await phones.at(-1).next()).you, number);
 	}
 	const alone = new Phone(18);
-	assert.deepEqual(await alone.next(), {you: 1, all: []}, "in the next village");
+	assert.deepEqual(await alone.next(), {you: 1, all: [], fire: 0}, "in the next village");
 	await phones[4].leave();
 	const other = new Phone(17);
 	const hello = await other.next();

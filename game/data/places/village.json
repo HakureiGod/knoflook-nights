@@ -33,10 +33,14 @@
     "bench": [2, 1],
     "well": [2, 1],
     "barrel": [1, 1],
-    "fire": [2, 2]
+    "fire": [2, 2],
+    "statue": [2, 1],
+    "board": [3, 1]
   },
   "built": [
     ["fire", 3.4, 0.9],
+    ["statue", 0.2, -6.2],
+    ["board", 1.4, 6.6],
     ["house_straw", 3.4, -9],
     ["house_red", -6, -6],
     ["house_blue", 12, -5.6],

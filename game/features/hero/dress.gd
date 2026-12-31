@@ -6,6 +6,8 @@ extends RefCounted
 ## is a picture without it, "cut" the rows of a helmet.
 
 const HATS := "res://assets/art/hats/"
+const STONE: Array[Color] = [Color("4e485c"), Color("7d7688"), Color("9d96a8"), Color("bcb5c8"), Color("d8d2e2")]  # from dark to light
+const GOLD: Array[Color] = [Color("7a4a14"), Color("b8862a"), Color("e0b03a"), Color("ffd23a"), Color("fff0a0")]
 const PLAIN := "heroes/garlic_blue_left"
 
 static var _made: Dictionary[String, Texture2D] = {}
@@ -27,7 +29,21 @@ static func picture(one: Characters.Character, frame: String = "", outfit: Wardr
 	return _made[key]
 
 
-static func _draw(one: Characters.Character, frame: String, outfit: Wardrobe.Outfit) -> Image:
+## A statue of them, with a golden hat.
+static func stone(one: Characters.Character, outfit: Wardrobe.Outfit) -> Texture2D:
+	return ImageTexture.create_from_image(_draw(one, "/still_left_0" if one.id == &"nora" else "", outfit, true))
+
+
+## In these shades instead of its own, as dark or as light as they were.
+static func _carve(image: Image, shades: Array[Color]) -> void:
+	for y: int in image.get_height():
+		for x: int in image.get_width():
+			var now := image.get_pixel(x, y)
+			if now.a > 0.0:
+				image.set_pixel(x, y, Color(shades[mini(int(now.get_luminance() * shades.size()), shades.size() - 1)], now.a))
+
+
+static func _draw(one: Characters.Character, frame: String, outfit: Wardrobe.Outfit, is_stone: bool = false) -> Image:
 	var how: Dictionary = Wardrobe.people[String(one.id)]
 	var is_bare: bool = outfit.hat != &"" and not how.get("bare", {}).is_empty()
 	var drawn: String = PLAIN if is_bare else how.bare_picture if outfit.hat != &"" and how.has("bare_picture") else one.picture + frame
@@ -37,7 +53,16 @@ static func _draw(one: Characters.Character, frame: String, outfit: Wardrobe.Out
 		_repaint(image, _colours(how.bare.keys()), _colours(how.bare.values()))
 	if outfit.colour != &"":
 		_repaint(image, _colours(how.shades), Wardrobe.colour(one, outfit.colour).to)
-	return image if outfit.hat == &"" else _put_on(image, hat_picture(outfit.hat).get_image(), how, frame)
+	if is_stone:
+		image = image.duplicate()
+		_carve(image, STONE)
+	if outfit.hat == &"":
+		return image
+	var hat: Image = hat_picture(outfit.hat).get_image().duplicate()
+	if is_stone:
+		hat.convert(Image.FORMAT_RGBA8)
+		_carve(hat, GOLD)
+	return _put_on(image, hat, how, frame)
 
 
 static func _put_on(image: Image, hat: Image, how: Dictionary, frame: String) -> Image:

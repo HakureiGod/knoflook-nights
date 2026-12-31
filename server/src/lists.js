@@ -40,6 +40,9 @@ const KINDS = {
 	},
 };
 
+/** With prizes for the best of each week. A list with new rules has to come here too. */
+export const WEEKLY = ["greenwood.1", "mine.1", "marsh.1", "rush.1"];
+
 export function today() {
 	return Math.floor(Date.now() / 1000 / DAY);
 }

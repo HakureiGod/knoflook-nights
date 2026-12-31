@@ -1,35 +1,20 @@
 class_name PlayerCard
-extends Control
-## Somebody you tapped in the village: who they are, and what you can do about it. A tap beside it closes it.
+extends VillageCard
+## Somebody you tapped in the village: who they are, and what you can do about it.
 
-const WIDTH := 560.0
 const GREY := Color("a29cb8")
 
 var _sounds: Sounds
 var _online: Online
 var _guest: VillageLine.Guest
 var _is_asking: bool = false
-var _panel := PanelContainer.new()
-var _list := VBoxContainer.new()
 
 
 func _init(sounds: Sounds, online: Online) -> void:
+	super()
 	_sounds = sounds
 	_online = online
 	_online.befriended.connect(_hear)
-	set_anchors_preset(Control.PRESET_FULL_RECT)
-	var middle := CenterContainer.new()
-	middle.set_anchors_preset(Control.PRESET_FULL_RECT)
-	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(middle)
-	var box := LevelCard.make_box(ListScreen.PAPER, ListScreen.EDGE)
-	box.set_content_margin_all(28.0)
-	_panel.add_theme_stylebox_override("panel", box)
-	_panel.custom_minimum_size.x = WIDTH
-	middle.add_child(_panel)
-	_list.add_theme_constant_override("separation", 16)
-	_panel.add_child(_list)
-	hide()
 
 
 func begin(guest: VillageLine.Guest) -> void:
@@ -39,18 +24,9 @@ func begin(guest: VillageLine.Guest) -> void:
 	show()
 
 
-func close() -> void:
-	hide()
-
-
 ## They left the village.
 func forget(number: int) -> void:
 	if visible and _guest.number == number and not _is_asking:
-		close()
-
-
-func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed:
 		close()
 
 
@@ -110,14 +86,3 @@ func _tell(text: String) -> void:
 	ListScreen.clear(_list)
 	_list.add_child(ListScreen.centred(text, 34, Color.WHITE))
 	_add_button("Back", true, close)
-
-
-func _add_button(text: String, is_golden: bool, answer: Callable) -> void:
-	var button := Button.new()
-	button.text = text
-	button.focus_mode = Control.FOCUS_NONE
-	button.custom_minimum_size.y = 88.0
-	button.add_theme_font_size_override("font_size", 34)
-	ListScreen.paint(button, is_golden)
-	button.pressed.connect(func() -> void: answer.call_deferred())  # it may take this button away
-	_list.add_child(button)

@@ -7,6 +7,8 @@ const KEEP_PURSE_EVERY := 60.0  # seconds; also whenever you leave the app
 const FIRE_REACH := 5.5  # metres; its light
 const ANSWERS_WITHIN := 4.0  # metres: a villager who sees your bubble
 const ANSWER_SECONDS := 0.9
+const NEAR_THINGS: Dictionary[StringName, float] = {VillageView.FIRE: 4.6, VillageView.STATUE: 2.3, VillageView.BOARD: 2.5}  # metres
+const LOG_WAIT := 2.8  # seconds; the server takes one every 2.5
 const DEAL_ICON := 44.0
 const PLACE := "res://data/places/%s.json"
 const WAVES := "res://data/waves/%s.json"
@@ -157,6 +159,11 @@ var _others := Others.new()
 var _village_line := VillageLine.new()
 var _name_tags: NameTags
 var _player_card: PlayerCard
+var _board_card := BoardCard.new()
+var _winners_card := WinnersCard.new()
+var _nearby: StringName = &""  # what you can do something with
+var _log_left: float = 0.0  # until you have another log
+var _own_log: VillageView.Log
 var _answer_left: float = 0.0  # until a villager answers your bubble
 var _answer: int = 0
 var _is_visiting: bool = false  # walking through the village
@@ -679,6 +686,10 @@ func _notification(what: int) -> void:
 				_test_screen.close()
 			elif _is_in_camp:
 				get_tree().quit()
+			elif _board_card.visible:
+				_board_card.close()
+			elif _winners_card.visible:
+				_winners_card.close()
 			elif _player_card.visible:
 				_player_card.close()
 			elif _is_visiting:
@@ -742,6 +753,8 @@ func _set_up_menu() -> void:
 	_friends_screen.closed.connect(func() -> void:
 		if _list_screen.visible:
 			_list_screen.refresh()
+		elif _is_visiting:
+			_board_card.begin()
 		else:
 			_settings_screen.begin())
 	_mail_screen.answered.connect(_online.answer_friend)
@@ -768,7 +781,9 @@ func _set_up_menu() -> void:
 		_list_screen.begin(Ranks.night_list(_place)))
 	_list_screen.closed.connect(func() -> void:
 		if not _daily_screen.visible:
-			_bar.visible = _menu.visible)
+			_bar.visible = _menu.visible and not _is_visiting
+		if _is_visiting:
+			_board_card.begin())
 	_daily_screen.wants_list.connect(func(is_rush: bool) -> void:
 		_sounds.play(&"choose")
 		_list_screen.offset_bottom = _daily_screen.offset_bottom
@@ -1032,6 +1047,8 @@ func _begin_visit() -> void:
 	_is_visiting = true
 	_visit_bar.begin()
 	_others.begin()
+	_online.look_for_winners()
+	_show_winner()
 	_meet_others()
 	if not Memory.visit(Daily.date(), VISIT_PETALS):
 		return
@@ -1069,6 +1086,22 @@ func _set_up_visit() -> void:
 	add_child(_visit_bar)
 	_player_card = PlayerCard.new(_sounds, _online)
 	add_child(_player_card)
+	add_child(_board_card)
+	add_child(_winners_card)
+	_visit_bar.acted.connect(_do_something)
+	_board_card.chosen.connect(func(list: String) -> void:
+		_sounds.play(&"choose")
+		_board_card.close()
+		_list_screen.offset_bottom = 0.0
+		_list_screen.begin(list))
+	_board_card.wants_friends.connect(func() -> void:
+		_sounds.play(&"choose")
+		_board_card.close()
+		_friends_screen.begin())
+	_village_line.burned.connect(_hear_log)
+	_village_view.landed.connect(func() -> void: _sounds.play(&"fire", 0.8))
+	_village_view.grew.connect(_celebrate_fire)
+	_online.crowned.connect(_show_winner)
 	add_child(_village_line)
 	_visit_bar.left.connect(_end_visit)
 	_visit_bar.wants_name.connect(_name_screen.begin.bind(false))
@@ -1098,6 +1131,11 @@ func _stop_visit() -> void:
 	_village_line.stop()
 	_others.clear()
 	_player_card.close()
+	_board_card.close()
+	_winners_card.close()
+	_nearby = &""
+	_log_left = 0.0
+	_visit_bar.show_action("")
 	_visit_bar.hide()
 	_answer_left = 0.0
 
@@ -1121,6 +1159,73 @@ func _visit(delta: float) -> void:
 	_others.show_others(_hero.place, delta)
 
 
+	_log_left = maxf(0.0, _log_left - delta)
+	_nearby = _what_is_near()
+	_visit_bar.show_action({VillageView.FIRE: "Throw wood", VillageView.STATUE: "The statue", VillageView.BOARD: "The lists"}.get(_nearby, ""),
+			_nearby != VillageView.FIRE or _log_left <= 0.0)
+
+
+func _what_is_near() -> StringName:
+	var places: Dictionary[StringName, Vector2] = {VillageView.FIRE: _village_view.fire, VillageView.STATUE: _village_view.statue, VillageView.BOARD: _village_view.board}
+	var found := &""
+	var nearest := 1.0  # as a part of how near you have to be
+	for what: StringName in places:
+		var part := _hero.place.distance_to(places[what]) / NEAR_THINGS[what]
+		if part < nearest:
+			nearest = part
+			found = what
+	return found
+
+
+func _do_something() -> void:
+	match _nearby:
+		VillageView.FIRE when _log_left <= 0.0:
+			_log_left = LOG_WAIT
+			_sounds.play(&"swing", 0.8)
+			_sounds.buzz(15)
+			_hero.look(_village_view.fire.x - _hero.place.x)
+			_own_log = _village_view.throw_log(_hero.place)
+			_village_line.throw_log()
+		VillageView.STATUE:
+			_sounds.play(&"choose")
+			_winners_card.begin(Winners.all)
+		VillageView.BOARD:
+			_sounds.play(&"choose")
+			_board_card.begin()
+
+
+## number: who threw it. Yours is in the air already.
+func _hear_log(number: int, heat: float) -> void:
+	if number == _village_line.you and _own_log != null and _village_view.is_flying(_own_log):
+		_own_log.heat = heat
+	elif number == 0 or number == _village_line.you or not _others.all.has(number):
+		_village_view.set_heat(heat)
+	else:
+		_village_view.throw_log(_others.all[number].place, heat)
+
+
+func _celebrate_fire() -> void:
+	if not _is_visiting:
+		return
+	_sounds.play(&"brighter")
+	if _village_view.stage() < VillageView.PEAK:
+		return
+	_sounds.play(&"jackpot")
+	_sounds.buzz(60)
+	var news := Goals.Goal.new()
+	news.heading = "What a fire!"
+	news.text = "It can't get any higher than this"
+	news.icon = "village/log_0"
+	_goal_banner.tell([news] as Array[Goals.Goal])
+
+
+func _show_winner() -> void:
+	var winner := Winners.today()
+	_village_view.show_statue()
+	_name_tags.statue = _village_view.over_statue()
+	_name_tags.statue_name = winner.name if winner != null else ""
+
+
 func _show_emote(emote: int) -> void:
 	_sounds.play(&"choose")
 	_others.show_own(emote)
@@ -1130,7 +1235,7 @@ func _show_emote(emote: int) -> void:
 
 
 func _tap_player(at: Vector2) -> void:
-	if not _is_visiting or _player_card.visible or _name_screen.visible:
+	if not _is_visiting or _player_card.visible or _board_card.visible or _winners_card.visible or _name_screen.visible:
 		return
 	var pixels := Vector2(_screen.world_size())
 	var other := _others.find_at((at - _screen.position) / _screen.size * pixels, _camera, pixels.y)

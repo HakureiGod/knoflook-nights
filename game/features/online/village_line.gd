@@ -6,6 +6,7 @@ extends Node
 signal changed  ## the state, or how many are here
 signal came(guest: Guest)
 signal went(number: int)
+signal burned(number: int, heat: float)  ## somebody threw a log on the fire; 0: nobody did, but it is this hot
 signal showed(number: int, emote: int)
 
 enum State {
@@ -37,6 +38,8 @@ class Guest:
 var state: State = State.OFF
 var is_dozing: bool = false
 var guests: Dictionary[int, Guest] = {}  ## the others
+
+var you: int = 0  ## your number in this village
 
 var _server: String
 var _look: String
@@ -94,6 +97,15 @@ func show_emote(emote: int) -> void:
 		_wake()
 	elif state == State.HERE:
 		_say([1, emote])
+
+
+## A log on the fire. Everybody hears of it, you too.
+func throw_log() -> void:
+	_still = 0.0
+	if is_dozing:
+		_wake()
+	elif state == State.HERE:
+		_say([2])
 
 
 func _wake() -> void:
@@ -178,6 +190,8 @@ func _hear(text: String) -> void:
 	if said is Dictionary:
 		if said.get("all") is Array:
 			_tries = 0
+			you = int(said.get("you", 0))
+			burned.emit(0, float(said.get("fire", 0.0)))
 			for one: Variant in said.all:
 				_welcome(one)
 			_become(State.HERE)
@@ -189,6 +203,9 @@ func _hear(text: String) -> void:
 			_say_goodbye(int(said.out))
 			changed.emit()
 	elif said is Array and said.size() >= 3 and said.all(func(one: Variant) -> bool: return one is float):
+		if said[0] == 2.0:
+			burned.emit(int(said[1]), said[2])
+			return
 		var guest: Guest = guests.get(int(said[1]))
 		if guest == null:
 			return

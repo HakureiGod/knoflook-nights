@@ -20,6 +20,7 @@
 //   POST   /google      an address to open in the browser, to sign in
 //   GET    /google      {"result": "done", "name": "..."}  how that went: waiting, done, new (choose a name), other, failed, none
 //
+//   GET    /winners     the number one of every list last week, for the statue in the village; without a name too
 //   GET    /village     a line to a village with other players: see village.js
 //
 // All but the first, and the pages of Google, need "Authorization: Bearer <key>".
@@ -29,7 +30,7 @@ import {begin, browse, cleanUp, forget, hasGoogle, result} from "./google.js";
 import {MOST, answer as answerFriend, ask, askThere, everybody, remove} from "./friends.js";
 import {give} from "./gifts.js";
 import {SHOWN, readPath, readScore} from "./lists.js";
-import {claim, closedWeek, medals} from "./prizes.js";
+import {claim, closedWeek, medals, winners} from "./prizes.js";
 import {Village, readKey, visit} from "./village.js";
 
 export {Village};
@@ -64,11 +65,14 @@ async function answer(request, env) {
 	if (request.method === "OPTIONS") return new Response(null, {status: 204, headers: HEADERS});
 	if (path === "/" && request.method === "GET") return say(200, {game: "Knoflook Nights"});
 	const what = `${request.method} ${path.startsWith("/lists/") ? "/lists" : path}`;
-	if (!["/me", "/me/scores", "/me/prizes", "/me/friends", "/me/gifts", "/reports", "/google", "/village"].includes(path) && !/^\/(lists|google)\//.test(path)) return say(404, {error: "unknown"});
+	if (!["/me", "/me/scores", "/me/prizes", "/me/friends", "/me/gifts", "/reports", "/google", "/village", "/winners"].includes(path) && !/^\/(lists|google)\//.test(path)) return say(404, {error: "unknown"});
 
 	const from = request.headers.get("CF-Connecting-IP") ?? "nobody"; // only to count, never kept
 	if (!(await env.REQUESTS.limit({key: from})).success) return say(429, {error: "too_often"});
 	if (path.startsWith("/google/")) return browse(request, env);
+	if (what === "GET /winners") {
+		return say(200, {winners: (await winners(env)).map((one) => ({list: one.list, id: one.id, name: one.is_hidden ? HIDDEN : one.name, look: one.look}))});
+	}
 	const key = path === "/village" ? readKey(request.headers.get("Sec-WebSocket-Protocol"))
 		: (request.headers.get("Authorization") ?? "").replace(/^Bearer /, "");
 	if (what === "GET /lists" && key === "") return show(env, path, null); // without a name you can look

@@ -297,3 +297,101 @@ func test_the_look_of_somebody_else() -> void:
 		for is_left: bool in [true, false]:
 			for walks: bool in [true, false]:
 				check(pictures.has(Hero.picture_of(who, is_left, walks, 0.4)), "%s has all pictures" % who.id)
+
+
+func test_wood_on_the_fire() -> void:
+	check_equal([0.0, 4.0, 21.9, 34.0, 40.0].map(VillageView.stage_of), [0, 1, 2, 4, 4], "higher and higher")
+	var field := _open_game()
+	await field.get_tree().process_frame
+	_fly(field, -1)
+	field._set_out()
+	_wait(field, 2.5)
+	var view := field._village_view
+	var button := field._visit_bar._action
+	field._hero.place = view.fire + Vector2(0.0, 2.5)
+	_wait(field, 0.1)
+	check(button.visible and button.text == "Throw wood" and not button.disabled, "by the fire")
+	button.pressed.emit()
+	_wait(field, 0.1)
+	check(button.disabled and view._logs.size() == 1, "one at a time")
+	button.pressed.emit()
+	check_equal(view._logs.size(), 1, "really")
+	_wait(field, 1.0)
+	check(view.heat > 0.9 and view.heat <= 1.0 and view._logs.is_empty(), "hotter, also without the others")
+	_wait(field, 2.0)
+	check(not button.disabled, "another one")
+
+	var line := field._village_line
+	line.you = 5
+	line._hear('{"in":{"n":1,"id":"a","name":"Leek","look":"nora/crown/","medal":1,"x":3,"y":4}}')
+	line._hear('[2,1,33.9]')
+	check(view._logs.size() == 1 and view.heat < 5.0, "somebody else throws")
+	_wait(field, 0.8)
+	check(view.heat > 33.0 and view.stage() == 3, "as hot as the server says")
+	button.pressed.emit()
+	line._hear('[2,5,35.0]')
+	check_equal(view._logs.size(), 1, "your own isn't there twice")
+	_wait(field, 0.8)
+	check_equal(view.stage(), VillageView.PEAK, "the highest")
+	check(field._goal_banner.visible, "a party")
+	view.set_heat(900.0)
+	check_equal(view.heat, VillageView.HOTTEST, "never more than that")
+	for second: int in 420:
+		view.show_village(1.0)
+	check(view.heat == 0.0 and view.stage() == 0, "and it burns down again")
+	field._end_visit()
+	check(not button.visible, "nothing to do any more")
+	_close(field)
+
+
+func test_the_board_and_the_statue() -> void:
+	var field := _open_game()
+	await field.get_tree().process_frame
+	_fly(field, -1)
+	field._set_out()
+	_wait(field, 2.5)
+	var button := field._visit_bar._action
+	field._hero.place = field._village_view.board + Vector2(0.5, 1.0)
+	_wait(field, 0.1)
+	check_equal(button.text, "The lists", "by the board")
+	button.pressed.emit()
+	check(field._board_card.visible, "all the lists")
+	field._board_card.chosen.emit(Ranks.RUSH)
+	check(field._list_screen.visible and not field._board_card.visible, "one of them")
+	field.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(field._board_card.visible and not field._list_screen.visible and not field._bar.visible, "back to the board")
+	field._board_card.wants_friends.emit()
+	field.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(field._board_card.visible and not field._settings_screen.visible, "also from your friends")
+	field.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(field._is_visiting and not field._board_card.visible, "and then the village")
+
+	Winners.use([5, {"list": "rush.1", "id": "a", "name": "Leek", "look": "nora/crown//hard"}, {"list": "mine.1", "id": "b", "name": "Chive", "look": "kid//"}], 9)
+	check_equal(Winners.all.map(func(one: Winners.Winner) -> String: return one.look), ["nora/crown/", "kid//"], "the best of two lists")
+	var first := Winners.today().name
+	Daily.tried_day += 1
+	check(Winners.today().name != first, "another one every day")
+	field._show_winner()
+	check_equal(field._name_tags.statue_name, Winners.today().name, "with a name")
+	field._hero.place = field._village_view.statue + Vector2(0.0, 1.0)
+	_wait(field, 0.1)
+	button.pressed.emit()
+	check(field._winners_card.visible, "who they are")
+	field.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(field._is_visiting and not field._winners_card.visible, "closed")
+	Winners.forget()
+	field._show_winner()
+	check_equal(field._name_tags.statue_name, "", "nobody yet")
+	field._end_visit()
+	_close(field)
+
+
+func test_statues() -> void:
+	var stone := func(colour: Color) -> bool: return colour.a == 0.0 or Color(colour, 1.0) in Dress.STONE + Dress.GOLD
+	for who: Characters.Character in Characters.all:
+		var image := Dress.stone(who, Wardrobe.outfit_in("%s/crown/" % who.id)).get_image()
+		for y: int in image.get_height():
+			for x: int in image.get_width():
+				if not stone.call(image.get_pixel(x, y)):
+					check(false, "%s is all stone" % who.name)
+					return

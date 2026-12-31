@@ -16,6 +16,14 @@ OUT = ART / "village"
 SHINES = 200
 EDGE = "18142a"
 FIRES = 4
+# The more wood on the fire, the higher (in pixels) and the more colourful, from the outside to the inside.
+STAGES = [
+    (46, ("d8351c", "ff6a0a", "ffa51f", "ffd23a", "fff3a8")),
+    (60, ("d8351c", "ff6a0a", "ffa51f", "ffd23a", "fff3a8")),
+    (72, ("8a34b8", "e04a9c", "ff8a3a", "ffd23a", "fff3a8")),
+    (84, ("2c4ad0", "3a9cf0", "58d8c8", "c8f07a", "fffbd0")),
+    (98, ("e0364a", "ff9a2a", "ffe04a", "5ad86a", "58b8ff")),
+]
 
 
 def rgb(code, alpha=255):
@@ -185,9 +193,9 @@ def barrel():
     return outlined(picture)
 
 
-def fire(number):
+def fire(number, tallest, colours):
     """The big fire: a ring of stones, thick logs, and flames that go round in FIRES pictures."""
-    wide, high = 44, 54
+    wide, high = 44, tallest + 8
     picture = Image.new("RGBA", (wide, high))
     draw = ImageDraw.Draw(picture)
     turn = number / FIRES * math.tau
@@ -197,16 +205,16 @@ def fire(number):
         draw.line((left, right), fill=rgb("5a3420"), width=5)
         draw.line((left[0], left[1] - 1, right[0], right[1] - 1), fill=rgb("8a5a34"), width=1)
     bottom = high - 7
-    layers = (("d8351c", 1.0, 1.0), ("ff6a0a", 0.8, 0.84), ("ffa51f", 0.6, 0.66), ("ffd23a", 0.42, 0.47), ("fff3a8", 0.24, 0.29))
-    for colour, breadth, tall in layers:
+    sizes = ((1.0, 1.0), (0.8, 0.84), (0.6, 0.66), (0.42, 0.47), (0.24, 0.29))
+    for colour, (breadth, tall) in zip(colours, sizes):
         for x in range(wide):
             away = (x - middle) / (17.0 * breadth)
             if abs(away) >= 1.0:
                 continue
             tongues = 0.13 * math.sin(x * 0.75 + turn) + 0.1 * math.sin(x * 1.35 - turn * 2 + 1.0) + 0.06 * math.sin(x * 0.4 + turn)
-            reach = (1.0 - abs(away) ** 1.7) * (0.84 + tongues) * 46.0 * tall
+            reach = (1.0 - abs(away) ** 1.7) * (0.84 + tongues) * tallest * tall
             for up in range(int(reach)):
-                sway = round(math.sin(up * 0.16 - turn) * up * 0.045)
+                sway = round(math.sin(up * 0.16 - turn) * up * 0.045 * 46 / tallest)
                 at = (x + sway, bottom - up)
                 if 0 <= at[0] < wide and at[1] >= 0:
                     picture.putpixel(at, rgb(colour))
@@ -223,6 +231,54 @@ def spark(size):
     return picture
 
 
+def log(is_up):
+    """It turns over while it flies."""
+    picture = Image.new("RGBA", (12, 5))
+    draw = ImageDraw.Draw(picture)
+    draw.rectangle((0, 0, 11, 4), fill=rgb("6b4226"))
+    draw.line((0, 1, 9, 1), fill=rgb("8a5a34"))
+    draw.rectangle((9, 0, 11, 4), fill=rgb("d8b080"))
+    draw.point((10, 2), fill=rgb("8a5a34"))
+    return outlined(picture.rotate(90, expand=True) if is_up else picture)
+
+
+def board():
+    """All the lists hang here."""
+    picture = Image.new("RGBA", (46, 38))
+    draw = ImageDraw.Draw(picture)
+    for x in (4, 38):
+        draw.rectangle((x, 6, x + 3, 37), fill=rgb("6b4226"))
+        draw.line((x, 6, x, 37), fill=rgb("8a5a34"))
+    draw.rectangle((2, 8, 43, 29), fill=rgb("8a5a34"))
+    draw.rectangle((4, 10, 41, 27), fill=rgb("5a3420"))
+    for y in range(7):
+        inset = 18 - y * 3
+        draw.line((max(0, inset), y, 45 - max(0, inset), y), fill=rgb("a8443a" if y % 3 else "cf6a52"))
+    for x, y, colour in ((6, 12, "f4ecd8"), (18, 11, "ffe9a0"), (30, 13, "f4ecd8")):
+        draw.rectangle((x, y, x + 9, y + 12), fill=rgb(colour))
+        draw.point((x + 4, y), fill=rgb("d8483c"))
+        for line in range(3):
+            draw.line((x + 2, y + 3 + line * 3, x + 2, y + 3 + line * 3), fill=rgb(("ffb02e", "8a90a8", "b0703c")[line]))
+            draw.line((x + 4, y + 3 + line * 3, x + 7 - line, y + 3 + line * 3), fill=rgb("7a6450"))
+    return outlined(picture)
+
+
+def pedestal():
+    """Whoever stands on it is made by the game, out of stone."""
+    picture = Image.new("RGBA", (30, 17))
+    draw = ImageDraw.Draw(picture)
+    draw.rectangle((3, 0, 26, 3), fill=rgb("c8c2d4"))
+    draw.rectangle((3, 3, 26, 3), fill=rgb("8d869a"))
+    draw.rectangle((5, 4, 24, 12), fill=rgb("9d96a8"))
+    draw.rectangle((21, 4, 24, 12), fill=rgb("7d7688"))
+    draw.rectangle((1, 13, 28, 16), fill=rgb("a8a2b4"))
+    draw.rectangle((1, 16, 28, 16), fill=rgb("6d6680"))
+    draw.rectangle((9, 6, 20, 10), fill=rgb("b8862a"))
+    draw.rectangle((9, 6, 20, 6), fill=rgb("ffd23a"))
+    draw.line((11, 8, 18, 8), fill=rgb("6b4a1a"))
+    return outlined(picture)
+
+
 def main():
     OUT.mkdir(exist_ok=True)
     plaster = ("a89070", "d8c49c")
@@ -233,11 +289,12 @@ def main():
     house(74, 30, 28, ("8a6424", "b88a38", "dcb45c"), wood, "3a6a4a", 14).save(OUT / "house_straw.png")
     stall(("d8483c", "f4ecd8"), ("d8483c", "7ab84a", "ffb02e", "d8483c", "f4ecd8")).save(OUT / "stall_red.png")
     stall(("6a4a9c", "ffd23a"), ("f4ecd8", "e89ac8", "5a90b8", "ffd23a", "7ab84a")).save(OUT / "stall_purple.png")
-    for name, picture in (("lamp", lamp()), ("bench", bench()), ("well", well()), ("barrel", barrel()),
+    for name, picture in (("lamp", lamp()), ("bench", bench()), ("well", well()), ("barrel", barrel()), ("board", board()), ("statue", pedestal()), ("log_0", log(False)), ("log_1", log(True)),
             ("spark_0", spark(1)), ("spark_1", spark(2))):
         picture.save(OUT / f"{name}.png")
-    for number in range(FIRES):
-        fire(number).save(OUT / f"fire_{number}.png")
+    for stage, (tallest, colours) in enumerate(STAGES):
+        for number in range(FIRES):
+            fire(number, tallest, colours).save(OUT / (f"fire_{number}.png" if stage == 0 else f"fire_{stage}_{number}.png"))
 
 
 main()

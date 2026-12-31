@@ -98,9 +98,10 @@ const village = await new Promise((done) => {
 	line.onerror = () => done(null);
 	setTimeout(() => done(null), 15_000);
 });
+const {winners} = await (await fetch(`${home}/winners`)).json();
 const left = await fetch(`${home}/me`, {method: "DELETE", headers});
 const after = await fetch(`${home}/me`, {headers});
-if (player.name !== "Test Clove" || list.you?.points !== 7 || prizes.prizes?.length !== 0 || code?.length !== 6 || gifts?.length !== 0 || !village?.you || !left.ok || after.status !== 404) {
+if (player.name !== "Test Clove" || list.you?.points !== 7 || prizes.prizes?.length !== 0 || code?.length !== 6 || gifts?.length !== 0 || !village?.you || !Array.isArray(winners) || !left.ok || after.status !== 404) {
 	stop(`A test player didn't work (${came.status}, ${left.status}, ${after.status}, village ${Boolean(village?.you)}).`);
 }
 console.log(`The server is online: ${home}`);

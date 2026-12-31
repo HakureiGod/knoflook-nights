@@ -3,7 +3,7 @@
 // A week closes at noon on Monday, server time: by then it is Monday everywhere. After that no score can come in any more, so
 // places don't change. Nothing has to happen at that moment: whoever asks gets what they won.
 
-import {weekOf} from "./lists.js";
+import {WEEKLY, weekOf} from "./lists.js";
 
 const PETALS = [30, 20, 15]; // for the first three
 const TOP_TEN = 10;
@@ -40,6 +40,14 @@ export async function claim(env, player, phone) {
 			.bind(player, phone, last - WAITS),
 	]);
 	return answers.at(-1).results;
+}
+
+/** The number one of every list in the last week that is over: [{list, id, name, is_hidden, look}]. */
+export async function winners(env) {
+	const answers = await env.DB.batch(WEEKLY.map((list) => env.DB.prepare("SELECT s.list, p.id, p.name, p.is_hidden, s.look FROM scores s "
+		+ "JOIN players p ON p.id = s.player_id WHERE s.list = ? AND s.period = ? ORDER BY s.points DESC, s.at, s.player_id LIMIT 1")
+		.bind(list, closedWeek())));
+	return answers.flatMap(({results}) => results);
 }
 
 /** The medals of these players, from the week before: a Map from their id to 1, 2 or 3. */
