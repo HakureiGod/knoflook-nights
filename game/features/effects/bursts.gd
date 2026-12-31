@@ -30,7 +30,7 @@ func _init(looks: Array[Texture2D]) -> void:
 
 
 func _make_pictures(index: int) -> void:
-	var image := _looks[index].get_image()
+	var image: Image = _looks[index].get_image().duplicate()  # it is squeezed below; without a screen it would be the look itself
 	image.convert(Image.FORMAT_RGBA8)
 	var colours := main_colours(image)
 	for number: int in COLOURS:

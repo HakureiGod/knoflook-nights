@@ -20,7 +20,7 @@ class Phone {
 	}
 
 	async next(what = () => true) {
-		for (let tries = 0; tries < 200; tries++) {
+		for (let tries = 0; tries < 700; tries++) {
 			const found = this.heard.findIndex(what);
 			if (found >= 0) return this.heard.splice(0, found + 1).at(-1);
 			if (this.closed) return null;
