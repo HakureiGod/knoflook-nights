@@ -484,6 +484,32 @@ func freeze_at(place: Vector2, weapon: WeaponKind) -> void:
 			_dazed_until[i] = maxi(_dazed_until[i], _frozen_until[i])
 
 
+## Whoever is round one of these places goes along with what flies by there; ways: metres in this tick. Never closer to the
+## hero, and bosses, kings and things stay where they are. reach: how far the places can be from the hero.
+func sweep(places: PackedVector2Array, ways: PackedVector2Array, radius: float, hero: Vector2, reach: float) -> void:
+	var widest := reach + radius + _widest
+	for i: int in count:
+		var my_x := x[i]
+		var my_z := z[i]
+		if absf(my_x - hero.x) > widest or absf(my_z - hero.y) > widest:
+			continue
+		var my_kind := _kinds[kind[i]]
+		var near := radius + my_kind.radius
+		for number: int in places.size():
+			var away_x := my_x - places[number].x
+			var away_z := my_z - places[number].y
+			if away_x * away_x + away_z * away_z > near * near:
+				continue
+			if my_kind.stands() or my_kind.is_boss or my_kind.has_chest:
+				break
+			var outwards := (Vector2(my_x, my_z) - hero).normalized()
+			var way := ways[number]
+			var push := (way - outwards * minf(0.0, way.dot(outwards))) * (1.0 - PUSH_KEPT) * my_kind.pushed
+			_push_x[i] += push.x
+			_push_z[i] += push.y
+			break
+
+
 func is_frozen(i: int) -> bool:
 	return _ticks < _frozen_until[i]
 

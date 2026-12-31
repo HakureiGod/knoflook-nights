@@ -157,6 +157,12 @@ def main():
     hiss(freeze, 0, 0.09, 0.7, 0.9, 0.4)
     save("freeze", freeze, 0.2)
 
+    blizzard = silence(1.0)
+    for number in range(4):
+        hiss(blizzard, number * 0.18, 0.4, 0.5, 0.3 + 0.15 * (number % 2), 0.5)
+        tone(blizzard, number * 0.16, 0.3, note(24 + 5 * (number % 3)), 0.14, to_pitch=note(29), attack=0.05)
+    save("blizzard", blizzard, 0.2)
+
     whirl = silence(0.3)
     for number in range(3):
         hiss(whirl, number * 0.09, 0.08, 0.8 - number * 0.2, 0.25, 0.5)

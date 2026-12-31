@@ -21,7 +21,7 @@ func _end() -> void:
 
 func test_every_recipe_has_a_page() -> void:
 	_begin()
-	check_equal(Recipes.all.size(), 13, "eleven evolutions and two fusions")
+	check_equal(Recipes.all.size(), 16, "fourteen evolutions and two fusions")
 	for recipe: WeaponKind in Recipes.all:
 		check(recipe.riddle != "", "%s has a riddle" % recipe.id)
 		check(ResourceLoader.exists(LevelCard.ICONS + recipe.id + ".png"), "%s has a picture" % recipe.id)

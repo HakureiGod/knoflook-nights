@@ -543,7 +543,28 @@
         {"text": "The fire burns longer", "burn_seconds": 1.5},
         {"text": "Faster, and 12 more damage", "seconds": -0.12, "damage": 12}
       ]
-    }
+    },
+    {"id": "blizzard", "from": "snowball", "needs": "magnifying_glass", "name": "Blizzard", "text": "A snowstorm goes through the crowd and freezes it", "riddle": "It needs something that makes every snowflake look big", "attack": "blizzard", "helped_by": ["damage", "reach", "pace", "staying"], "damage": 32, "damage_spread": 3, "seconds": 4.6, "reach": 8.0, "splash": 1.7, "stay_seconds": 4.0, "count": 2, "knockback": 0.0, "freeze_seconds": 1.3,
+      "levels": [
+        {"text": "8 more damage", "damage": 8},
+        {"text": "A wider storm", "splash": 0.35},
+        {"text": "One more storm", "count": 1},
+        {"text": "Freezes longer, and 10 more damage", "freeze_seconds": 0.4, "damage": 10}
+      ]},
+    {"id": "whirlwind", "from": "boomerang", "needs": "twin_clove", "name": "Whirlwind", "text": "Never stops flying, and sweeps enemies along", "riddle": "It needs something that never comes alone", "attack": "whirlwind", "helped_by": ["damage", "reach", "push"], "damage": 32, "damage_spread": 4, "seconds": 1.3, "reach": 5.8, "splash": 0.85, "count": 4, "knockback": 0.0,
+      "levels": [
+        {"text": "8 more damage", "damage": 8},
+        {"text": "One more", "count": 1},
+        {"text": "Flies further", "reach": 0.9},
+        {"text": "Wider, and 12 more damage", "splash": 0.2, "damage": 12}
+      ]},
+    {"id": "queen_bee", "from": "bees", "needs": "honey_jar", "name": "Queen Bee", "text": "Whoever the Queen beats becomes a new bee", "riddle": "It needs something sweet that they made themselves", "attack": "queen", "helped_by": ["damage", "reach", "pace", "staying"], "damage": 44, "damage_spread": 4, "seconds": 0.35, "reach": 7.0, "stay_seconds": 7.0, "tip_part": 3.0, "count": 8, "knockback": 0.15,
+      "levels": [
+        {"text": "10 more damage", "damage": 10},
+        {"text": "New bees stay longer", "stay_seconds": 3.0},
+        {"text": "Two more bees", "count": 2},
+        {"text": "20 more damage", "damage": 20}
+      ]}
   ],
   "fusions": [
     {

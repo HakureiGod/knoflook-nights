@@ -64,7 +64,7 @@ func tick(horde: Horde, hero: Vector2) -> void:
 	for one: Flying in flying:
 		one.age += Horde.TICK
 		one.old_place = one.place
-		one.place = where(one, hero)
+		one.place = where(one, hero, one.age)
 		places.append(one.place)
 	flying = flying.filter(func(one: Flying) -> bool: return one.age < one.seconds)
 	horde.hurt_along(places, hero, _far, horde.whirled_again, HURT_AGAIN)
@@ -92,8 +92,8 @@ func _throw(horde: Horde, hero: Vector2, number: int) -> void:
 
 
 ## Its loop starts where it was thrown, and ends at the hero.
-func where(one: Flying, hero: Vector2) -> Vector2:
-	var part := minf(1.0, one.age / one.seconds)
+func where(one: Flying, hero: Vector2, age: float) -> Vector2:
+	var part := clampf(age / one.seconds, 0.0, 1.0)
 	var aside := pow(sin(TAU * part), 2.0) if part > 0.5 else 0.0
 	var out := one.way * sin(PI * part) + one.way.orthogonal() * one.side * CURVE * aside
 	return one.from.lerp(hero, part) + out * kind.reach
