@@ -32,7 +32,7 @@ func test_every_button_works_in_every_place() -> void:
 			field._test_screen.begin()
 			field._test_screen._show_tab(tab)
 			var items := tools.items(tab)
-			check(items.size() > 5 and items.size() <= TestScreen.COLUMNS * 6, "%s has %d" % [tab, items.size()])
+			check(items.size() > 5, "%s has %d" % [tab, items.size()])
 			for item: TestItem in items:
 				if item.name in ["Measure speed", "New night", "To the campfire", "No sound"] or item.name.begins_with("Dungeon"):
 					continue

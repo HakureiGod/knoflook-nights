@@ -43,6 +43,8 @@ var poison_jumps: int = 0  ## how many times it can go on like that
 var poison_burst: float = 0.0  ## whoever dies of it bursts: everyone within poison_reach gets it, and this times the damage
 var block_seconds: float = 0.0  ## for a shield: how long until it can stop a hit again; 0 is never
 var stun_seconds: float = 0.0  ## how long whoever it hits stands dazed
+var tip_part: float = 1.0  ## who is hit by its tip feels this many times the damage
+var wood_part: float = 1.0  ## and who is made of wood this many times
 var freeze_seconds: float = 0.0  ## how long whoever it hits is ice
 var again_chance: float = 0.0  ## that it attacks twice; only a charm gives this
 var riddle: String = ""  ## for a recipe you haven't found: a hint about what is missing
@@ -95,6 +97,8 @@ static func load_all() -> Array[WeaponKind]:
 		weapon.poison_burst = entry.get("poison_burst", 0.0)
 		weapon.block_seconds = entry.get("block_seconds", 0.0)
 		weapon.stun_seconds = entry.get("stun_seconds", 0.0)
+		weapon.tip_part = entry.get("tip_part", 1.0)
+		weapon.wood_part = entry.get("wood_part", 1.0)
 		weapon.freeze_seconds = entry.get("freeze_seconds", 0.0)
 		weapon.riddle = entry.get("riddle", "")
 		weapon.levels = entry.get("levels", [])
@@ -155,6 +159,8 @@ func at_level(level: int, damage_part: float = 1.0, reach_part: float = 1.0, pac
 	better.block_seconds = block_seconds
 	better.stun_seconds = stun_seconds
 	better.freeze_seconds = freeze_seconds
+	better.tip_part = tip_part
+	better.wood_part = wood_part
 	better.fuses = fuses
 	better.evolves_from = evolves_from
 	better.needs = needs
@@ -177,6 +183,7 @@ func at_level(level: int, damage_part: float = 1.0, reach_part: float = 1.0, pac
 		better.stay_seconds += added.get("stay_seconds", 0.0)
 		better.block_seconds += added.get("block_seconds", 0.0)
 		better.stun_seconds += added.get("stun_seconds", 0.0)
+		better.tip_part += added.get("tip_part", 0.0)
 		better.freeze_seconds += added.get("freeze_seconds", 0.0)
 		better.burst_part += added.get("burst_part", 0.0)
 		better.burn_seconds += added.get("burn_seconds", 0.0)

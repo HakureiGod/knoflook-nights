@@ -24,7 +24,7 @@ const CAVE_ATTEMPTS := 16
 const GROUND_PART := 0.35  # the part of a hop spent on the ground
 
 const PARKED: Array[StringName] = [&"count", &"standing", &"x", &"z", &"old_x", &"old_z", &"kind", &"phase", &"health",
-	&"flash", &"aim_x", &"aim_z", &"mood", &"timer", &"bored_again", &"burnt_again", &"bitten_again", &"swooped_again", &"run_over_again", &"shoved_again", &"mooned_again", &"whirled_again", &"_frozen_until", &"_dazed_until", &"_lit_again", &"_hurt_again", &"_slow_until", &"_slow_part",
+	&"flash", &"aim_x", &"aim_z", &"mood", &"timer", &"bored_again", &"burnt_again", &"bitten_again", &"swooped_again", &"run_over_again", &"shoved_again", &"mooned_again", &"whirled_again", &"hewn_again", &"_frozen_until", &"_dazed_until", &"_lit_again", &"_hurt_again", &"_slow_until", &"_slow_part",
 	&"_burns_until", &"_burns_next", &"_burns_for", &"_burns_by", &"_ill_until", &"_ill_next", &"_ill_for", &"_ill_by", &"_ill_left",
 	&"_push_x", &"_push_z", &"rising"]
 
@@ -92,6 +92,7 @@ var run_over_again := PackedInt32Array()  ## for a mine cart
 var shoved_again := PackedInt32Array()  ## for a shield
 var mooned_again := PackedInt32Array()  ## for a flying crescent
 var whirled_again := PackedInt32Array()  ## for a boomerang
+var hewn_again := PackedInt32Array()  ## for a woodaxe
 
 var is_indoors: bool = false  ## walls all round: nobody is left behind, or comes from out of sight
 var _born: Array[Dictionary] = []  # halves of those that split: kind, place, way
@@ -233,7 +234,7 @@ func add(new_kind: int, new_health: int, hero: Vector2, hero_direction: Vector2)
 func _make_room(room: int) -> void:
 	for list: PackedFloat32Array in [x, z, old_x, old_z, phase, flash, aim_x, aim_z, timer, _push_x, _push_z, rising, _slow_part]:
 		list.resize(room)
-	for list: PackedInt32Array in [kind, health, mood, _hurt_again, bored_again, burnt_again, bitten_again, swooped_again, run_over_again, shoved_again, mooned_again, whirled_again, _frozen_until, _dazed_until, _lit_again, _slow_until,
+	for list: PackedInt32Array in [kind, health, mood, _hurt_again, bored_again, burnt_again, bitten_again, swooped_again, run_over_again, shoved_again, mooned_again, whirled_again, hewn_again, _frozen_until, _dazed_until, _lit_again, _slow_until,
 			_burns_until, _burns_next, _burns_for, _burns_by, _ill_until, _ill_next, _ill_for, _ill_by, _ill_left, _next, _square]:
 		list.resize(room)
 
@@ -336,7 +337,7 @@ func _remove(i: int) -> void:
 	standing -= int(_kinds[kind[i]].stands())
 	for list: PackedFloat32Array in [x, z, old_x, old_z, phase, flash, aim_x, aim_z, timer, _push_x, _push_z, rising, _slow_part]:
 		list[i] = list[count]
-	for list: PackedInt32Array in [kind, health, mood, _hurt_again, bored_again, burnt_again, bitten_again, swooped_again, run_over_again, shoved_again, mooned_again, whirled_again, _frozen_until, _dazed_until, _lit_again, _slow_until,
+	for list: PackedInt32Array in [kind, health, mood, _hurt_again, bored_again, burnt_again, bitten_again, swooped_again, run_over_again, shoved_again, mooned_again, whirled_again, hewn_again, _frozen_until, _dazed_until, _lit_again, _slow_until,
 			_burns_until, _burns_next, _burns_for, _burns_by, _ill_until, _ill_next, _ill_for, _ill_by, _ill_left]:
 		list[i] = list[count]
 
@@ -651,6 +652,8 @@ func hurt_one(i: int, hero: Vector2, weapon: WeaponKind) -> bool:
 	var damage := weapon.damage + _luck.randi_range(-weapon.damage_spread, weapon.damage_spread)
 	if absf(weapon.damage_rest) > 0.001 and _luck.randf() < absf(weapon.damage_rest):
 		damage += int(signf(weapon.damage_rest))
+	if _kinds[kind[i]].is_wooden:
+		damage = roundi(damage * weapon.wood_part)
 	if wound(i, hero, damage, weapon.id):
 		return true
 	var push := away.normalized() * weapon.knockback * (1.0 - PUSH_KEPT) * _kinds[kind[i]].pushed
@@ -787,6 +790,7 @@ func _begin(i: int, new_kind: int, new_health: int, hero: Vector2, hero_directio
 	shoved_again[i] = 0
 	mooned_again[i] = 0
 	whirled_again[i] = 0
+	hewn_again[i] = 0
 	_frozen_until[i] = 0
 	_dazed_until[i] = 0
 	_lit_again[i] = 0

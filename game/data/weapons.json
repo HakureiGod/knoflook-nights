@@ -239,6 +239,36 @@
         {"text": "One more, and 6 more damage", "count": 1, "damage": 6},
         {"text": "8 more damage", "damage": 8},
         {"text": "Two more, and 8 more damage", "count": 2, "damage": 8}
+      ]},
+    {"id": "whip", "name": "Whip", "text": "Cracks at the nearest. The tip hits twice as hard", "attack": "whip", "helped_by": ["damage", "reach", "pace", "push", "again"], "damage": 12, "damage_spread": 2, "seconds": 1.35, "reach": 3.8, "width": 0.45, "count": 1, "knockback": 0.5, "tip_part": 2.0,
+      "levels": [
+        {"text": "4 more damage", "damage": 4},
+        {"text": "Cracks behind you as well", "count": 1},
+        {"text": "A longer whip", "reach": 0.6},
+        {"text": "6 more damage", "damage": 6},
+        {"text": "Cracks a third time, and 5 more damage", "count": 1, "damage": 5},
+        {"text": "Cracks faster", "seconds": -0.25},
+        {"text": "One more, and 10 more damage", "count": 1, "damage": 10}
+      ]},
+    {"id": "bomb", "found_in": "mine", "name": "Bomb", "text": "You drop it, and a second later it goes off", "attack": "bomb", "helped_by": ["damage", "reach", "pace", "push"], "damage": 26, "damage_spread": 3, "seconds": 2.4, "reach": 6.0, "splash": 1.8, "count": 1, "knockback": 1.0,
+      "levels": [
+        {"text": "10 more damage", "damage": 10},
+        {"text": "A bigger bang", "splash": 0.35},
+        {"text": "One more bomb", "count": 1},
+        {"text": "12 more damage", "damage": 12},
+        {"text": "One more, and 8 more damage", "count": 1, "damage": 8},
+        {"text": "Drops them faster", "seconds": -0.4},
+        {"text": "A bigger bang, and 20 more damage", "splash": 0.4, "damage": 20}
+      ]},
+    {"id": "woodaxe", "found_in": "greenwood", "name": "Woodaxe", "text": "Spins away in a spiral. Treants feel it twice", "attack": "spiral", "helped_by": ["damage", "reach", "pace", "push", "again"], "damage": 13, "damage_spread": 2, "seconds": 2.3, "reach": 4.2, "splash": 0.6, "count": 1, "knockback": 0.3, "wood_part": 2.0,
+      "levels": [
+        {"text": "5 more damage", "damage": 5},
+        {"text": "One more axe", "count": 1},
+        {"text": "Spins further", "reach": 0.8},
+        {"text": "6 more damage", "damage": 6},
+        {"text": "One more, and 5 more damage", "count": 1, "damage": 5},
+        {"text": "Throws faster", "seconds": -0.35},
+        {"text": "A bigger one, and 10 more damage", "splash": 0.2, "damage": 10}
       ]}
   ],
   "evolutions": [

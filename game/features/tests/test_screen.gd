@@ -22,6 +22,7 @@ var _tab: StringName = &""
 var _lines := VBoxContainer.new()
 var _tabs := HBoxContainer.new()
 var _grid := GridContainer.new()
+var _roll := ScrollContainer.new()  # there can be more than fits
 var _ways := HBoxContainer.new()  # what a tap on this tab does
 var _said := Label.new()
 
@@ -44,8 +45,12 @@ func _init(tools: TestTools, sounds: Sounds) -> void:
 	_grid.columns = COLUMNS
 	_grid.add_theme_constant_override("h_separation", 8)
 	_grid.add_theme_constant_override("v_separation", 8)
-	_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_lines.add_child(_grid)
+	_roll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_roll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_roll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	_roll.scroll_deadzone = 16
+	_roll.add_child(_grid)
+	_lines.add_child(_roll)
 	_said.add_theme_font_size_override("font_size", 28)
 	_said.add_theme_color_override("font_color", LevelCard.GOLD)
 	_said.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -85,6 +90,8 @@ func _is_too_soon() -> bool:
 
 
 func _show_tab(tab: StringName) -> void:
+	if tab != _tab:
+		_roll.scroll_vertical = 0
 	_tab = tab
 	_clear(_tabs)
 	for one: StringName in TestTools.TABS:
@@ -118,6 +125,7 @@ func _show_ways() -> void:
 func _make_tile(item: TestItem) -> Button:
 	var tile := _make_button("", 20, item.is_golden)
 	tile.custom_minimum_size = TILE
+	tile.mouse_filter = Control.MOUSE_FILTER_PASS  # so you can roll with your thumb on it
 	tile.set_meta(&"item", item)
 	var parts := VBoxContainer.new()
 	parts.set_anchors_preset(Control.PRESET_FULL_RECT)

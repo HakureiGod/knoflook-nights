@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Draws the placeholders for the Snowball, the Boomerang and the Bees. Once there are real pictures, leave this script
+"""Draws the placeholders for the Snowball, the Boomerang, the Bees, the Bomb, the Woodaxe and the Whip. Once there are real pictures, leave this script
 alone and put them over the old ones: icons/{snowball,boomerang,bees}.png (on the cards), and in weapons/ snowball.png,
 flake_*.png, boomerang.png, boomerang_diagonal.png (an eighth turn to the right further), bees_0.png and bees_1.png (looking
-to the left, wings up and down).
+to the left, wings up and down). Also icons/{bomb,woodaxe,whip}.png, and in weapons/ bomb.png, bomb_hot.png (just before it
+goes off), spark_0.png, spark_1.png, woodaxe.png (points right), woodaxe_diagonal.png, whip_0.png (thick) to whip_2.png (thin).
 
 python3 tools/make_new_weapons.py
 """
@@ -88,6 +89,79 @@ def flake(size):
     return image.crop(image.getbbox())
 
 
+STEEL, STEEL_LIT, STEEL_DARK = rgb("a9b8c9"), rgb("eef4fa"), rgb("66788f")
+IRON, IRON_LIT, IRON_DARK, HOT, HOT_LIT = rgb("3c4664"), rgb("8c9cc4"), rgb("262c46"), rgb("e8483a"), rgb("ffc8a0")
+LEATHER, LEATHER_LIT, LEATHER_DARK = rgb("a05a30"), rgb("d98e4c"), rgb("6c3820")
+
+
+def bomb(is_hot, side=11):
+    body, lit, dark = (HOT, HOT_LIT, rgb("a82c34")) if is_hot else (IRON, IRON_LIT, IRON_DARK)
+    image = Image.new("RGBA", (side + 3, side + 5))
+    draw = ImageDraw.Draw(image)
+    draw.ellipse((0, 5, side - 1, side + 4), fill=dark)
+    draw.ellipse((0, 5, side - 2, side + 3), fill=body)
+    draw.rectangle((side // 4, 7, side // 4 + side // 8, 8), fill=lit)
+    draw.rectangle((side // 2 - 1, 3, side // 2 + 1, 5), fill=STEEL_DARK)
+    draw.line([(side // 2, 2), (side // 2 + 1, 1), (side // 2 + 3, 1)], fill=CREAM)
+    return outlined(image)
+
+
+def spark(number):
+    image = Image.new("RGBA", (5, 5))
+    draw = ImageDraw.Draw(image)
+    if number == 0:
+        draw.line((2, 0, 2, 4), fill=BEE)
+        draw.line((0, 2, 4, 2), fill=BEE)
+    else:
+        draw.line((0, 0, 4, 4), fill=RED)
+        draw.line((0, 4, 4, 0), fill=RED)
+    draw.rectangle((1, 1, 3, 3), fill=BEE_LIT)
+    return image
+
+
+def axe_right():
+    """Its head is at the right, with the edge down."""
+    image = Image.new("RGBA", (22, 13))
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((0, 3, 20, 5), fill=WOOD_DARK)
+    draw.line((0, 3, 20, 3), fill=WOOD_LIT)
+    draw.polygon([(14, 1), (19, 1), (21, 11), (16, 12), (11, 11)], fill=STEEL)
+    draw.line([(14, 1), (11, 11)], fill=STEEL_DARK)
+    draw.line([(11, 11), (16, 12), (21, 11)], fill=STEEL_LIT, width=1)
+    draw.line([(12, 10), (16, 11), (20, 10)], fill=STEEL_LIT)
+    draw.rectangle((15, 3, 18, 4), fill=STEEL_DARK)
+    return boxed(image)
+
+
+def axe_down():
+    """Its head is at the right and below."""
+    image = Image.new("RGBA", (20, 20))
+    draw = ImageDraw.Draw(image)
+    draw.line((1, 1, 16, 16), fill=WOOD_DARK, width=3)
+    draw.line((1, 0, 17, 16), fill=WOOD_LIT)
+    draw.polygon([(12, 9), (17, 14), (14, 19), (8, 18), (5, 13)], fill=STEEL)
+    draw.line([(12, 9), (5, 13)], fill=STEEL_DARK)
+    draw.line([(5, 13), (8, 18), (14, 19)], fill=STEEL_LIT, width=2)
+    return boxed(image)
+
+
+def whip_bit(size, color, lit):
+    image = Image.new("RGBA", (size, size), color)
+    ImageDraw.Draw(image).line((0, 0, size - 1, 0), fill=lit)
+    return outlined(image)
+
+
+def whip_icon():
+    image = Image.new("RGBA", (24, 24))
+    draw = ImageDraw.Draw(image)
+    draw.ellipse((3, 3, 19, 17), outline=LEATHER, width=2)
+    draw.ellipse((6, 6, 16, 14), outline=LEATHER_LIT, width=2)
+    draw.line([(18, 13), (21, 17), (19, 20), (21, 22)], fill=LEATHER)
+    draw.line((8, 14, 2, 21), fill=LEATHER_DARK, width=4)
+    draw.line((7, 15, 3, 20), fill=RED)
+    return outlined(image.crop(image.getbbox()))
+
+
 if __name__ == "__main__":
     boxed(snowball(11)).save(ART / "weapons/snowball.png")
     big = Image.new("RGBA", (24, 22))
@@ -101,3 +175,15 @@ if __name__ == "__main__":
     swarm().save(ART / "icons/bees.png")
     flake(2).save(ART / "weapons/flake_0.png")
     flake(1).save(ART / "weapons/flake_1.png")
+    bomb(False).save(ART / "weapons/bomb.png")
+    bomb(True).save(ART / "weapons/bomb_hot.png")
+    spark(0).save(ART / "weapons/spark_0.png")
+    spark(1).save(ART / "weapons/spark_1.png")
+    bomb(False, 17).save(ART / "icons/bomb.png")
+    axe_right().save(ART / "weapons/woodaxe.png")
+    axe_down().save(ART / "weapons/woodaxe_diagonal.png")
+    axe_down().transpose(Image.Transpose.FLIP_TOP_BOTTOM).save(ART / "icons/woodaxe.png")
+    whip_bit(6, LEATHER_DARK, RED).save(ART / "weapons/whip_0.png")
+    whip_bit(4, LEATHER, LEATHER_LIT).save(ART / "weapons/whip_1.png")
+    whip_bit(3, LEATHER_LIT, CREAM).save(ART / "weapons/whip_2.png")
+    whip_icon().save(ART / "icons/whip.png")

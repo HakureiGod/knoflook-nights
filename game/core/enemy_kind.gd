@@ -27,6 +27,7 @@ var step_seconds: float = 1.0  ## how long one hop or one round of pictures take
 var has_chest: bool = false  ## leaves a chest when it dies
 var name: String = ""  ## only bosses have one
 var is_boss: bool = false  ## nobody can push it aside, it wades through water, and it never loses the hero
+var is_wooden: bool = false  ## an axe goes through it twice as well
 var has_fog: bool = false  ## fog flows round its face
 var shakes: bool = false  ## a big one: it shakes when it is hit, instead of turning white
 var pictures: Array[StringName] = []
@@ -81,6 +82,7 @@ static func load_all() -> Array[EnemyKind]:
 		kind.has_chest = entry.get("has_chest", false)
 		kind.name = entry.get("name", "")
 		kind.is_boss = entry.get("is_boss", false)
+		kind.is_wooden = entry.get("is_wooden", false)
 		kind.hops = entry.hops
 		kind.shakes = entry.get("shakes", false)
 		kind.has_fog = entry.get("has_fog", false)

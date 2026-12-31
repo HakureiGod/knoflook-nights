@@ -128,7 +128,11 @@ func test_what_lies_hidden_where() -> void:
 	Goals.count(&"dawn")
 	check_equal(Hidden.wanted(Places.FIRST).id, &"shield", "a goal opens it as well, and then the Shield")
 	Memory.keep_weapon(&"shield")
+	check_equal(Hidden.wanted(Places.FIRST).id, &"woodaxe", "then the Woodaxe")
+	Memory.keep_weapon(&"woodaxe")
 	check_equal(Hidden.wanted(Places.FIRST), null, "and then nothing")
+	Memory.keep_weapon(&"lantern")
+	check_equal(Hidden.wanted(Places.MINE).id, &"bomb", "after the Lantern the Bomb")
 	Memory.keep_weapon(&"potion")
 	check_equal(Hidden.wanted(&"marsh").id, &"bees", "after the Potion the Bees")
 	for weapon: WeaponKind in WeaponKind.load_all():
@@ -155,7 +159,7 @@ func test_finding_it_in_a_night() -> void:
 	check(&"lantern" in Memory.weapons, "for good")
 	field._begin_night()
 	check(&"lantern" not in field._level_up.build.locked, "the next night it's a card")
-	check_equal(field._hidden.weapon, null, "and lies there no more")
+	check(field._hidden.weapon.id != &"lantern", "and lies there no more")
 	field.free()
 	tree.paused = false
 	Settings.tests = tests

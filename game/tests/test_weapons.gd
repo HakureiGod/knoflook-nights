@@ -355,3 +355,85 @@ func test_bees_pick_their_own_enemy() -> void:
 	weapon.tick(horde, HERO)
 	check_equal(weapon.bees.size(), 8, "a whole swarm")
 	weapon.free()
+
+
+func test_whip_hits_harder_with_its_tip() -> void:
+	var horde := _horde([1.2, 3.5, -2.0])
+	var kind := _kind(&"whip")
+	var weapon := WhipWeapon.new()
+	weapon.use(kind)
+	for tick: int in 12:
+		weapon.tick(horde, HERO)
+	var near := 1000 - horde.health[0]
+	var far := 1000 - horde.health[1]
+	check(absi(near - kind.damage) <= kind.damage_spread, "the middle (%d)" % near)
+	check(absi(far - kind.damage * 2) <= kind.damage_spread, "the tip twice as hard (%d)" % far)
+	check_equal(horde.health[2], 1000, "nobody behind you")
+	weapon.use(kind.at_level(3))
+	for tick: int in 60:
+		weapon.tick(horde, HERO)
+	check(horde.health[2] < 1000, "from level 3 it does")
+	weapon.free()
+
+
+func test_bomb_goes_off_where_you_dropped_it() -> void:
+	var horde := _horde([1.0, 5.5])
+	var kind := _kind(&"bomb")
+	var weapon := BombWeapon.new()
+	weapon.use(kind)
+	weapon.tick(horde, HERO)
+	check_equal(weapon.bombs.size(), 1, "one on the ground")
+	var walked := HERO + Vector2(5.0, 0.0)
+	for tick: int in 25:
+		weapon.tick(horde, walked)
+	check_equal(horde.health[0], 1000, "it takes a moment")
+	for tick: int in 8:
+		weapon.tick(horde, walked)
+	check(weapon.bombs.is_empty() and horde.health[0] < 1000, "then it goes off")
+	check_equal(horde.health[1], 1000, "but not where you are now")
+	check(horde._push_x[0] > 0.0, "away from the bomb")
+	weapon.use(kind.at_level(6))
+	for tick: int in 90:
+		weapon.tick(horde, walked + Vector2(tick * 0.09, 0.0))
+		if weapon.bombs.size() == 3:
+			break
+	check_equal(weapon.bombs.size(), 3, "three at level 6")
+	check(weapon.bombs[0].place.distance_to(weapon.bombs[2].place) > 1.5, "in a row while you walk")
+	weapon.free()
+
+
+func test_woodaxe_spins_outwards() -> void:
+	var horde := _horde([1.5, 3.6, 8.0])
+	var kind := _kind(&"woodaxe")
+	var weapon := SpiralWeapon.new()
+	weapon.use(kind)
+	weapon.tick(horde, HERO)
+	check_equal(weapon.axes.size(), 1, "one axe")
+	var furthest := 0.0
+	for tick: int in 60:
+		horde._ticks += 1
+		weapon._wait = 9.0
+		weapon.tick(horde, HERO)
+		if weapon.axes.is_empty():
+			break
+		check(weapon.axes[0].place.distance_to(HERO) > furthest, "always further")
+		furthest = weapon.axes[0].place.distance_to(HERO)
+	check(weapon.axes.is_empty() and absf(furthest - kind.reach) < 0.2, "until its reach")
+	check(horde.health[0] < 1000 and horde.health[1] < 1000, "near and far")
+	check_equal(horde.health[2], 1000, "nobody out of reach")
+	weapon.free()
+
+
+func test_wood_feels_the_axe_twice() -> void:
+	var kind := _kind(&"woodaxe")
+	var kinds := EnemyKind.load_all()
+	var wooden := 0
+	for i: int in kinds.size():
+		if not kinds[i].is_wooden:
+			continue
+		wooden += 1
+		var horde := _horde([2.0])
+		horde.turn_into(0, i, 1000)
+		horde.hurt_one(0, HERO, kind)
+		check(absi(1000 - horde.health[0] - kind.damage * 2) <= kind.damage_spread * 2, "%s" % kinds[i].id)
+	check_equal(wooden, 4, "three Treants and the crate")

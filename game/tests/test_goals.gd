@@ -25,8 +25,8 @@ func _find(id: StringName) -> Goals.Goal:
 
 
 func test_the_list_is_whole() -> void:
-	check_equal(Goals.total(), 27, "to see")
-	check_equal(Goals.all.size(), 29, "with the secret ones")
+	check_equal(Goals.total(), 29, "to see")
+	check_equal(Goals.all.size(), 31, "with the secret ones")
 	var ids: Array[StringName] = []
 	for goal: Goals.Goal in Goals.all:
 		check(goal.id not in ids, "%s is there once" % goal.id)
@@ -62,7 +62,7 @@ func test_goals_count_over_several_nights() -> void:
 	check_equal(Memory.gold, 40, "which is kept right away")
 	Goals.begin_night()
 	check(Goals.has(_find(&"food")) and Goals.tonight.is_empty(), "like the goal")
-	check_equal(Goals.closest().size(), 26, "the others are left")
+	check_equal(Goals.closest().size(), 28, "the others are left")
 	_end()
 
 
@@ -100,7 +100,7 @@ func test_everything_done() -> void:
 		if not goal.is_secret:
 			Goals.count(goal.counts, goal.need)
 	check(Goals.is_all_done() and Goals.closest().is_empty(), "without the secret ones")
-	check_equal(Memory.gold, 1900, "all the gold")
+	check_equal(Memory.gold, 2040, "all the gold")
 	var menu := Menu.new()
 	menu.show_goal()
 	check(not menu._next_goal.visible, "the menu has nothing left to show")
