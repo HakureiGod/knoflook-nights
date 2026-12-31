@@ -3,8 +3,8 @@
 Garlic folk against the monsters of the night. A survivors-style game for Android, upright and played
 with one thumb, made with Godot 4.8.
 
-Status: Milestones 0 to 4 are done, and so is the Old Mine of Milestone 5. Now: Misty Marsh, the third place. Still
-open from Milestone 3: music, and a friend who plays. The full plan is in Claude Docs.
+Status: Greenwood, the Old Mine, Misty Marsh and the village are in the game, with a daily run, a boss rush, lists, friends
+and prizes. Next: more places, weapons and items. Still open: music, and the Play Store. The full plan is in Claude Docs.
 
 ## Testing on a phone
 
@@ -29,9 +29,10 @@ The start screen shows the version and build number. The number is the same on t
 ## The server
 
 `server/` is a small Cloudflare Worker with a database, for everything online. It keeps a name, a random number, a
-hash of the phone's secret key, the day somebody joined their best scores and the prizes they got, their friends and a code for those; no email addresses. For who
+hash of the phone's secret key, the day somebody joined, their
+best scores and the prizes they got, their friends and a code for those; no email addresses. For who
 signs in with Google it also keeps the number of that account, and nothing else about it. The nights work without it.
-The village, where players see each other, is in `src/village.js`; it only remembers who is there until they leave.
+The village, where players see each other, is in `src/village.js` (the game's side: `game/features/village/visit.gd`); it only remembers who is there until they leave.
 From that folder: `npm ci` and `npm test`. GitHub puts it online after the tests, at every change to `main`.
 
 ## Running the game

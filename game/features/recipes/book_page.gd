@@ -91,11 +91,11 @@ func _fill_recipe() -> void:
 
 func _how(weapon: String, is_found: bool) -> String:
 	if not recipe.fuses.is_empty():
-		return "Complete both weapons and bring them to the Anvil"
+		return "Bring both weapons to level %d and take them to the Anvil" % WeaponKind.EVOLVES_AT
 	var item := "the missing item"
 	if is_found:
 		item = "the " + Build.name_of_charm(recipe.needs)
-	return "Complete the %s, carry %s and open a chest" % [weapon, item]
+	return "Bring the %s to level %d, carry %s and open a chest" % [weapon, WeaponKind.EVOLVES_AT, item]
 
 
 func _add(text: String, font_size: int, colour: Color) -> void:

@@ -8,7 +8,6 @@ const ASIDE := 0.85  # as far to the side as the camera looks at the fire
 const HALF := 26  # metres to both sides
 const HIGH := 16  # metres
 const DOOR := Rect2i(-3, 0, 6, 6)
-const DEEP := 5.0
 ## From its usual place, the camera flies this far. Then it's so close to the dark in the door that you see nothing else.
 const INSIDE := Vector3(0.0, -16.8, -62.6)
 const WOOD := Vector2(48.0, 16.0)
