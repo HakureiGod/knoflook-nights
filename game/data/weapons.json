@@ -250,7 +250,7 @@
         {"text": "Cracks faster", "seconds": -0.25},
         {"text": "One more, and 10 more damage", "count": 1, "damage": 10}
       ]},
-    {"id": "bomb", "found_in": "mine", "name": "Bomb", "text": "You drop it, and a second later it goes off", "attack": "bomb", "helped_by": ["damage", "reach", "pace", "push"], "damage": 26, "damage_spread": 3, "seconds": 2.4, "reach": 6.0, "splash": 1.8, "count": 1, "knockback": 1.0,
+    {"id": "bomb", "found_in": "mine", "name": "Bomb", "text": "You drop it, and in a blink it goes off", "attack": "bomb", "helped_by": ["damage", "reach", "pace", "push"], "damage": 26, "damage_spread": 3, "seconds": 2.4, "reach": 6.0, "splash": 1.8, "count": 1, "knockback": 1.0,
       "levels": [
         {"text": "10 more damage", "damage": 10},
         {"text": "A bigger bang", "splash": 0.35},

@@ -384,21 +384,24 @@ func test_bomb_goes_off_where_you_dropped_it() -> void:
 	weapon.tick(horde, HERO)
 	check_equal(weapon.bombs.size(), 1, "one on the ground")
 	var walked := HERO + Vector2(5.0, 0.0)
-	for tick: int in 25:
+	for tick: int in 12:
 		weapon.tick(horde, walked)
 	check_equal(horde.health[0], 1000, "it takes a moment")
-	for tick: int in 8:
+	for tick: int in 5:
 		weapon.tick(horde, walked)
 	check(weapon.bombs.is_empty() and horde.health[0] < 1000, "then it goes off")
 	check_equal(horde.health[1], 1000, "but not where you are now")
 	check(horde._push_x[0] > 0.0, "away from the bomb")
 	weapon.use(kind.at_level(6))
-	for tick: int in 90:
+	weapon._wait = 0.0
+	var dropped: Array[Vector2] = []
+	for tick: int in 40:
 		weapon.tick(horde, walked + Vector2(tick * 0.09, 0.0))
-		if weapon.bombs.size() == 3:
-			break
-	check_equal(weapon.bombs.size(), 3, "three at level 6")
-	check(weapon.bombs[0].place.distance_to(weapon.bombs[2].place) > 1.5, "in a row while you walk")
+		for bomb: BombWeapon.Dropped in weapon.bombs:
+			if bomb.place not in dropped:
+				dropped.append(bomb.place)
+	check_equal(dropped.size(), 3, "three at level 6")
+	check(dropped[0].distance_to(dropped[-1]) > 1.5, "in a row while you walk")
 	weapon.free()
 
 

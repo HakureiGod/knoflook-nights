@@ -4,9 +4,9 @@ extends Weapon
 ## come one after another, so walking makes a row of them.
 ## Its pictures are assets/art/weapons/<id>.png, <id>_hot.png (it blinks between them), spark_*.png and blast_big_*.png.
 
-const FUSE := 1.0  # seconds
+const FUSE := 0.5  # seconds
 const BETWEEN := 0.4  # seconds between two of the same round
-const BLINKS := 0.5  # seconds before it goes off
+const BLINKS := 0.3  # seconds before it goes off
 const BLAST_FRAMES := 5
 const BLAST_SECONDS := 0.36
 const BLAST_SIDE := 56.0  # pixels
