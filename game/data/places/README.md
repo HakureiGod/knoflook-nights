@@ -57,6 +57,7 @@ metres from the stump where you sit: to the right, and down.
 | `squares`, `roads` | bare earth: `[x, y, radius]` and `[from x, from y, to x, to y]` |
 | `ponds_at` | circles of water: `[x, y, radius]`. Together they are one pond, right of and below the stump |
 | `built` | `[picture in assets/art/village, x, y]`: where the middle of its foot is |
+| `ball` | where the ball lies: `[x, y]`. It can go in a `goal` from below |
 | `takes` | how many squares each picture takes: wide, deep. You can't walk there |
 | `statue`, `board` | in `built` too; when you stand close, a button appears |
 | `stops` | where the people stand still: `[x, y, 1 to look right or -1 for left]` |

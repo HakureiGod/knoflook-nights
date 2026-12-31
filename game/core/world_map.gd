@@ -66,6 +66,7 @@ var _is_wet_there: Dictionary[Vector2i, bool] = {}  # where the paths of the las
 var _shallow: float = 0.0  # metres round every pond where you can wade; 0: not a marsh
 var _forest: Dictionary = {}  # the trees of the recipe, without bushes
 var built: Array[Built] = []  ## what always stands here
+var ball_at := Vector2.INF  ## where a ball lies, if there is one
 
 var _building := Rect2i()
 var _yard := Rect2i()  # round the building; nothing grows there
@@ -343,6 +344,7 @@ func _read(data: Dictionary) -> void:
 		return
 	_recipe = data
 	_read_built(data)
+	ball_at = Vector2(data.ball[0], data.ball[1]) if data.has("ball") else Vector2.INF
 	_forest = _recipe.get("trees", {}).duplicate()
 	_forest.erase(BUSH)
 	for part: String in ["trees", "small", "in_shallows", "on_deep"]:

@@ -7,6 +7,7 @@ signal changed  ## the state, or how many are here
 signal came(guest: Guest)
 signal went(number: int)
 signal burned(number: int, heat: float)  ## somebody threw a log on the fire; 0: nobody did, but it is this hot
+signal kicked(number: int, from: Vector2, speed: Vector2, ago: float)  ## the ball; ago: seconds
 signal showed(number: int, emote: int)
 
 enum State {
@@ -25,6 +26,7 @@ const SILENT := 60.0  # without even an answer to a ping
 const TRIES: Array[float] = [2.0, 5.0, 15.0, 30.0, 60.0]  # seconds until the next one
 const DOZES_AFTER := 300.0  # who stands still so long makes room, until they move again
 const FURTHEST := 40.0  # metres
+const FASTEST := 12.0  # metres a second, of the ball
 const TWICE := 4001  # what the server says when another phone took over
 
 class Guest:
@@ -40,9 +42,9 @@ var is_dozing: bool = false
 var guests: Dictionary[int, Guest] = {}  ## the others
 
 var you: int = 0  ## your number in this village
+var look: String  ## what you wear, for the others
 
 var _server: String
-var _look: String
 var _line: WebSocketPeer
 var _place := Vector2.ZERO
 var _told := Vector2.INF
@@ -59,12 +61,12 @@ func _init() -> void:
 
 
 ## Come to the village. It needs a name that the server knows.
-func begin(server: String, look: String) -> void:
+func begin(server: String, new_look: String) -> void:
 	stop()
 	if server == "" or Account.sent == "" or not Account.is_on:
 		return
 	_server = server
-	_look = look
+	look = new_look
 	_tries = 0
 	_still = 0.0
 	is_dozing = false
@@ -97,6 +99,12 @@ func show_emote(emote: int) -> void:
 		_wake()
 	elif state == State.HERE:
 		_say([1, emote])
+
+
+## Everybody hears of it, you too.
+func kick(from: Vector2, speed: Vector2) -> void:
+	if state == State.HERE:
+		_say([3, snappedf(from.x, 0.01), snappedf(from.y, 0.01), snappedf(speed.x, 0.01), snappedf(speed.y, 0.01)])
 
 
 ## A log on the fire. Everybody hears of it, you too.
@@ -152,7 +160,7 @@ func _call() -> void:
 	_ping_left = PING_EVERY
 	_line = WebSocketPeer.new()
 	_line.supported_protocols = PackedStringArray([WORDS, "key." + Account.key])  # a browser can't send it another way
-	if _line.connect_to_url(_server.replace("http", "ws") + "/village?look=" + _look) != OK:
+	if _line.connect_to_url(_server.replace("http", "ws") + "/village?look=" + look) != OK:
 		_lose()
 		return
 	_become(State.COMING)
@@ -192,6 +200,9 @@ func _hear(text: String) -> void:
 			_tries = 0
 			you = int(said.get("you", 0))
 			burned.emit(0, float(said.get("fire", 0.0)))
+			var ball: Variant = said.get("ball")
+			if ball is Array and ball.size() == 5 and ball.all(func(one: Variant) -> bool: return one is float):
+				kicked.emit(-1, _near(ball[0], ball[1]), _limited(ball[2], ball[3]), ball[4] / 1000.0)
 			for one: Variant in said.all:
 				_welcome(one)
 			_become(State.HERE)
@@ -205,6 +216,10 @@ func _hear(text: String) -> void:
 	elif said is Array and said.size() >= 3 and said.all(func(one: Variant) -> bool: return one is float):
 		if said[0] == 2.0:
 			burned.emit(int(said[1]), said[2])
+			return
+		if said[0] == 3.0:
+			if said.size() == 6:
+				kicked.emit(int(said[1]), _near(said[2], said[3]), _limited(said[4], said[5]), 0.0)
 			return
 		var guest: Guest = guests.get(int(said[1]))
 		if guest == null:
@@ -239,6 +254,10 @@ static func _near(x: float, y: float) -> Vector2:
 	return Vector2(x, y).clampf(-FURTHEST, FURTHEST)
 
 
+static func _limited(x: float, y: float) -> Vector2:
+	return Vector2(x, y).limit_length(FASTEST)
+
+
 func _tell_place() -> void:
 	_told = _place
 	_tell_left = TELLS_EVERY
@@ -246,4 +265,6 @@ func _tell_place() -> void:
 
 
 func _say(what: Array) -> void:
+	if _line == null:
+		return
 	_line.send_text(JSON.stringify(what))

@@ -10,6 +10,7 @@ const ART := "res://assets/art/village/"
 const FIRE := &"fire"
 const STATUE := &"statue"
 const BOARD := &"board"
+const HATS := &"stall_purple"
 const FIRES := 4  # pictures
 const FIRES_PER_SECOND := 7.0
 const FIRE_REACH := 10.0  # metres; its light
@@ -45,6 +46,7 @@ class Log:
 var fire := Vector2.ZERO
 var statue := Vector2.INF
 var board := Vector2.INF
+var hats := Vector2.INF
 var heat: float = 0.0  ## logs
 
 var _things: SpriteBatch
@@ -61,7 +63,7 @@ var _seconds: float = 0.0
 
 func _init() -> void:
 	var pictures: Dictionary = {}
-	for file: String in ["house_red", "house_blue", "house_straw", "stall_red", "stall_purple", "lamp", "bench", "well", "barrel", "board", "statue"]:
+	for file: String in ["house_red", "house_blue", "house_straw", "stall_red", "stall_purple", "lamp", "bench", "well", "barrel", "board", "statue", "goal"]:
 		pictures[StringName(file)] = load(ART + file + ".png")
 	_sheet = SpriteSheet.new(pictures)
 	var burning: Dictionary = {}
@@ -102,6 +104,8 @@ func use(map: WorldMap) -> void:
 			statue = one.foot
 		elif one.picture == BOARD:
 			board = one.foot
+		elif one.picture == HATS:
+			hats = one.foot
 		_things.add(one.picture, Vector3(one.foot.x, 0.0, one.foot.y))
 	show_statue()
 

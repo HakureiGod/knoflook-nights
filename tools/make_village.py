@@ -263,6 +263,56 @@ def board():
     return outlined(picture)
 
 
+def goal():
+    """Two posts with a net."""
+    picture = Image.new("RGBA", (52, 26))
+    draw = ImageDraw.Draw(picture)
+    for x in (0, 49):
+        draw.rectangle((x, 0, x + 2, 25), fill=rgb("f4ecd8"))
+        draw.line((x + 2, 3, x + 2, 25), fill=rgb("c8bca0"))
+    draw.rectangle((0, 0, 51, 2), fill=rgb("f4ecd8"))
+    draw.line((0, 2, 51, 2), fill=rgb("c8bca0"))
+    whole = outlined(picture)
+    for x in range(5, 49):  # the net has no line round it
+        for y in range(5, 27):
+            whole.putpixel((x, y), rgb("b8c0d4") if (x + y) % 6 == 0 or (x - y) % 6 == 0 else (0, 0, 0, 0))
+    return whole
+
+
+def ball(number):
+    """It rolls: the dark patches go round."""
+    picture = Image.new("RGBA", (10, 10))
+    draw = ImageDraw.Draw(picture)
+    draw.ellipse((0, 0, 9, 9), fill=rgb("f4ecd8"))
+    patches = [((4, 4), (0, 3), (8, 1), (7, 8)), ((6, 3), (2, 1), (1, 7), (7, 8)), ((4, 1), (1, 4), (8, 5), (4, 8)), ((2, 3), (6, 1), (8, 6), (3, 8))][number]
+    for x, y in patches:
+        for at in ((x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1)):
+            if at[0] < 10 and at[1] < 10 and picture.getpixel(at)[3] > 0:
+                picture.putpixel(at, rgb("d8483c"))
+    whole = Image.new("RGBA", (12, 12))
+    whole.paste(outlined(picture))
+    for x in range(12):  # also below it
+        for y in range(1, 12):
+            if whole.getpixel((x, y))[3] == 0 and whole.getpixel((x, y - 1))[3] > 0 and y > 6 and whole.getpixel((x, y - 1)) != rgb(EDGE):
+                whole.putpixel((x, y), rgb(EDGE))
+    return whole
+
+
+def shadow():
+    picture = Image.new("RGBA", (10, 3))
+    ImageDraw.Draw(picture).ellipse((0, 0, 9, 2), fill=rgb("10202a", 255))
+    return picture
+
+
+def hat_stall():
+    """Two of its hats lie on the counter: see make_hats.py."""
+    picture = stall(("6a4a9c", "ffd23a"), ())
+    for x, name in ((4, "beanie"), (25, "tophat")):
+        hat = Image.open(ART / f"hats/{name}.png").convert("RGBA")
+        picture.alpha_composite(hat, (x, 25 - hat.height))
+    return picture
+
+
 def pedestal():
     """Whoever stands on it is made by the game, out of stone."""
     picture = Image.new("RGBA", (30, 17))
@@ -288,8 +338,9 @@ def main():
     house(58, 25, 26, ("26466a", "37658f", "5a90b8"), stone, "8a3a34", 12).save(OUT / "house_blue.png")
     house(74, 30, 28, ("8a6424", "b88a38", "dcb45c"), wood, "3a6a4a", 14).save(OUT / "house_straw.png")
     stall(("d8483c", "f4ecd8"), ("d8483c", "7ab84a", "ffb02e", "d8483c", "f4ecd8")).save(OUT / "stall_red.png")
-    stall(("6a4a9c", "ffd23a"), ("f4ecd8", "e89ac8", "5a90b8", "ffd23a", "7ab84a")).save(OUT / "stall_purple.png")
+    hat_stall().save(OUT / "stall_purple.png")
     for name, picture in (("lamp", lamp()), ("bench", bench()), ("well", well()), ("barrel", barrel()), ("board", board()), ("statue", pedestal()), ("log_0", log(False)), ("log_1", log(True)),
+            ("goal", goal()), ("ball_shadow", shadow()), *((f"ball_{number}", ball(number)) for number in range(4)),
             ("spark_0", spark(1)), ("spark_1", spark(2))):
         picture.save(OUT / f"{name}.png")
     for stage, (tallest, colours) in enumerate(STAGES):

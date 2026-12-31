@@ -395,3 +395,107 @@ func test_statues() -> void:
 				if not stone.call(image.get_pixel(x, y)):
 					check(false, "%s is all stone" % who.name)
 					return
+
+
+func test_the_ball_rolls_the_same_for_everybody() -> void:
+	var map := GroundMap.from_file("res://data/places/village.json") as WorldMap
+	check(map.ball_at != Vector2.INF and map.can_walk(map.ball_at), "it lies somewhere")
+	var one := Ball.new(map, map.ball_at)
+	var two := Ball.new(map, map.ball_at)
+	one.kick(map.ball_at, Vector2(5.0, 3.0), 1)
+	two.kick(map.ball_at, Vector2(5.0, 3.0), 1)
+	for step: int in 300:
+		one.tick(1.0 / 60.0)
+	for step: int in 100:
+		two.tick(3.0 / 60.0)
+	check(one.place.distance_to(two.place) < 0.15, "also on a slower phone")
+	check(not one.is_rolling() and one.height == 0.0 and one.place.distance_to(map.ball_at) > 2.0, "it stops")
+	for step: int in 70:
+		one.tick(1.0)
+	check_equal(one.place, map.ball_at, "back in its place when nobody plays")
+
+	var goals: Array[int] = [0]
+	one.scored.connect(func() -> void: goals[0] += 1)
+	one.kick(map.ball_at, Vector2(0.0, -8.0), 1)
+	one.tick(3.0)
+	check(goals[0] == 1 and one.place == map.ball_at, "a goal")
+	one.kick(map.ball_at + Vector2(0.0, -8.0), Vector2(0.0, 9.0), 1)
+	one.tick(3.0)
+	check_equal(goals[0], 1, "not from behind")
+	seed(5)
+	for number: int in 300:
+		var from := map.nearest_walkable(Vector2(randf_range(-22.0, 22.0), randf_range(-14.0, 20.0)))
+		one.kick(from, Vector2.from_angle(randf() * TAU) * 12.0, 1)
+		one.tick(6.0)
+		if not map.can_walk(one.place):
+			check(false, "stuck in something at %s" % one.place)
+			return
+
+
+func test_playing_ball() -> void:
+	var field := _open_game()
+	await field.get_tree().process_frame
+	_fly(field, -1)
+	field._set_out()
+	_wait(field, 2.5)
+	var ball := field._ball
+	check(ball != null and field._ball_view.visible, "there is one")
+	field._hero.place = ball.home + Vector2(0.0, 0.5)
+	field._hero.heading = Vector2.UP
+	field._play_ball(0.01)
+	check(ball.is_rolling() and ball.speed.y < -5.0, "you walk into it")
+	for step: int in 120:
+		field._kick_left = 1.0
+		field._play_ball(1.0 / 60.0)
+	check(field._wave_text.visible and field._wave_text.text == "Goal!", "a goal")
+	var line := field._village_line
+	line.you = 5
+	line._hear('[3,2,-10,9,4,0]')
+	check(ball.kicker == 2 and ball.place == Vector2(-10.0, 9.0), "somebody else kicks it")
+	ball.kick(ball.home, Vector2(3.0, 0.0), 5)
+	ball.tick(0.2)
+	var place := ball.place
+	line._hear('[3,5,%f,%f,3,0]' % [ball.home.x, ball.home.y])
+	check_equal(ball.place, place, "your own kick doesn't jump back")
+	line._hear('[3,2,-10,9,900,0]')
+	check(ball.speed.length() <= VillageLine.FASTEST, "never too fast")
+	line._hear('[3,2,"a"]')
+	line._hear('{"you":5,"all":[],"fire":0,"ball":[-10,9,4,0,1500]}')
+	check(ball.place.x > -9.0, "it was rolling before you came")
+	field._end_visit()
+	_fly(field, 1)
+	check(not field._ball_view.visible, "only in the village")
+	_close(field)
+
+
+func test_the_hat_shop() -> void:
+	var field := _open_game()
+	await field.get_tree().process_frame
+	_fly(field, -1)
+	field._set_out()
+	_wait(field, 2.5)
+	field._hero.place = field._village_view.hats + Vector2(0.0, 1.2)
+	_wait(field, 0.1)
+	check_equal(field._visit_bar._action.text, "Hat shop", "by the stall")
+	field._visit_bar._action.pressed.emit()
+	var shop := field._hat_shop
+	check(shop.visible and not shop._rows[1].visible, "only hats")
+	var hats := shop._hats()
+	check(hats.size() == 6 and hats.all(func(look: Wardrobe.Look) -> bool: return look.is_from_village), "only those from here")
+	var elsewhere := func(id: StringName) -> bool:
+		field._characters_screen._wardrobe.begin(Characters.current())
+		var has: bool = field._characters_screen._wardrobe._hats().any(func(look: Wardrobe.Look) -> bool: return look.id == id)
+		field._characters_screen._wardrobe.hide()
+		return has
+	check(not elsewhere.call(&"frog"), "not in the wardrobe")
+	Memory.petals = 100
+	shop._open_since = -9999
+	shop._tap(Wardrobe.hat(&"frog"), true)
+	check_equal(Wardrobe.worn_by(Characters.current()).hat, &"", "only tried on")
+	shop._buy()
+	check(Wardrobe.worn_by(Characters.current()).hat == &"frog" and Memory.petals == 88, "bought and on")
+	check(elsewhere.call(&"frog"), "now it's in the wardrobe too")
+	field.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	check(field._is_visiting and not shop.visible, "back in the village")
+	field._end_visit()
+	_close(field)

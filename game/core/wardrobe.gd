@@ -9,6 +9,7 @@ class Look:
 	var id: StringName
 	var name: String
 	var price: int  ## golden petals
+	var is_from_village: bool  ## a hat that is only for sale there
 	var to: Array[Color] = []  ## of a colour: instead of the character's own shades
 
 
@@ -122,6 +123,7 @@ static func _read(entry: Dictionary) -> Look:
 	look.id = StringName(entry.id)
 	look.name = entry.name
 	look.price = int(entry.price)
+	look.is_from_village = entry.get("village", false)
 	for shade: String in entry.get("to", []):
 		look.to.append(Color(shade))
 	return look

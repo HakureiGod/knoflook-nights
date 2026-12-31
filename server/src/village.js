@@ -7,9 +7,11 @@
 //   GET /village?look=garlic_kid//   opens a line. Browsers can't send a header along with that, so the key is the second
 //                                    word of Sec-WebSocket-Protocol: "knoflook, key.<key>"
 //
-// From a phone:   [0, x, y] I walked there    [1, emote] 0 to 7    [2] a log on the fire    "ping", and "pong" comes back
-// To a phone:     {"you": number, "all": [player], "fire": heat}  who is here, and the first thing you hear
+// From a phone:   [0, x, y] I walked there    [1, emote] 0 to 7    [2] a log on the fire
+//                 [3, x, y, right, down] I kicked the ball from there, so fast    "ping", and "pong" comes back
+// To a phone:     {"you": number, "all": [player], "fire": heat, "ball": [x, y, right, down, ms ago] or null}  who is here, and the first thing you hear
 //                 {"in": player}   {"out": number}   [0, number, x, y]   [1, number, emote]   [2, number, heat]
+//                 [3, number, x, y, right, down]  every phone works out itself how it rolls on
 // A player is {n, id, name, look, medal, x, y}; n is their number in this village.
 
 import {DurableObject} from "cloudflare:workers";
@@ -27,6 +29,9 @@ const MOST = 50; // messages in so many seconds: after a hiccup a few come at on
 const SECONDS = 5;
 const EMOTE_EVERY = 700; // milliseconds
 const LOG_EVERY = 2500;
+const KICK_EVERY = 200;
+const FASTEST = 12; // metres a second, of the ball
+const BALL_KEPT = 60_000; // after that it lies in its own place again
 const LOST = 70_000; // without a ping for so long, they are gone
 const SWEEP = 20_000;
 export const CODES = {twice: 4001, tooMuch: 4008, lost: 4009};
@@ -60,12 +65,17 @@ export async function visit(request, env, me, medal) {
 export class Village extends DurableObject {
 	#busy = new Map(); // of every line: what it said these seconds. Forgetting it now and then is fine
 	#swept = 0;
-	#fire = null; // {heat, at}. It is kept with the lines, so it is still there after a sleep and costs nothing
+	// Both are kept with the lines, so they are still there after a sleep and cost nothing.
+	#fire = null; // {heat, at}
+	#ball = null; // {kick: [x, y, right, down], at}
 
 	constructor(ctx, env) {
 		super(ctx, env);
 		ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
-		for (const [, one] of this.#lines()) if (one.fire && !(this.#fire?.at > one.fire.at)) this.#fire = one.fire;
+		for (const [, one] of this.#lines()) {
+			if (one.fire && !(this.#fire?.at > one.fire.at)) this.#fire = one.fire;
+			if (one.ball && !(this.#ball?.at > one.ball.at)) this.#ball = one.ball;
+		}
 	}
 
 	async fetch(request) {
@@ -82,8 +92,10 @@ export class Village extends DurableObject {
 		const player = {n, ...me, x: START[0], y: START[1]};
 		const [theirs, ours] = Object.values(new WebSocketPair());
 		this.ctx.acceptWebSocket(ours);
-		ours.serializeAttachment({...player, since: Date.now(), fire: this.#fire});
-		ours.send(JSON.stringify({you: n, all: here.map(([, {since, fire, emoted, logged, ...one}]) => one), fire: this.#heat()}));
+		ours.serializeAttachment({...player, since: Date.now(), fire: this.#fire, ball: this.#ball});
+		const since = Date.now() - (this.#ball?.at ?? 0);
+		ours.send(JSON.stringify({you: n, all: here.map(([, {since: _, fire, ball, emoted, logged, kicked, ...one}]) => one), fire: this.#heat(),
+			ball: since < BALL_KEPT ? [...this.#ball.kick, since] : null}));
 		this.#tell({in: player}, ours);
 		await this.env.DB.prepare("INSERT INTO visits (player_id, village, at) VALUES (?1, ?2, ?3) ON CONFLICT (player_id) DO UPDATE "
 			+ "SET village = excluded.village, at = excluded.at").bind(me.id, village, now()).run();
@@ -96,7 +108,7 @@ export class Village extends DurableObject {
 		if (this.#isTooMuch(line)) return this.#leave(line, CODES.tooMuch);
 		let said = null;
 		try {
-			said = typeof text === "string" && text.length < 60 ? JSON.parse(text) : null;
+			said = typeof text === "string" && text.length < 80 ? JSON.parse(text) : null;
 		} catch { /* not one of ours */ }
 		if (!Array.isArray(said)) return;
 		if (said[0] === 0 && said.length === 3 && said.slice(1).every((one) => Number.isFinite(one) && Math.abs(one) <= FAR)) {
@@ -112,6 +124,12 @@ export class Village extends DurableObject {
 			this.#fire = {heat: Math.min(HOTTEST, cooled(this.#fire, Date.now()) + 1), at: Date.now()};
 			line.serializeAttachment({...me, fire: this.#fire});
 			this.#tell([2, me.n, this.#heat()], null); // also to whoever threw it
+		} else if (said[0] === 3 && said.length === 5 && said.slice(1).every((one) => Number.isFinite(one)) && said.slice(1, 3).every((one) => Math.abs(one) <= FAR)
+				&& Math.hypot(said[3], said[4]) <= FASTEST && Date.now() - (me.kicked ?? 0) >= KICK_EVERY) {
+			me.kicked = Date.now();
+			this.#ball = {kick: said.slice(1), at: me.kicked};
+			line.serializeAttachment({...me, ball: this.#ball});
+			this.#tell([3, me.n, ...this.#ball.kick], null); // to everybody in the same order, so the last kick is the same for all
 		}
 		if (Date.now() - this.#swept > SWEEP) this.#sweep();
 	}
@@ -177,8 +195,8 @@ export class Village extends DurableObject {
 		if (!me || me.gone) return;
 		line.serializeAttachment({...me, gone: true});
 		this.#tell({out: me.n}, line);
-		const [heir] = this.#lines(); // the fire burns on
-		if (heir && this.#fire) heir[0].serializeAttachment({...heir[1], fire: this.#fire});
+		const [heir] = this.#lines(); // the fire burns on, and the ball rolls on
+		if (heir) heir[0].serializeAttachment({...heir[1], fire: this.#fire, ball: this.#ball});
 		if (isAway) await this.env.DB.prepare("DELETE FROM visits WHERE player_id = ?").bind(me.id).run();
 	}
 }

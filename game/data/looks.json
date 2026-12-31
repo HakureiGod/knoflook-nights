@@ -5,7 +5,13 @@
     {"id": "flowers", "name": "Flower crown", "price": 12},
     {"id": "pumpkin", "name": "Pumpkin", "price": 16},
     {"id": "wizard", "name": "Wizard hat", "price": 22},
-    {"id": "crown", "name": "Golden crown", "price": 30}
+    {"id": "crown", "name": "Golden crown", "price": 30},
+    {"id": "beanie", "name": "Woolly hat", "price": 8, "village": true},
+    {"id": "frog", "name": "Frog hat", "price": 12, "village": true},
+    {"id": "propeller", "name": "Propeller cap", "price": 16, "village": true},
+    {"id": "viking", "name": "Viking helmet", "price": 20, "village": true},
+    {"id": "tophat", "name": "Top hat", "price": 26, "village": true},
+    {"id": "flame", "name": "Hot head", "price": 40, "village": true}
   ],
   "characters": {
     "kid": {

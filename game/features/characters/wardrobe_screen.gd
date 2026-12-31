@@ -1,7 +1,7 @@
 class_name WardrobeScreen
 extends ColorRect
 ## Hats and colours of one character. A tap puts one on at once if it is yours; otherwise they only try it on here, and
-## the button under it buys it for golden petals.
+## the button under it buys it for golden petals. In the village there is a shop with other hats, and nothing else.
 
 signal dressed(one: Characters.Character)
 signal closed
@@ -9,6 +9,8 @@ signal closed
 const SIDE := 36.0
 const GAP := 14.0
 const FIGURE := Vector2(300.0, 270.0)
+const ROOMY := 8  # hats, with "no hat"; more of them get smaller tiles
+const SMALL_TILE := Vector2(118.0, 96.0)
 const HAT_TILE := Vector2(151.0, 122.0)
 const COLOUR_TILE := Vector2(151.0, 136.0)
 const HOP := 16.0
@@ -16,6 +18,7 @@ const PETAL_PINK := GoalsScreen.PINK
 
 var _sounds: Sounds
 var _open_since: int = 0
+var _is_shop: bool = false
 var _who: Characters.Character
 var _tried := Wardrobe.Outfit.new()
 var _last: Wardrobe.Look  # what was tapped last; null: nothing special
@@ -68,11 +71,17 @@ func _init(sounds: Sounds) -> void:
 	hide()
 
 
-func begin(one: Characters.Character) -> void:
+## The hats that are only for sale in the village.
+func begin_shop(one: Characters.Character) -> void:
+	begin(one, true)
+
+
+func begin(one: Characters.Character, is_shop: bool = false) -> void:
+	_is_shop = is_shop
 	_who = one
 	_tried = Wardrobe.worn_by(one)
 	_last = null
-	_title.text = one.name
+	_title.text = "Hat shop" if is_shop else one.name
 	if _figure != null:
 		_figure.queue_free()
 	_figure = Figure.new(one.id, FIGURE, true)
@@ -94,7 +103,7 @@ func _process(delta: float) -> void:
 		return
 	_seconds += delta
 	var up := _who.hover(_seconds) * 60.0 if _who.floats else absf(sin(_seconds * 4.5)) * HOP
-	_figure.position = Vector2((_stage.size.x - FIGURE.x) / 2.0, _stage.size.y - FIGURE.y - up)
+	_figure.position = Vector2((_stage.size.x - FIGURE.x) / 2.0, (_stage.size.y - FIGURE.y) * (0.6 if _is_shop else 1.0) - up)
 
 
 func _is_too_soon() -> bool:
@@ -148,13 +157,23 @@ func _refresh() -> void:
 	_figure.dress(_tried)
 	for grid: GridContainer in _rows:
 		_empty(grid)
-	_rows[0].add_child(_make_tile(null, true))
-	for look: Wardrobe.Look in Wardrobe.hats:
-		_rows[0].add_child(_make_tile(look, true))
-	_rows[1].add_child(_make_tile(null, false))
+	var hats := _hats()
+	var tile := HAT_TILE if hats.size() < ROOMY else SMALL_TILE
+	_rows[0].columns = 4 if hats.size() < ROOMY else 5
+	_rows[0].add_child(_make_tile(null, true, tile))
+	for look: Wardrobe.Look in hats:
+		_rows[0].add_child(_make_tile(look, true, tile))
+	_rows[1].visible = not _is_shop
+	_rows[1].add_child(_make_tile(null, false, COLOUR_TILE))
 	for look: Wardrobe.Look in Wardrobe.colours[_who.id]:
-		_rows[1].add_child(_make_tile(look, false))
+		_rows[1].add_child(_make_tile(look, false, COLOUR_TILE))
 	_fill_under()
+
+
+## Those from the village only show elsewhere once they are yours.
+func _hats() -> Array[Wardrobe.Look]:
+	return Wardrobe.hats.filter(func(look: Wardrobe.Look) -> bool:
+		return look.is_from_village if _is_shop else not look.is_from_village or Wardrobe.has(look))
 
 
 func _empty(box: Container) -> void:
@@ -166,7 +185,7 @@ func _empty(box: Container) -> void:
 func _fill_under() -> void:
 	_empty(_under)
 	if _last == null or Wardrobe.has(_last):
-		var word := LevelCard.make_line(_last.name if _last != null else "Only for looks: tap to try", 34, CharactersScreen.TEXT)
+		var word := LevelCard.make_line(_last.name if _last != null else "Only here in the village!" if _is_shop else "Only for looks: tap to try", 34, CharactersScreen.TEXT)
 		word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_under.add_child(word)
 		return
@@ -180,9 +199,8 @@ func _fill_under() -> void:
 
 
 ## With its price as long as it isn't yours.
-func _make_tile(look: Wardrobe.Look, is_hat: bool) -> Button:
+func _make_tile(look: Wardrobe.Look, is_hat: bool, room: Vector2) -> Button:
 	var id := look.id if look != null else &""
-	var room := HAT_TILE if is_hat else COLOUR_TILE
 	var tile := Button.new()
 	tile.focus_mode = Control.FOCUS_NONE
 	tile.custom_minimum_size = room

@@ -7,7 +7,10 @@ const KEEP_PURSE_EVERY := 60.0  # seconds; also whenever you leave the app
 const FIRE_REACH := 5.5  # metres; its light
 const ANSWERS_WITHIN := 4.0  # metres: a villager who sees your bubble
 const ANSWER_SECONDS := 0.9
-const NEAR_THINGS: Dictionary[StringName, float] = {VillageView.FIRE: 4.6, VillageView.STATUE: 2.3, VillageView.BOARD: 2.5}  # metres
+const NEAR_THINGS: Dictionary[StringName, float] = {VillageView.FIRE: 4.6, VillageView.STATUE: 2.3, VillageView.BOARD: 2.5, VillageView.HATS: 2.5}  # metres
+const KICK_WAIT := 0.35  # seconds
+const KICK_REACH := 0.75  # metres
+const KICK := 8.5  # metres a second
 const LOG_WAIT := 2.8  # seconds; the server takes one every 2.5
 const DEAL_ICON := 44.0
 const PLACE := "res://data/places/%s.json"
@@ -161,6 +164,10 @@ var _name_tags: NameTags
 var _player_card: PlayerCard
 var _board_card := BoardCard.new()
 var _winners_card := WinnersCard.new()
+var _hat_shop := WardrobeScreen.new(_sounds)
+var _ball: Ball  # null outside the village
+var _ball_view := BallView.new()
+var _kick_left: float = 0.0  # seconds until you can kick it again
 var _nearby: StringName = &""  # what you can do something with
 var _log_left: float = 0.0  # until you have another log
 var _own_log: VillageView.Log
@@ -686,6 +693,8 @@ func _notification(what: int) -> void:
 				_test_screen.close()
 			elif _is_in_camp:
 				get_tree().quit()
+			elif _hat_shop.visible:
+				_hat_shop.close()
 			elif _board_card.visible:
 				_board_card.close()
 			elif _winners_card.visible:
@@ -1088,6 +1097,15 @@ func _set_up_visit() -> void:
 	add_child(_player_card)
 	add_child(_board_card)
 	add_child(_winners_card)
+	add_child(_hat_shop)
+	_hat_shop.dressed.connect(func(_one: Characters.Character) -> void:
+		_change_clothes()
+		_bar.refresh())
+	_hat_shop.closed.connect(func() -> void:
+		_menu.show_gold()
+		if _is_visiting and _village_line.look != Wardrobe.key_of(Characters.current()):
+			_meet_others())  # so they see it too
+	_village_line.kicked.connect(_hear_kick)
 	_visit_bar.acted.connect(_do_something)
 	_board_card.chosen.connect(func(list: String) -> void:
 		_sounds.play(&"choose")
@@ -1134,6 +1152,8 @@ func _stop_visit() -> void:
 	_board_card.close()
 	_winners_card.close()
 	_nearby = &""
+	_hat_shop.hide()
+	_wave_text.stop()
 	_log_left = 0.0
 	_visit_bar.show_action("")
 	_visit_bar.hide()
@@ -1159,14 +1179,16 @@ func _visit(delta: float) -> void:
 	_others.show_others(_hero.place, delta)
 
 
+	if _ball != null:
+		_play_ball(delta)
 	_log_left = maxf(0.0, _log_left - delta)
 	_nearby = _what_is_near()
-	_visit_bar.show_action({VillageView.FIRE: "Throw wood", VillageView.STATUE: "The statue", VillageView.BOARD: "The lists"}.get(_nearby, ""),
+	_visit_bar.show_action({VillageView.FIRE: "Throw wood", VillageView.STATUE: "The statue", VillageView.BOARD: "The lists", VillageView.HATS: "Hat shop"}.get(_nearby, ""),
 			_nearby != VillageView.FIRE or _log_left <= 0.0)
 
 
 func _what_is_near() -> StringName:
-	var places: Dictionary[StringName, Vector2] = {VillageView.FIRE: _village_view.fire, VillageView.STATUE: _village_view.statue, VillageView.BOARD: _village_view.board}
+	var places: Dictionary[StringName, Vector2] = {VillageView.FIRE: _village_view.fire, VillageView.STATUE: _village_view.statue, VillageView.BOARD: _village_view.board, VillageView.HATS: _village_view.hats}
 	var found := &""
 	var nearest := 1.0  # as a part of how near you have to be
 	for what: StringName in places:
@@ -1192,6 +1214,50 @@ func _do_something() -> void:
 		VillageView.BOARD:
 			_sounds.play(&"choose")
 			_board_card.begin()
+		VillageView.HATS:
+			_sounds.play(&"hello")
+			_steering.release()
+			_hat_shop.begin_shop(Characters.current())
+
+
+## You walk into it. Harder when you come straight at it.
+func _play_ball(delta: float) -> void:
+	_ball.tick(delta)
+	_ball_view.show_ball(_ball)
+	_kick_left = maxf(0.0, _kick_left - delta)
+	var way := _ball.place - _hero.place
+	if _kick_left > 0.0 or _ball.height > 1.0 or way.length() > KICK_REACH or _hero.heading.length() < 0.2 or way.dot(_hero.heading) < 0.0:
+		return
+	_kick_left = KICK_WAIT
+	var speed := (_hero.heading.normalized() + way.normalized() * 0.6).normalized() * KICK * _hero.heading.length()
+	var from := _ball.place
+	_ball.kick(from, speed, maxi(0, _village_line.you))
+	_village_line.kick(from, speed)
+	_sounds.play(&"land", 1.4)
+	_sounds.buzz(10)
+
+
+## The server tells every kick in the same order to everybody. Yours is on its way already, unless somebody else was
+## quicker.
+func _hear_kick(number: int, from: Vector2, speed: Vector2, ago: float) -> void:
+	if _ball == null or number == _village_line.you and _ball.kicker == number:
+		return
+	_ball.kick(from, speed, number)
+	if ago > 0.0:
+		_ball.scored.disconnect(_cheer)  # that was before you came
+		_ball.tick(minf(ago, Ball.LONELY))
+		_ball.scored.connect(_cheer)
+	elif _hero.place.distance_to(from) < 8.0:
+		_sounds.play(&"land", 1.4)
+
+
+func _cheer() -> void:
+	if not _is_visiting:
+		return
+	var who := "" if _ball.kicker in [0, _village_line.you] else _others.all[_ball.kicker].guest.name if _others.all.has(_ball.kicker) else ""
+	_sounds.play(&"prize")
+	_visitor_view.puff(_ball.home)
+	_wave_text.say("Goal!" if who == "" else "Goal!\n" + who, LevelCard.GOLD)
 
 
 ## number: who threw it. Yours is in the air already.
@@ -1235,7 +1301,7 @@ func _show_emote(emote: int) -> void:
 
 
 func _tap_player(at: Vector2) -> void:
-	if not _is_visiting or _player_card.visible or _board_card.visible or _winners_card.visible or _name_screen.visible:
+	if not _is_visiting or _player_card.visible or _hat_shop.visible or _board_card.visible or _winners_card.visible or _name_screen.visible:
 		return
 	var pixels := Vector2(_screen.world_size())
 	var other := _others.find_at((at - _screen.position) / _screen.size * pixels, _camera, pixels.y)
@@ -1322,6 +1388,7 @@ func _build_world() -> void:
 	world.add_child(_village_view)
 	world.add_child(_villagers)
 	world.add_child(_others)
+	world.add_child(_ball_view)
 	world.add_child(_dungeon_view)
 	world.add_child(_room_view)
 	world.add_child(_eat_show)
@@ -2785,6 +2852,10 @@ func _start_over(in_parts: bool = false) -> void:
 	_crowd_view.start = _hero.place
 	_village_view.use(_map)
 	_villagers.use(_map)
+	_ball = Ball.new(_map, _map.ball_at) if _map.ball_at != Vector2.INF else null
+	if _ball != null:
+		_ball.scored.connect(_cheer)
+	_ball_view.show_ball(_ball)
 	_stop_visit()
 	_by_fire = 0.0
 	_goal_banner.stop()

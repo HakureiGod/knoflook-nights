@@ -47,14 +47,13 @@ static func _draw(one: Characters.Character, frame: String, outfit: Wardrobe.Out
 	var how: Dictionary = Wardrobe.people[String(one.id)]
 	var is_bare: bool = outfit.hat != &"" and not how.get("bare", {}).is_empty()
 	var drawn: String = PLAIN if is_bare else how.bare_picture if outfit.hat != &"" and how.has("bare_picture") else one.picture + frame
-	var image := (load(ShopScreen.ART + drawn + ".png") as Texture2D).get_image()
+	var image: Image = (load(ShopScreen.ART + drawn + ".png") as Texture2D).get_image().duplicate()
 	image.convert(Image.FORMAT_RGBA8)
 	if is_bare:
 		_repaint(image, _colours(how.bare.keys()), _colours(how.bare.values()))
 	if outfit.colour != &"":
 		_repaint(image, _colours(how.shades), Wardrobe.colour(one, outfit.colour).to)
 	if is_stone:
-		image = image.duplicate()
 		_carve(image, STONE)
 	if outfit.hat == &"":
 		return image
